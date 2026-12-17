@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/aiseeu-domain",
+    "crates/aiseeu-application",
+    "crates/aiseeu-infrastructure",
+    "crates/aiseeu-cli",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/geomichelon/AISEEU"
+
+[workspace.dependencies]
+aiseeu-domain = { path = "crates/aiseeu-domain", version = "=0.1.0-alpha.1" }
+aiseeu-application = { path = "crates/aiseeu-application", version = "=0.1.0-alpha.1" }
+aiseeu-infrastructure = { path = "crates/aiseeu-infrastructure", version = "=0.1.0-alpha.1" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
