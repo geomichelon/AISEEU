@@ -11,10 +11,7 @@ pub trait EvidenceSource {
     fn load(&self, scope: &Scope) -> Result<EvidenceSet, EvidenceError>;
 }
 
-pub fn inspect(
-    source: &impl EvidenceSource,
-    scope: &Scope,
-) -> Result<Finding, EvidenceError> {
+pub fn inspect(source: &impl EvidenceSource, scope: &Scope) -> Result<Finding, EvidenceError> {
     scope.validate()?;
     correlate(source.load(scope)?, scope)
 }

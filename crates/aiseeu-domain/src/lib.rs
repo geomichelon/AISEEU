@@ -101,9 +101,9 @@ pub fn valid_identifier(value: &str) -> bool {
 
 fn valid_relative_path(value: &str) -> bool {
     value.len() <= 256
-        && value.split('/').all(|part| {
-            valid_identifier(part) && part != "." && part != ".."
-        })
+        && value
+            .split('/')
+            .all(|part| valid_identifier(part) && part != "." && part != "..")
 }
 
 impl Scope {

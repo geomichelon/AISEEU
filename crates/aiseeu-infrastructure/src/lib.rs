@@ -87,6 +87,9 @@ mod tests {
     fn foreign_project_cannot_load_fixture() {
         let mut scope = demo_scope();
         scope.project = "foreign".into();
-        assert_eq!(SyntheticSource.load(&scope), Err(EvidenceError::ScopeMismatch));
+        assert_eq!(
+            SyntheticSource.load(&scope),
+            Err(EvidenceError::ScopeMismatch)
+        );
     }
 }

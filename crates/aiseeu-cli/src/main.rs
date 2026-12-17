@@ -11,11 +11,7 @@ demo: inspect built-in synthetic evidence; no network or provider calls";
 
 fn display_cost(amount: Option<u64>) -> String {
     match amount {
-        Some(micros) => format!(
-            "USD {}.{:06}",
-            micros / 1_000_000,
-            micros % 1_000_000
-        ),
+        Some(micros) => format!("USD {}.{:06}", micros / 1_000_000, micros % 1_000_000),
         None => "unknown".to_string(),
     }
 }
@@ -23,14 +19,26 @@ fn display_cost(amount: Option<u64>) -> String {
 fn demo() -> Result<(), String> {
     let f = inspect(&SyntheticSource, &demo_scope()).map_err(|error| error.to_string())?;
     println!("AISeeU — synthetic fixture only (not Archmazing data)");
-    println!("Project: {} / revision: {}", f.scope.project, f.scope.revision);
+    println!(
+        "Project: {} / revision: {}",
+        f.scope.project, f.scope.revision
+    );
     println!("Observed unique attempts: {}", f.attempts);
     println!("Confirmed retries: {}", f.confirmed_retries);
     println!("Timeout-related retries: {}", f.timeout_retries);
     println!("Unresolved retry links: {}", f.unresolved_retry_links);
-    println!("Known-cost attempts: {}/{}", f.known_cost_attempts, f.attempts);
-    println!("Known estimated cost subtotal: {}", display_cost(f.known_cost_usd_micros));
-    println!("Known confirmed-retry cost subtotal: {}", display_cost(f.retry_cost_usd_micros));
+    println!(
+        "Known-cost attempts: {}/{}",
+        f.known_cost_attempts, f.attempts
+    );
+    println!(
+        "Known estimated cost subtotal: {}",
+        display_cost(f.known_cost_usd_micros)
+    );
+    println!(
+        "Known confirmed-retry cost subtotal: {}",
+        display_cost(f.retry_cost_usd_micros)
+    );
     println!("Cost coverage is partial; these are not actual charges or savings.");
     println!("Price catalog versions: {}", f.catalog_versions.join(", "));
     println!(
@@ -40,8 +48,12 @@ fn demo() -> Result<(), String> {
     println!("Code evidence: {}", f.code.evidence_id);
     println!("Runtime evidence: {}", f.evidence_ids.join(", "));
     if f.timeout_retries > 0 {
-        println!("Hypothesis: review retry/backoff policy; a source match is not proof of causation.");
-        println!("Validation: compare equivalent workloads, success, p95 latency, quality and known cost coverage.");
+        println!(
+            "Hypothesis: review retry/backoff policy; a source match is not proof of causation."
+        );
+        println!(
+            "Validation: compare equivalent workloads, success, p95 latency, quality and known cost coverage."
+        );
         println!("Savings: unknown until measured. No change applied.");
     }
     Ok(())
