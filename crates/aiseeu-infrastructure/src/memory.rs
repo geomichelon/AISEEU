@@ -114,6 +114,10 @@ mod tests {
             requested_model: None,
             input_tokens: None,
             output_tokens: None,
+            pricing_profile: None,
+            image_resolution: None,
+            output_images: None,
+            output_text_tokens: None,
         }
     }
 

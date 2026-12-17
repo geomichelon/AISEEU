@@ -19,14 +19,23 @@ CREATE TABLE attempts (
     outcome TEXT NOT NULL CHECK(outcome IN ('success','timeout','error','unknown')),
     callsite TEXT NOT NULL, cost_micros TEXT, catalog_version TEXT,
     provider TEXT, requested_model TEXT, input_tokens TEXT, output_tokens TEXT,
+    pricing_profile TEXT, image_resolution TEXT, output_images TEXT, output_text_tokens TEXT,
     CHECK ((cost_micros IS NULL) = (catalog_version IS NULL))
 ) STRICT;
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
+";
+
+const MIGRATE_V1: &str = "
+ALTER TABLE attempts ADD COLUMN pricing_profile TEXT;
+ALTER TABLE attempts ADD COLUMN image_resolution TEXT;
+ALTER TABLE attempts ADD COLUMN output_images TEXT;
+ALTER TABLE attempts ADD COLUMN output_text_tokens TEXT;
+PRAGMA user_version = 2;
 ";
 
 const SELECT: &str = "SELECT event_id, attempt_id, source, operation_id, retry_of,
     started_ms, duration_ms, outcome, callsite, cost_micros, catalog_version,
-    provider, requested_model, input_tokens, output_tokens FROM attempts";
+    provider, requested_model, input_tokens, output_tokens, pricing_profile, image_resolution, output_images, output_text_tokens FROM attempts";
 
 pub struct SqliteStore {
     scope: Scope,
@@ -88,6 +97,10 @@ fn decode(row: &Row<'_>, scope: &Scope) -> rusqlite::Result<RuntimeEvidence> {
         requested_model: row.get(12)?,
         input_tokens: optional_number(row, 13)?,
         output_tokens: optional_number(row, 14)?,
+        pricing_profile: row.get(15)?,
+        image_resolution: row.get(16)?,
+        output_images: optional_number(row, 17)?,
+        output_text_tokens: optional_number(row, 18)?,
     };
     super::validate_runtime(&event, scope).map_err(|_| rusqlite::Error::InvalidQuery)?;
     Ok(event)
@@ -102,7 +115,7 @@ fn count(conn: &Connection) -> Result<usize, IngestError> {
 
 impl SqliteStore {
     /// Opens a dedicated database in a trusted, private local directory.
-    /// Existing foreign databases/schema versions are never migrated implicitly.
+    /// Only the same-scope v1 schema is migrated to v2.
     pub fn open(path: &Path, scope: Scope, capacity: usize) -> Result<Self, IngestError> {
         if scope.validate().is_err()
             || capacity == 0
@@ -168,7 +181,7 @@ impl SqliteStore {
                 )
                 .map_err(unavailable)?;
             }
-            1 => {
+            1 | 2 => {
                 let stored: (String, String) = tx
                     .query_row(
                         "SELECT project, revision FROM scope WHERE singleton = 1",
@@ -178,6 +191,9 @@ impl SqliteStore {
                     .map_err(unavailable)?;
                 if stored.0 != scope.project || stored.1 != scope.revision {
                     return Err(IngestError::Invalid);
+                }
+                if version == 1 {
+                    tx.execute_batch(MIGRATE_V1).map_err(unavailable)?;
                 }
             }
             _ => return Err(IngestError::Invalid),
@@ -191,6 +207,27 @@ impl SqliteStore {
             capacity,
             conn: Mutex::new(conn),
         })
+    }
+}
+
+impl SqliteStore {
+    /// Read-only reporting never creates a database, migrates it or writes estimates.
+    pub fn open_read_only(path: &Path, scope: Scope, capacity: usize) -> Result<Self, IngestError> {
+        if scope.validate().is_err() || capacity == 0 || capacity > 100_000 {
+            return Err(IngestError::Invalid);
+        }
+        let meta = std::fs::symlink_metadata(path).map_err(|_| IngestError::Unavailable)?;
+        if !meta.is_file() || meta.file_type().is_symlink() {
+            return Err(IngestError::Invalid);
+        }
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(unavailable)?;
+        conn.busy_timeout(Duration::from_secs(2)).map_err(unavailable)?;
+        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(unavailable)?;
+        if version != 2 { return Err(IngestError::Invalid); }
+        let stored: (String, String) = conn.query_row("SELECT project, revision FROM scope WHERE singleton = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).map_err(unavailable)?;
+        if stored != (scope.project.clone(), scope.revision.clone()) { return Err(IngestError::Invalid); }
+        if count(&conn)? > capacity { return Err(IngestError::Capacity); }
+        Ok(Self { scope, capacity, conn: Mutex::new(conn) })
     }
 }
 
@@ -240,7 +277,7 @@ impl RuntimeSink for SqliteStore {
                 Outcome::Unknown => "unknown",
             };
             tx.execute(
-                "INSERT INTO attempts VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+                "INSERT INTO attempts VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
                 params![
                     o.event_id,
                     o.attempt_id,
@@ -256,7 +293,9 @@ impl RuntimeSink for SqliteStore {
                     event.provider,
                     event.requested_model,
                     event.input_tokens.map(|n| n.to_string()),
-                    event.output_tokens.map(|n| n.to_string())
+                    event.output_tokens.map(|n| n.to_string()),
+                    event.pricing_profile, event.image_resolution,
+                    event.output_images.map(|n| n.to_string()), event.output_text_tokens.map(|n| n.to_string())
                 ],
             )
             .map_err(unavailable)?;

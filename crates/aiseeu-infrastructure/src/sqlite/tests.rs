@@ -55,6 +55,10 @@ fn event(id: &str) -> RuntimeEvidence {
         requested_model: Some("fixture".into()),
         input_tokens: Some(u64::MAX),
         output_tokens: None,
+        pricing_profile: None,
+        image_resolution: None,
+        output_images: None,
+        output_text_tokens: None,
     }
 }
 
@@ -185,4 +189,31 @@ fn separate_connections_serialize_and_deduplicate() {
     assert_eq!(first.inserted + second.inserted, 1);
     assert_eq!(first.duplicates + second.duplicates, 1);
     assert_eq!(b.count(), Ok(1));
+}
+
+#[test]
+fn migrate_v1_preserves_old_evidence_and_new_pricing_fields_roundtrip() {
+    let db = TempDb::new();
+    let conn = Connection::open(db.path()).unwrap();
+    let old = SCHEMA.replace("    pricing_profile TEXT, image_resolution TEXT, output_images TEXT, output_text_tokens TEXT,\n", "").replace("user_version = 2", "user_version = 1");
+    conn.execute_batch(&old).unwrap();
+    conn.execute("INSERT INTO scope VALUES (1,'pilot','rev-1')", []).unwrap();
+    conn.execute("INSERT INTO attempts VALUES ('legacy','legacy','otlp-http','op',NULL,'10','5','success','generate',NULL,NULL,'google','fixture','20','30')", []).unwrap();
+    drop(conn);
+    assert!(SqliteStore::open_read_only(&db.path(), scope(), 10).is_err());
+    let store = SqliteStore::open(&db.path(), scope(), 10).unwrap();
+    let old_row = store.load_runtime(&scope()).unwrap().remove(0);
+    assert_eq!(old_row.observation.event_id, "legacy");
+    assert_eq!(old_row.input_tokens, Some(20));
+    assert_eq!(old_row.pricing_profile, None);
+    let mut new = event("new");
+    new.pricing_profile = Some("image".into());
+    new.image_resolution = Some("2K".into());
+    new.output_images = Some(2);
+    new.output_text_tokens = Some(0);
+    store.append(vec![new.clone()]).unwrap();
+    drop(store);
+    let reader = SqliteStore::open_read_only(&db.path(), scope(), 10).unwrap();
+    assert_eq!(reader.load_runtime(&scope()).unwrap(), vec![old_row, new]);
+    assert_eq!(reader.append(vec![event("not-written")]), Err(IngestError::Unavailable));
 }

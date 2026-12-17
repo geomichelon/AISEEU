@@ -10,7 +10,7 @@ Understand how your AI applications perform, what they cost, where they fail, an
 
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
-> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo and an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence are available in this development branch. It is not a released v0.1, production telemetry collector, source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
+> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo and an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence and a deterministic catalog-based cost estimate command are available in this development branch. It is not a released v0.1, production telemetry collector, source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
 
 ### Try the foundation (synthetic only)
 
@@ -31,6 +31,14 @@ cargo run --locked -p aiseeu-cli -- ingest serve --project pilot --revision rev-
 See [OTLP receiver contract](docs/development/OTLP_RECEIVER.md) for the required explicit attempt attributes, protocol limits, and storage semantics. Omit `--db` for volatile memory; see [SQLite storage](docs/development/SQLITE_STORAGE.md) for scope and privacy limits. Do not route production telemetry into this alpha.
 
 [Reference Architecture](docs/architecture/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [License](LICENSE)
+
+### Estimate costs locally (development only)
+
+```sh
+cargo run --locked -p aiseeu-cli -- cost estimate --project pilot --revision rev-1 --db .aiseeu/pilot.sqlite --catalog examples/pricing/synthetic.catalog
+```
+
+The example price file contains **invented fixture rates**, not live Gemini prices. The command reads SQLite without mutating it, and reports estimate coverage, unknowns, failed-attempt and retry subtotals, grouped by explicit provider/model/profile/resolution. See [Pricing Engine](docs/development/PRICING.md) for real catalog setup.
 
 ## One end-to-end finding first
 

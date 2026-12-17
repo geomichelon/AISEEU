@@ -133,5 +133,9 @@ fn map_span(span: Span, scope: &Scope) -> MappingResult<RuntimeEvidence> {
         requested_model: id(attrs, "gen_ai.request.model")?,
         input_tokens: count(attrs, "gen_ai.usage.input_tokens")?,
         output_tokens: count(attrs, "gen_ai.usage.output_tokens")?,
+        pricing_profile: id(attrs, "aiseeu.pricing_profile")?,
+        image_resolution: id(attrs, "aiseeu.usage.image_resolution")?,
+        output_images: count(attrs, "aiseeu.usage.output_images")?,
+        output_text_tokens: count(attrs, "aiseeu.usage.output_text_tokens")?,
     })
 }

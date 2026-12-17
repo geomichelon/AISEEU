@@ -16,7 +16,7 @@ Each increment must demonstrate an end-to-end engineering decision: collect evid
 | Community 1.0 | Harden and distribute | F01–F17 acceptance matrix, supported connector contracts, compatibility, security, docs and releases |
 | Future Agent | Evidence-driven specialist | Separately gated read-only pilot, then approval-gated validation if demand and security justify |
 
-These are proposed milestones, not complete releases. Development branches contain a tested foundation and an experimental OTLP/HTTP receiver with optional SQLite persistence; see [foundation](docs/development/FOUNDATION.md) and [receiver contract](docs/development/OTLP_RECEIVER.md). AISeeU is an evidence integration layer, not an inference gateway: production requests remain direct or use the customer's existing gateway. Optional adapters reuse existing telemetry under customer-owned observability accounts (BYOO); external subscriptions and model accounts (BYOK) remain customer-funded. No external tool subscription or LLM is required for deterministic local analysis. No fixed date is promised; v0.1 can be split into alpha iterations, and later milestones can be adjusted based on evidence. A billing connector is not mandatory for v0.1. Python bindings, Node, Swift and native wrappers are not prerequisites for the first finding.
+These are proposed milestones, not complete releases. Development branches contain a tested foundation and an experimental OTLP/HTTP receiver with optional SQLite persistence and local configurable price estimates; see [foundation](docs/development/FOUNDATION.md) and [receiver contract](docs/development/OTLP_RECEIVER.md). AISeeU is an evidence integration layer, not an inference gateway: production requests remain direct or use the customer's existing gateway. Optional adapters reuse existing telemetry under customer-owned observability accounts (BYOO); external subscriptions and model accounts (BYOK) remain customer-funded. No external tool subscription or LLM is required for deterministic local analysis. No fixed date is promised; v0.1 can be split into alpha iterations, and later milestones can be adjusted based on evidence. A billing connector is not mandatory for v0.1. Python bindings, Node, Swift and native wrappers are not prerequisites for the first finding.
 
 ## v0.1 — Retry & Cost Intelligence
 
@@ -31,7 +31,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Normalize operation/attempt, trace context, duration, timeout/error, cost usage, feature, model, deployment revision and callsite metadata.
 - [x] Implement bounded, single-project/revision SQLite storage, atomic replay deduplication, restart recovery and normalized runtime snapshot port (development increment).
 - [ ] Add missing-field reasons, sampling/coverage, retention policy and production storage hardening.
-- [ ] Implement versioned Gemini pilot price catalog and exact decimal estimates; distinguish unknown cost from zero.
+- [x] Implement configurable versioned price catalog, checked micro-USD token/image estimation, explicit coverage and read-only CLI (synthetic development verification).
+- [ ] Verify real Gemini billing profile, resolution, usage and date-specific rates against authorized Archmazing staging evidence; additional providers and invoice reconciliation remain gated.
 - [ ] Aggregate observed attempts, retries, timeout-related retries, costs and p50/p95 where supported.
 
 ### Phase C: source analysis and correlation

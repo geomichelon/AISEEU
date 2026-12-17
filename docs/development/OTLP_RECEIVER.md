@@ -28,8 +28,12 @@ Each supported span represents **one model-provider attempt** (not an arbitrary 
 | `gen_ai.provider.name` | optional string | Provider, narrow identifier subset |
 | `gen_ai.request.model` | optional string | Requested model, narrow identifier subset |
 | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` | optional nonnegative integer | Observed token counts |
+| `aiseeu.pricing_profile` | optional string | Explicit reviewed billing profile; required for pricing |
+| `aiseeu.usage.image_resolution` | optional string | Billing resolution bucket |
+| `aiseeu.usage.output_images` | optional nonnegative integer | Observed billed-unit image count |
+| `aiseeu.usage.output_text_tokens` | optional nonnegative integer | Disjoint text/thinking count for image mode |
 
-Trace and span IDs must be nonzero and valid binary lengths. Timestamp resolution is milliseconds in the normalized foundation; sub-ms ordering is not reliable for retry correlation. OTLP status UNSET without explicit outcome remains unknown. Provider/model variants containing punctuation outside the supported subset are rejected for now. Missing costs are always unknown; untrusted cost attributes are not accepted. Source scanning, image units, price catalogs and billing reconciliation are later increments.
+Trace and span IDs must be nonzero and valid binary lengths. Timestamp resolution is milliseconds in the normalized foundation; sub-ms ordering is not reliable for retry correlation. OTLP status UNSET without explicit outcome remains unknown. Provider/model variants containing punctuation outside the supported subset are rejected for now. Ingestion never accepts or writes cost attributes. Optional usage metadata can be priced later with the local [catalog](PRICING.md); unsupported or missing usage remains unknown. Source scanning and billing reconciliation are later increments.
 
 ## Transport and retention
 

@@ -33,6 +33,11 @@ def attribute(key, text):
     return field(9, field(1, key.encode()) + field(2, field(1, text.encode())))
 
 
+def int_attribute(key, number):
+    # AnyValue.int_value = field 3, wire type 0.
+    return field(9, field(1, key.encode()) + field(2, varint(3 << 3) + varint(number)))
+
+
 def synthetic_export():
     # Official Span fields: trace_id=1, span_id=2, name=5,
     # start_time_unix_nano=7, end_time_unix_nano=8, attributes=9.
@@ -50,8 +55,16 @@ def synthetic_export():
                 "aiseeu.operation_id": "op-1",
                 "aiseeu.attempt_id": "attempt-1",
                 "aiseeu.callsite": "generate",
+                "gen_ai.provider.name": "google",
+                "gen_ai.request.model": "gemini-fixture",
+                "aiseeu.pricing_profile": "image",
+                "aiseeu.usage.image_resolution": "2K",
             }.items()
         )
+        + int_attribute("gen_ai.usage.input_tokens", 1)
+        + int_attribute("gen_ai.usage.output_tokens", 10000)
+        + int_attribute("aiseeu.usage.output_text_tokens", 1)
+        + int_attribute("aiseeu.usage.output_images", 1)
     )
     # ExportTraceServiceRequest.resource_spans=1;
     # ResourceSpans.scope_spans=2; ScopeSpans.spans=2.
@@ -122,6 +135,18 @@ def main():
         db = Path(directory) / "pilot.sqlite"
         run_receiver(db)
         run_receiver(db, initial=1)
+        args = [
+            "target/debug/aiseeu", "cost", "estimate", "--project", "pilot",
+            "--revision", "rev-1", "--db", str(db),
+            "--catalog", "examples/pricing/synthetic.catalog",
+        ]
+        report = subprocess.check_output(args, text=True, timeout=10)
+        assert "Known-cost attempts: 1/1" in report
+        assert "Known estimated cost subtotal: USD 0.100002" in report
+        assert "Catalog: fixture-v1 / provenance: synthetic" in report
+        assert "google/gemini-fixture/image/2K" in report
+        assert report == subprocess.check_output(args, text=True, timeout=10)
+        print("Read-only SQLite pricing smoke passed (synthetic image + separate text tokens).")
 
 
 if __name__ == "__main__":

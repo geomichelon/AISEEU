@@ -31,7 +31,7 @@ The pinned Rust 1.85.1 / edition 2024 are provisional engineering decisions for 
 
 1. Establish green compile/test/lint/format CI.
 2. Validate the experimental OTLP receiver against the approved pilot exporter and its explicit attempt metadata; extend tested contract only when needed.
-3. Validate the new SQLite adapter with staging evidence and implement versioned authorized Gemini price estimation.
+3. Validate the SQLite adapter and configurable [pricing engine](PRICING.md) with approved staging evidence and verified Gemini billing profiles.
 4. Add revision-aware Go tree-sitter rules and explicit coverage/confidence.
 5. Produce schema-versioned JSON/Markdown and read-only MCP; smoke-test Codex and Claude Code.
 6. Validate the end-to-end finding and candidate test on authorized Archmazing staging evidence.

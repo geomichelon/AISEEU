@@ -46,6 +46,10 @@ pub struct RuntimeEvidence {
     pub requested_model: Option<String>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub pricing_profile: Option<String>,
+    pub image_resolution: Option<String>,
+    pub output_images: Option<u64>,
+    pub output_text_tokens: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
