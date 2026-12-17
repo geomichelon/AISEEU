@@ -19,6 +19,7 @@ pub enum Outcome {
     Success,
     Timeout,
     Error,
+    Unknown,
 }
 
 /// Normalized source event; not a raw OTLP span or a prompt.
@@ -35,6 +36,16 @@ pub struct Observation {
     pub outcome: Outcome,
     pub callsite: String,
     pub cost: Option<EstimatedCost>,
+}
+
+/// Optional allowlisted runtime metadata. No arbitrary span attributes or text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuntimeEvidence {
+    pub observation: Observation,
+    pub provider: Option<String>,
+    pub requested_model: Option<String>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

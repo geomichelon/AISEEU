@@ -10,7 +10,7 @@ Understand how your AI applications perform, what they cost, where they fail, an
 
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
-> **Project status: v0.1 foundation in development.** An offline, synthetic-only Rust demo is available in this development branch. It is not a released v0.1, production telemetry collector, source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
+> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo and an experimental loopback OTLP/HTTP protobuf receiver are available in this development branch. It is not a released v0.1, production telemetry collector, durable store, source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
 
 ### Try the foundation (synthetic only)
 
@@ -19,7 +19,15 @@ cargo run --locked -p aiseeu-cli -- demo
 cargo test --workspace --locked
 ```
 
-See [Foundation development notes](docs/development/FOUNDATION.md) for the scope, expected fixture result and verification commands. No customer data, API credentials or provider calls are required.
+See [Foundation development notes](docs/development/FOUNDATION.md) for the scope, expected fixture result and verification commands. No customer data, API credentials or provider calls are required for the demo.
+
+### Experimental receiver (development only)
+
+```sh
+cargo run --locked -p aiseeu-cli -- ingest serve --project pilot --revision rev-1 --listen 127.0.0.1:4318
+```
+
+See [OTLP receiver contract](docs/development/OTLP_RECEIVER.md) for the required explicit attempt attributes, protocol limits, and volatile storage semantics. Do not route production telemetry into this alpha.
 
 [Reference Architecture](docs/architecture/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [License](LICENSE)
 

@@ -2,12 +2,14 @@
 //! Composition root for the offline synthetic demo.
 
 use aiseeu_application::inspect;
-use aiseeu_infrastructure::{SyntheticSource, demo_scope};
+use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink};
+use std::sync::Arc;
 use std::process::ExitCode;
 
-const HELP: &str = "AISeeU foundation (synthetic only)\n\
-Usage: aiseeu <demo|--help|--version>\n\
-demo: inspect built-in synthetic evidence; no network or provider calls";
+const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
+Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR]|--help|--version>\n\
+demo: inspect built-in synthetic evidence; no network or provider calls\n\
+ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory only";
 
 fn display_cost(amount: Option<u64>) -> String {
     match amount {
@@ -59,6 +61,18 @@ fn demo() -> Result<(), String> {
     Ok(())
 }
 
+fn receive(project: &str, revision: &str, listen: &str) -> Result<(), String> {
+    let mut scope = demo_scope();
+    scope.project = project.into();
+    scope.revision = revision.into();
+    let addr = listen.parse().map_err(|_| "invalid listen address")?;
+    let sink = Arc::new(
+        MemorySink::new(scope.clone(), 10_000)
+            .map_err(|_| "invalid scope or capacity")?,
+    );
+    aiseeu_otlp::serve(addr, scope, sink)
+}
+
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
@@ -74,6 +88,22 @@ fn main() -> ExitCode {
         [arg] if arg == "demo" => {
             if let Err(error) = demo() {
                 eprintln!("demo failed: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+        [ingest, serve, p, project, r, revision]
+            if ingest == "ingest" && serve == "serve" && p == "--project" && r == "--revision" =>
+        {
+            if let Err(error) = receive(project, revision, "127.0.0.1:4318") {
+                eprintln!("receiver failed: {error}");
+                return ExitCode::FAILURE;
+            }
+        }
+        [ingest, serve, p, project, r, revision, l, listen]
+            if ingest == "ingest" && serve == "serve" && p == "--project" && r == "--revision" && l == "--listen" =>
+        {
+            if let Err(error) = receive(project, revision, listen) {
+                eprintln!("receiver failed: {error}");
                 return ExitCode::FAILURE;
             }
         }

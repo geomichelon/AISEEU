@@ -1,6 +1,6 @@
 # AISeeU v0.1 foundation (alpha)
 
-This is implementation scaffolding for the first vertical slice, not the completed v0.1 release. The workspace is intentionally dependency-free and uses invented **synthetic** telemetry only. No real source code is scanned, no model call is made, no credential is required, no network service is started, and no production integration or recommendation is verified.
+This is implementation scaffolding for the first vertical slice, not the completed v0.1 release. The original four-crate foundation is dependency-free and uses invented **synthetic** telemetry for the demo. The workspace now includes an experimental OTLP adapter with transport dependencies; see [OTLP receiver contract](OTLP_RECEIVER.md). No real source code is scanned, no model call is made, no credential is required, no network service is started, and no production integration or recommendation is verified.
 
 ## Quick start
 
@@ -25,12 +25,12 @@ Expected synthetic results: three unique attempts, one confirmed retry linked to
 
 The current source port is deliberately synchronous and single-source. This fixture is in the infrastructure crate rather than a standalone parsed fixture file. Real imports will need versioned wire formats, redaction, bounded streaming, sampling/coverage fields, source-aware identity, exact pricing and persistent snapshots. Multi-source deduplication is not implemented; rejecting overlap now prevents silent double-counting. The synthetic demonstration uses non-overlapping observed attempts and strict start/end ordering, not an inference of causality from timestamps.
 
-The initial lockfile and pinned Rust 1.85.1 / edition 2024 are provisional engineering decisions for this dependency-free foundation; revisit toolchain/MSRV and dependencies with the architecture review. CI is configured to check the workspace, run tests and the demo, lint and verify formatting. A configured workflow is not itself evidence that CI has passed.
+The pinned Rust 1.85.1 / edition 2024 are provisional engineering decisions for this foundation; revisit toolchain/MSRV and dependencies with the architecture review. CI is configured to check the workspace, run tests and the demo, lint and verify formatting. A configured workflow is not itself evidence that CI has passed.
 
 ## Next incremental steps
 
 1. Establish green compile/test/lint/format CI.
-2. Add approved normalized OTLP contract fixtures, actual receiver and bounded sanitization.
+2. Validate the experimental OTLP receiver against the approved pilot exporter and its explicit attempt metadata; extend tested contract only when needed.
 3. Implement durable SQLite storage and versioned authorized Gemini price estimation.
 4. Add revision-aware Go tree-sitter rules and explicit coverage/confidence.
 5. Produce schema-versioned JSON/Markdown and read-only MCP; smoke-test Codex and Claude Code.

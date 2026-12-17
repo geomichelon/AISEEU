@@ -1,5 +1,7 @@
 //! SPDX-License-Identifier: Apache-2.0
-//! Explicitly synthetic input adapter. No network, files, credentials or model calls.
+//! Local adapters: synthetic demo and bounded volatile runtime ingestion.
+
+pub mod memory;
 
 use aiseeu_application::EvidenceSource;
 use aiseeu_domain::{

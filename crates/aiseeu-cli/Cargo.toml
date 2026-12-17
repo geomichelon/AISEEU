@@ -17,3 +17,4 @@ workspace = true
 [dependencies]
 aiseeu-application.workspace = true
 aiseeu-infrastructure.workspace = true
+aiseeu-otlp.workspace = true

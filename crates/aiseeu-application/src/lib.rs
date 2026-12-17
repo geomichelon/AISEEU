@@ -16,6 +16,28 @@ pub fn inspect(source: &impl EvidenceSource, scope: &Scope) -> Result<Finding, E
     correlate(source.load(scope)?, scope)
 }
 
+/// Atomic, bounded runtime ingestion boundary. Implementations must not retain
+/// raw transport payloads, and must distinguish duplicate replay from conflict.
+pub trait RuntimeSink: Send + Sync {
+    fn append(&self, events: Vec<aiseeu_domain::RuntimeEvidence>)
+        -> Result<AppendSummary, IngestError>;
+    fn count(&self) -> Result<usize, IngestError>;
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AppendSummary {
+    pub inserted: usize,
+    pub duplicates: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IngestError {
+    Invalid,
+    Conflict,
+    Capacity,
+    Unavailable,
+}
+
 /// Correlates a single explicit callsite and revision. A code location is not
 /// proof of causation. Overlapping multi-source imports are not implemented.
 pub fn correlate(set: EvidenceSet, scope: &Scope) -> Result<Finding, EvidenceError> {
