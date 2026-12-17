@@ -36,8 +36,10 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Aggregate observed attempts, retries, timeout-related retries, costs and p50/p95 where supported.
 
 ### Phase C: source analysis and correlation
-- [ ] Go tree-sitter scanner for one supported invocation and retry/timeout pattern, authorized source roots, exact revision and rule versions.
-- [ ] Correlate runtime operation/attempt with source callsite and policy evidence; support unknown/ambiguous matches.
+- [x] Implement narrow Go tree-sitter rule v1 over explicitly selected committed blobs, explicit callsite marker, loop and timeout syntax candidates; reject ambiguity and stale revision (synthetic increment).
+- [ ] Validate real Go provider invocation/wrapper/fallback patterns with authorized pilot source; expand rule coverage based on evidence.
+- [x] Implement initial scoped source/runtime/price correlation CLI and synthetic golden case; no finding for missing/ambiguous/incomplete source links.
+- [ ] Verify source mapping and actual retry semantics on authorized staging workload.
 - [ ] Implement retry-cost finding with stable evidence refs, cost source, coverage, confidence reasons and limitations.
 - [ ] Provide conservative candidate action and baseline/candidate validation plan; do not claim savings when not measured.
 

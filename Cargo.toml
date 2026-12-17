@@ -6,6 +6,7 @@ members = [
     "crates/aiseeu-infrastructure",
     "crates/aiseeu-cli",
     "crates/aiseeu-otlp",
+    "crates/aiseeu-go",
 ]
 
 [workspace.package]
@@ -21,6 +22,8 @@ aiseeu-application = { path = "crates/aiseeu-application", version = "=0.1.0-alp
 aiseeu-infrastructure = { path = "crates/aiseeu-infrastructure", version = "=0.1.0-alpha.1" }
 
 aiseeu-otlp = { path = "crates/aiseeu-otlp", version = "=0.1.0-alpha.1" }
+
+aiseeu-go = { path = "crates/aiseeu-go", version = "=0.1.0-alpha.1" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

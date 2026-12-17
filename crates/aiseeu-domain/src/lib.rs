@@ -63,6 +63,28 @@ pub struct CodeEvidence {
     pub policy_line: u32,
 }
 
+/// One explicit Go marker and its bounded syntax candidates. Missing fields are
+/// not proof that a policy is absent. A selector match is not type resolution.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoCandidate {
+    pub callsite: String,
+    pub relative_path: String,
+    pub blob: String,
+    pub marker_line: u32,
+    pub method: Option<String>,
+    pub invocation_line: Option<u32>,
+    pub loop_line: Option<u32>,
+    pub timeout_line: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodeScan {
+    pub scope: Scope,
+    pub files: Vec<String>,
+    pub candidates: Vec<GoCandidate>,
+    pub unmarked_invocations: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EvidenceSet {
     pub observations: Vec<Observation>,
@@ -114,7 +136,7 @@ pub fn valid_identifier(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
 }
 
-fn valid_relative_path(value: &str) -> bool {
+pub fn valid_relative_path(value: &str) -> bool {
     value.len() <= 256
         && value
             .split('/')
