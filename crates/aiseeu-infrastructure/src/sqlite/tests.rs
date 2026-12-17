@@ -197,7 +197,8 @@ fn migrate_v1_preserves_old_evidence_and_new_pricing_fields_roundtrip() {
     let conn = Connection::open(db.path()).unwrap();
     let old = SCHEMA.replace("    pricing_profile TEXT, image_resolution TEXT, output_images TEXT, output_text_tokens TEXT,\n", "").replace("user_version = 2", "user_version = 1");
     conn.execute_batch(&old).unwrap();
-    conn.execute("INSERT INTO scope VALUES (1,'pilot','rev-1')", []).unwrap();
+    conn.execute("INSERT INTO scope VALUES (1,'pilot','rev-1')", [])
+        .unwrap();
     conn.execute("INSERT INTO attempts VALUES ('legacy','legacy','otlp-http','op',NULL,'10','5','success','generate',NULL,NULL,'google','fixture','20','30')", []).unwrap();
     drop(conn);
     assert!(SqliteStore::open_read_only(&db.path(), scope(), 10).is_err());
@@ -215,5 +216,8 @@ fn migrate_v1_preserves_old_evidence_and_new_pricing_fields_roundtrip() {
     drop(store);
     let reader = SqliteStore::open_read_only(&db.path(), scope(), 10).unwrap();
     assert_eq!(reader.load_runtime(&scope()).unwrap(), vec![old_row, new]);
-    assert_eq!(reader.append(vec![event("not-written")]), Err(IngestError::Unavailable));
+    assert_eq!(
+        reader.append(vec![event("not-written")]),
+        Err(IngestError::Unavailable)
+    );
 }

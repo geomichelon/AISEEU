@@ -220,14 +220,34 @@ impl SqliteStore {
         if !meta.is_file() || meta.file_type().is_symlink() {
             return Err(IngestError::Invalid);
         }
-        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(unavailable)?;
-        conn.busy_timeout(Duration::from_secs(2)).map_err(unavailable)?;
-        let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(unavailable)?;
-        if version != 2 { return Err(IngestError::Invalid); }
-        let stored: (String, String) = conn.query_row("SELECT project, revision FROM scope WHERE singleton = 1", [], |r| Ok((r.get(0)?, r.get(1)?))).map_err(unavailable)?;
-        if stored != (scope.project.clone(), scope.revision.clone()) { return Err(IngestError::Invalid); }
-        if count(&conn)? > capacity { return Err(IngestError::Capacity); }
-        Ok(Self { scope, capacity, conn: Mutex::new(conn) })
+        let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(unavailable)?;
+        conn.busy_timeout(Duration::from_secs(2))
+            .map_err(unavailable)?;
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(unavailable)?;
+        if version != 2 {
+            return Err(IngestError::Invalid);
+        }
+        let stored: (String, String) = conn
+            .query_row(
+                "SELECT project, revision FROM scope WHERE singleton = 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .map_err(unavailable)?;
+        if stored != (scope.project.clone(), scope.revision.clone()) {
+            return Err(IngestError::Invalid);
+        }
+        if count(&conn)? > capacity {
+            return Err(IngestError::Capacity);
+        }
+        Ok(Self {
+            scope,
+            capacity,
+            conn: Mutex::new(conn),
+        })
     }
 }
 

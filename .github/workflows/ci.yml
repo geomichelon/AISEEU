@@ -22,12 +22,6 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Format and emit patch (temporary)
-        run: |
-          cargo fmt --all
-          echo FORMAT_BEGIN
-          git diff -- crates
-          echo FORMAT_END
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test

@@ -10,9 +10,14 @@ use aiseeu_domain::{RuntimeEvidence, valid_identifier};
 fn validate_runtime(event: &RuntimeEvidence, scope: &Scope) -> Result<(), IngestError> {
     if &event.observation.scope != scope
         || event.observation.validate().is_err()
-        || [&event.provider, &event.requested_model, &event.pricing_profile, &event.image_resolution]
-            .iter()
-            .any(|v| v.as_deref().is_some_and(|s| !valid_identifier(s)))
+        || [
+            &event.provider,
+            &event.requested_model,
+            &event.pricing_profile,
+            &event.image_resolution,
+        ]
+        .iter()
+        .any(|v| v.as_deref().is_some_and(|s| !valid_identifier(s)))
     {
         return Err(IngestError::Invalid);
     }
