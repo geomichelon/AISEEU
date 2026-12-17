@@ -6,6 +6,8 @@ import re
 import selectors
 import signal
 import subprocess
+import tempfile
+from pathlib import Path
 import urllib.request
 
 
@@ -56,7 +58,9 @@ def synthetic_export():
     return field(1, field(2, field(2, span)))
 
 
-def main():
+def run_receiver(db=None, initial=0):
+    args = [] if db is None else ["--db", str(db)]
+    mode = "volatile" if db is None else "sqlite"
     with subprocess.Popen(
         [
             "target/debug/aiseeu",
@@ -68,7 +72,7 @@ def main():
             "rev-1",
             "--listen",
             "127.0.0.1:0",
-        ],
+        ] + args,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -85,6 +89,8 @@ def main():
             base = f"http://127.0.0.1:{match.group(1)}"
             # Explicitly avoid using proxy environment settings for loopback.
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            with opener.open(base + "/health", timeout=3) as response:
+                assert response.read() == f"mode={mode}\nunique_attempts={initial}\n".encode()
             payload = synthetic_export()
             for _ in range(2):
                 request = urllib.request.Request(
@@ -98,8 +104,8 @@ def main():
                     assert response.headers["Content-Type"] == "application/x-protobuf"
                     assert response.read() == b""  # no partial failure
             with opener.open(base + "/health", timeout=3) as response:
-                assert response.read() == b"mode=volatile\nunique_attempts=1\n"
-            print("Loopback OTLP protobuf ingestion and replay smoke passed.")
+                assert response.read() == f"mode={mode}\nunique_attempts=1\n".encode()
+            print(f"Loopback OTLP protobuf ingestion and replay smoke passed ({mode}, initial={initial}).")
         finally:
             if process.poll() is None:
                 process.send_signal(signal.SIGINT)
@@ -108,6 +114,14 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+
+
+def main():
+    run_receiver()
+    with tempfile.TemporaryDirectory() as directory:
+        db = Path(directory) / "pilot.sqlite"
+        run_receiver(db)
+        run_receiver(db, initial=1)
 
 
 if __name__ == "__main__":

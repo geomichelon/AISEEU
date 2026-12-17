@@ -2,6 +2,22 @@
 //! Local adapters: synthetic demo and bounded volatile runtime ingestion.
 
 pub mod memory;
+pub mod sqlite;
+
+use aiseeu_application::IngestError;
+use aiseeu_domain::{RuntimeEvidence, valid_identifier};
+
+fn validate_runtime(event: &RuntimeEvidence, scope: &Scope) -> Result<(), IngestError> {
+    if &event.observation.scope != scope
+        || event.observation.validate().is_err()
+        || [&event.provider, &event.requested_model]
+            .iter()
+            .any(|v| v.as_deref().is_some_and(|s| !valid_identifier(s)))
+    {
+        return Err(IngestError::Invalid);
+    }
+    Ok(())
+}
 
 use aiseeu_application::EvidenceSource;
 use aiseeu_domain::{

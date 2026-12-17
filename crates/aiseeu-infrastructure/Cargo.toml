@@ -13,3 +13,5 @@ workspace = true
 [dependencies]
 aiseeu-domain.workspace = true
 aiseeu-application.workspace = true
+
+rusqlite = { version = "=0.32.1", features = ["bundled"] }

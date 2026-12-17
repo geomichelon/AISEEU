@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 
-use aiseeu_application::{AppendSummary, IngestError, RuntimeSink};
-use aiseeu_domain::{RuntimeEvidence, Scope, valid_identifier};
+use aiseeu_application::{AppendSummary, IngestError, RuntimeSink, RuntimeSource};
+use aiseeu_domain::{RuntimeEvidence, Scope};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -40,14 +40,7 @@ impl RuntimeSink for MemorySink {
         // Stage the entire batch. A conflict or capacity failure writes nothing.
         for event in events {
             let observation = &event.observation;
-            if observation.scope != self.scope
-                || observation.validate().is_err()
-                || [&event.provider, &event.requested_model]
-                    .iter()
-                    .any(|v| v.as_deref().is_some_and(|s| !valid_identifier(s)))
-            {
-                return Err(IngestError::Invalid);
-            }
+            super::validate_runtime(&event, &self.scope)?;
             let id = &observation.event_id;
             let attempt = &observation.attempt_id;
             if let Some(previous) = index.events.get(id).or_else(|| pending.events.get(id)) {
@@ -77,6 +70,16 @@ impl RuntimeSink for MemorySink {
             .lock()
             .map(|i| i.events.len())
             .map_err(|_| IngestError::Unavailable)
+    }
+}
+
+impl RuntimeSource for MemorySink {
+    fn load_runtime(&self, scope: &Scope) -> Result<Vec<RuntimeEvidence>, IngestError> {
+        if scope != &self.scope {
+            return Err(IngestError::Invalid);
+        }
+        let index = self.index.lock().map_err(|_| IngestError::Unavailable)?;
+        Ok(index.events.values().cloned().collect())
     }
 }
 

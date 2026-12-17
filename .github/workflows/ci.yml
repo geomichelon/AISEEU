@@ -22,6 +22,18 @@ jobs:
         run: |
           rustc --version
           cargo --version
+      - name: Resolve SQLite dependency and emit lockfile (temporary)
+        run: |
+          cargo check --workspace --all-targets
+          echo LOCKFILE_BEGIN
+          cat Cargo.lock
+          echo LOCKFILE_END
+      - name: Format and emit patch (temporary)
+        run: |
+          cargo fmt --all
+          echo FORMAT_BEGIN
+          git diff -- crates
+          echo FORMAT_END
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test

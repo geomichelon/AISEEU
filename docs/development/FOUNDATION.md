@@ -1,6 +1,6 @@
 # AISeeU v0.1 foundation (alpha)
 
-This is implementation scaffolding for the first vertical slice, not the completed v0.1 release. The original four-crate foundation is dependency-free and uses invented **synthetic** telemetry for the demo. The workspace now includes an experimental OTLP adapter with transport dependencies; see [OTLP receiver contract](OTLP_RECEIVER.md). No real source code is scanned, no model call is made, no credential is required, no network service is started, and no production integration or recommendation is verified.
+This is implementation scaffolding for the first vertical slice, not the completed v0.1 release. The original four-crate foundation is dependency-free and uses invented **synthetic** telemetry for the demo. The workspace now includes an experimental OTLP adapter with transport dependencies; see [OTLP receiver contract](OTLP_RECEIVER.md). The offline demo scans no real source, makes no model calls, requires no credentials, starts no network service, and no production integration or recommendation is verified.
 
 ## Quick start
 
@@ -20,8 +20,8 @@ Expected synthetic results: three unique attempts, one confirmed retry linked to
 
 - `aiseeu-domain`: normalized local evidence and exact USD micro-unit amounts; typed errors, scope and identifier validation. No external runtime.
 - `aiseeu-application`: single-source evidence input port and deterministic retry-cost analysis. Same event replay is idempotent; conflicting events or attempts, mixed sources and revision/callsite mismatches are rejected. Missing retry parents stay unresolved; unknown cost is not zero.
-- `aiseeu-infrastructure`: synthetic adapter with pre-attributed invented costs and source references. It does not estimate provider prices or scan Go yet.
-- `aiseeu-cli`: offline composition root; only `demo`, `--help` and `--version` are implemented.
+- `aiseeu-infrastructure`: synthetic adapter with pre-attributed invented costs and source references, plus bounded memory and optional [SQLite storage](SQLITE_STORAGE.md). It does not estimate provider prices or scan Go yet.
+- `aiseeu-cli`: composition root for `demo`, `ingest serve`, `--help` and `--version`.
 
 The current source port is deliberately synchronous and single-source. This fixture is in the infrastructure crate rather than a standalone parsed fixture file. Real imports will need versioned wire formats, redaction, bounded streaming, sampling/coverage fields, source-aware identity, exact pricing and persistent snapshots. Multi-source deduplication is not implemented; rejecting overlap now prevents silent double-counting. The synthetic demonstration uses non-overlapping observed attempts and strict start/end ordering, not an inference of causality from timestamps.
 
@@ -31,7 +31,7 @@ The pinned Rust 1.85.1 / edition 2024 are provisional engineering decisions for 
 
 1. Establish green compile/test/lint/format CI.
 2. Validate the experimental OTLP receiver against the approved pilot exporter and its explicit attempt metadata; extend tested contract only when needed.
-3. Implement durable SQLite storage and versioned authorized Gemini price estimation.
+3. Validate the new SQLite adapter with staging evidence and implement versioned authorized Gemini price estimation.
 4. Add revision-aware Go tree-sitter rules and explicit coverage/confidence.
 5. Produce schema-versioned JSON/Markdown and read-only MCP; smoke-test Codex and Claude Code.
 6. Validate the end-to-end finding and candidate test on authorized Archmazing staging evidence.

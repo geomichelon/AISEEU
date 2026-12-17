@@ -59,7 +59,7 @@ fn failure(status: StatusCode, code: i32, message: &str) -> Response {
 }
 
 async fn traces(State(state): State<ReceiverState>, request: Request) -> Response {
-    let Ok(_permit) = state.permits.try_acquire() else {
+    let Ok(_permit) = state.permits.clone().try_acquire_owned() else {
         return failure(StatusCode::TOO_MANY_REQUESTS, 8, "receiver busy");
     };
     let headers = request.headers();
@@ -106,7 +106,14 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
         );
     };
     let rejected = batch.rejected;
-    match state.sink.append(batch.events) {
+    let sink = state.sink.clone();
+    // SQLite and the store mutex are blocking; hold the permit until the write
+    // completes, even if the HTTP request is cancelled.
+    let result = tokio::task::spawn_blocking(move || {
+        let _permit = _permit;
+        sink.append(batch.events)
+    }).await.unwrap_or(Err(IngestError::Unavailable));
+    match result {
         Ok(_) => proto(
             StatusCode::OK,
             ExportTraceServiceResponse {
@@ -118,7 +125,7 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
             },
         ),
         Err(IngestError::Capacity) => {
-            failure(StatusCode::SERVICE_UNAVAILABLE, 14, "volatile store full")
+            failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store full")
         }
         Err(IngestError::Unavailable) => {
             failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store unavailable")
@@ -132,9 +139,16 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
 }
 
 async fn health(State(state): State<ReceiverState>) -> Response {
-    match state.sink.count() {
-        Ok(n) => format!("mode=volatile\nunique_attempts={n}\n").into_response(),
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    let Ok(permit) = state.permits.clone().try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let mode = state.sink.storage_mode();
+    match tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        state.sink.count()
+    }).await {
+        Ok(Ok(n)) => format!("mode={mode}\nunique_attempts={n}\n").into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 
@@ -151,11 +165,12 @@ pub fn router(scope: Scope, sink: Arc<dyn RuntimeSink>) -> Result<Router, &'stat
 }
 
 /// Run until Ctrl-C. The alpha deliberately has no authentication/TLS and must
-/// never bind to a non-loopback interface. Accepted data remains in RAM only.
+/// never bind to a non-loopback interface. Storage is selected by the composition root.
 pub fn serve(addr: SocketAddr, scope: Scope, sink: Arc<dyn RuntimeSink>) -> Result<(), String> {
     if !addr.ip().is_loopback() {
         return Err("receiver must bind to loopback".into());
     }
+    let mode = sink.storage_mode();
     let app = router(scope, sink).map_err(str::to_owned)?;
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -168,7 +183,7 @@ pub fn serve(addr: SocketAddr, scope: Scope, sink: Arc<dyn RuntimeSink>) -> Resu
                 .map_err(|e| e.to_string())?;
             let bound = listener.local_addr().map_err(|e| e.to_string())?;
             println!(
-                "Experimental OTLP receiver on http://{bound}/v1/traces (volatile; loopback only)"
+                "Experimental OTLP receiver on http://{bound}/v1/traces ({mode}; loopback only)"
             );
             axum::serve(listener, app)
                 .with_graceful_shutdown(async {

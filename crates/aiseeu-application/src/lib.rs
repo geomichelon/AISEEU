@@ -24,6 +24,14 @@ pub trait RuntimeSink: Send + Sync {
         events: Vec<aiseeu_domain::RuntimeEvidence>,
     ) -> Result<AppendSummary, IngestError>;
     fn count(&self) -> Result<usize, IngestError>;
+    fn storage_mode(&self) -> &'static str {
+        "volatile"
+    }
+}
+
+/// Bounded snapshot of normalized runtime evidence for the exact scope.
+pub trait RuntimeSource {
+    fn load_runtime(&self, scope: &Scope) -> Result<Vec<aiseeu_domain::RuntimeEvidence>, IngestError>;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

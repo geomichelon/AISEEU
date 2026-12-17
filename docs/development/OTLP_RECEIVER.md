@@ -1,6 +1,6 @@
 # Experimental OTLP/HTTP receiver
 
-This is a development-only v0.1 increment, not a production-ready collector or a complete finding pipeline. It receives uncompressed OTLP/HTTP protobuf traces on loopback and imports a strict subset of attempt spans into bounded volatile memory. It does not intercept model calls. No provider keys, cloud account, inference or paid observability platform are required.
+This is a development-only v0.1 increment, not a production-ready collector or a complete finding pipeline. It receives uncompressed OTLP/HTTP protobuf traces on loopback and imports a strict subset of attempt spans into bounded volatile memory or optional local SQLite. It does not intercept model calls. No provider keys, cloud account, inference or paid observability platform are required.
 
 ## Run
 
@@ -10,7 +10,7 @@ cargo run --locked -p aiseeu-cli -- ingest serve --project pilot --revision rev-
 curl http://127.0.0.1:4318/health
 ```
 
-The endpoint is `POST /v1/traces` with `Content-Type: application/x-protobuf`. Configure the application's existing trace exporter for OTLP/HTTP protobuf (uncompressed) and explicitly set the required per-attempt span attributes. Do not redirect a production exporter to this alpha receiver: the store is volatile and bounded. An existing collector can optionally fan out approved staging data. Keep the existing collector active; choose an unused port. A container's loopback is not the host's loopback.
+The endpoint is `POST /v1/traces` with `Content-Type: application/x-protobuf`. Configure the application's existing trace exporter for OTLP/HTTP protobuf (uncompressed) and explicitly set the required per-attempt span attributes. Do not redirect a production exporter to this alpha receiver: the store is bounded and the transport is not production-hardened. An existing collector can optionally fan out approved staging data. Keep the existing collector active; choose an unused port. A container's loopback is not the host's loopback.
 
 ## Narrow mapping contract
 
@@ -34,13 +34,13 @@ Trace and span IDs must be nonzero and valid binary lengths. Timestamp resolutio
 ## Transport and retention
 
 - Only loopback addresses; no TLS/auth in this development-only transport. Other local processes can reach it. Use a trusted development host, no public or container-bridge binding.
-- Maximum 1 MiB request, 1,024 spans, four active request bodies, five-second body-read deadline and 10,000 unique observations in the CLI process. No raw prompts, responses, span names, status messages, arbitrary attributes, events, resource data or links are retained by this adapter. Raw request bytes exist transiently during parsing; privacy requires exporter-side minimization as well.
+- Maximum 1 MiB request, 1,024 spans, four active request bodies, five-second body-read deadline and 10,000 unique observations per selected store. No raw prompts, responses, span names, status messages, arbitrary attributes, events, resource data or links are retained by this adapter. Raw request bytes exist transiently during parsing; privacy requires exporter-side minimization as well.
 - HTTP 200 with OTLP partial-success count for invalid/unsupported spans; exact replay is idempotent. Conflicts or capacity rejection append nothing. Unsupported encoding/media (including gzip/JSON) returns 415; malformed protobuf returns 400; oversized body returns 413; busy/full/unavailable returns 429/503. No retry-after guarantee.
-- HTTP success acknowledges only acceptance into RAM, not durable delivery. Memory is cleared at exit. Full store requires an explicit restart; no silent eviction. Health shows normalized unique attempts only, not total traces or spend. There is no report/query API for these observations yet.
+- HTTP success acknowledges acceptance by the selected store. Memory is cleared at exit; SQLite acknowledges after transaction commit and survives restart. A full SQLite store requires an explicit new database or a reviewed retention workflow (not yet implemented); no silent eviction. Health shows storage mode and normalized unique attempts only, not total traces or spend. A scoped internal runtime snapshot port is available; no external report/query API exists yet. See [SQLite storage](SQLITE_STORAGE.md).
 - No arbitrary data sent to a remote service; no production request blocking. Exporter fail-open behavior belongs to the application and must be checked in the pilot.
 
-The receiver uses upstream generated OTLP protobuf types and a maintained HTTP stack, isolated from the domain. Versions and feature flags are pinned/reviewed through Cargo.lock. The current incremental supported subset is not a claim of full OTLP conformance (no gzip, gRPC, JSON, metrics, logs, durable persistence, enterprise security or multi-source processing).
+The receiver uses upstream generated OTLP protobuf types and a maintained HTTP stack, isolated from the domain. Versions and feature flags are pinned/reviewed through Cargo.lock. The current incremental supported subset is not a claim of full OTLP conformance (no gzip, gRPC, JSON, metrics, logs, enterprise security or multi-source processing).
 
 ## Validation and next
 
-Tests exercise generated protobuf payloads, redaction, invalid scope/identity, explicit retry metadata, partial responses, idempotency, capacity, oversized requests and non-loopback refusal. Next: validate actual Archmazing exporter compatibility and approved source metadata; implement durable SQLite and query port, versioned model pricing, source scanning and correlation. Keep the initial synthetic demo intact.
+Tests exercise generated protobuf payloads, redaction, invalid scope/identity, explicit retry metadata, partial responses, idempotency, capacity, oversized requests and non-loopback refusal. Next: validate actual Archmazing exporter compatibility and approved source metadata; validate SQLite persistence and query port in the pilot, implement versioned model pricing, source scanning and correlation. Keep the initial synthetic demo intact.

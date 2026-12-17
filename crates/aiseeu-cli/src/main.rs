@@ -1,15 +1,15 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Composition root for the offline synthetic demo.
 
-use aiseeu_application::inspect;
-use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink};
+use aiseeu_application::{RuntimeSink, inspect};
+use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink, sqlite::SqliteStore};
 use std::process::ExitCode;
 use std::sync::Arc;
 
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
-Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR]|--help|--version>\n\
+Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR] [--db PATH]|--help|--version>\n\
 demo: inspect built-in synthetic evidence; no network or provider calls\n\
-ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory only";
+ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory by default, optional local SQLite";
 
 fn display_cost(amount: Option<u64>) -> String {
     match amount {
@@ -61,13 +61,19 @@ fn demo() -> Result<(), String> {
     Ok(())
 }
 
-fn receive(project: &str, revision: &str, listen: &str) -> Result<(), String> {
+fn receive(project: &str, revision: &str, listen: &str, db: Option<&str>) -> Result<(), String> {
     let mut scope = demo_scope();
     scope.project = project.into();
     scope.revision = revision.into();
-    let addr = listen.parse().map_err(|_| "invalid listen address")?;
-    let sink =
-        Arc::new(MemorySink::new(scope.clone(), 10_000).map_err(|_| "invalid scope or capacity")?);
+    let addr: std::net::SocketAddr = listen.parse().map_err(|_| "invalid listen address")?;
+    if !addr.ip().is_loopback() {
+        return Err("receiver must bind to loopback".into());
+    }
+    let sink: Arc<dyn RuntimeSink> = match db {
+        Some(path) => Arc::new(SqliteStore::open(std::path::Path::new(path), scope.clone(), 10_000)
+            .map_err(|error| format!("SQLite open rejected: {error:?}"))?),
+        None => Arc::new(MemorySink::new(scope.clone(), 10_000).map_err(|_| "invalid scope or capacity")?),
+    };
     aiseeu_otlp::serve(addr, scope, sink)
 }
 
@@ -89,22 +95,22 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
-        [ingest, serve, p, project, r, revision]
+        [ingest, serve, p, project, r, revision, options @ ..]
             if ingest == "ingest" && serve == "serve" && p == "--project" && r == "--revision" =>
         {
-            if let Err(error) = receive(project, revision, "127.0.0.1:4318") {
-                eprintln!("receiver failed: {error}");
-                return ExitCode::FAILURE;
+            let mut listen = None;
+            let mut db = None;
+            for pair in options.chunks(2) {
+                match pair {
+                    [flag, value] if flag == "--listen" && listen.is_none() => listen = Some(value.as_str()),
+                    [flag, value] if flag == "--db" && db.is_none() => db = Some(value.as_str()),
+                    _ => {
+                        eprintln!("invalid receiver options\n{HELP}");
+                        return ExitCode::from(2);
+                    }
+                }
             }
-        }
-        [ingest, serve, p, project, r, revision, l, listen]
-            if ingest == "ingest"
-                && serve == "serve"
-                && p == "--project"
-                && r == "--revision"
-                && l == "--listen" =>
-        {
-            if let Err(error) = receive(project, revision, listen) {
+            if let Err(error) = receive(project, revision, listen.unwrap_or("127.0.0.1:4318"), db) {
                 eprintln!("receiver failed: {error}");
                 return ExitCode::FAILURE;
             }
