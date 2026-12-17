@@ -16,7 +16,7 @@ aiseeu-application.workspace = true
 axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
 opentelemetry-proto = { version = "=0.32.0", default-features = false, features = ["gen-tonic-messages", "trace"] }
 prost = "=0.14.1"
-tokio = { version = "=1.48.0", features = ["rt-multi-thread", "net", "time", "signal", "sync", "macros"] }
+tokio = { version = "=1.51.6", features = ["rt-multi-thread", "net", "time", "signal", "sync", "macros"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

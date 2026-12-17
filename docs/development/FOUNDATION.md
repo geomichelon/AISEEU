@@ -25,7 +25,7 @@ Expected synthetic results: three unique attempts, one confirmed retry linked to
 
 The current source port is deliberately synchronous and single-source. This fixture is in the infrastructure crate rather than a standalone parsed fixture file. Real imports will need versioned wire formats, redaction, bounded streaming, sampling/coverage fields, source-aware identity, exact pricing and persistent snapshots. Multi-source deduplication is not implemented; rejecting overlap now prevents silent double-counting. The synthetic demonstration uses non-overlapping observed attempts and strict start/end ordering, not an inference of causality from timestamps.
 
-The pinned Rust 1.85.1 / edition 2024 are provisional engineering decisions for this foundation; revisit toolchain/MSRV and dependencies with the architecture review. CI is configured to check the workspace, run tests and the demo, lint and verify formatting. A configured workflow is not itself evidence that CI has passed.
+The pinned Rust 1.89.0 / edition 2024 are engineering decisions for this foundation (raised to 1.89.0 for the patched bundled SQLite dependency); revisit toolchain/MSRV and dependencies with the architecture review. CI is configured to check the workspace, run tests and the demo, lint and verify formatting. A configured workflow is not itself evidence that CI has passed.
 
 ## Next incremental steps
 

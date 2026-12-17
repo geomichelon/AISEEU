@@ -124,10 +124,10 @@ fn decode(row: &Row<'_>, scope: &Scope) -> rusqlite::Result<RuntimeEvidence> {
 }
 
 fn count(conn: &Connection) -> Result<usize, IngestError> {
-    conn.query_row("SELECT COUNT(*) FROM attempts", [], |row| {
-        row.get::<_, usize>(0)
-    })
-    .map_err(unavailable)
+    let total: i64 = conn
+        .query_row("SELECT COUNT(*) FROM attempts", [], |row| row.get(0))
+        .map_err(unavailable)?;
+    usize::try_from(total).map_err(|_| IngestError::Invalid)
 }
 
 impl SqliteStore {
@@ -361,8 +361,9 @@ impl RuntimeSource for SqliteStore {
         let mut stmt = conn
             .prepare(&format!("{SELECT} ORDER BY event_id LIMIT ?1"))
             .map_err(unavailable)?;
+        let limit = i64::try_from(self.capacity + 1).map_err(|_| IngestError::Capacity)?;
         let rows = stmt
-            .query_map([self.capacity + 1], |row| decode(row, scope))
+            .query_map([limit], |row| decode(row, scope))
             .map_err(unavailable)?;
         let events = rows.collect::<Result<Vec<_>, _>>().map_err(unavailable)?;
         if events.len() > self.capacity {
