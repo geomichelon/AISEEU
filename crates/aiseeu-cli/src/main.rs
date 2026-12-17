@@ -70,9 +70,13 @@ fn receive(project: &str, revision: &str, listen: &str, db: Option<&str>) -> Res
         return Err("receiver must bind to loopback".into());
     }
     let sink: Arc<dyn RuntimeSink> = match db {
-        Some(path) => Arc::new(SqliteStore::open(std::path::Path::new(path), scope.clone(), 10_000)
-            .map_err(|error| format!("SQLite open rejected: {error:?}"))?),
-        None => Arc::new(MemorySink::new(scope.clone(), 10_000).map_err(|_| "invalid scope or capacity")?),
+        Some(path) => Arc::new(
+            SqliteStore::open(std::path::Path::new(path), scope.clone(), 10_000)
+                .map_err(|error| format!("SQLite open rejected: {error:?}"))?,
+        ),
+        None => Arc::new(
+            MemorySink::new(scope.clone(), 10_000).map_err(|_| "invalid scope or capacity")?,
+        ),
     };
     aiseeu_otlp::serve(addr, scope, sink)
 }
@@ -102,7 +106,9 @@ fn main() -> ExitCode {
             let mut db = None;
             for pair in options.chunks(2) {
                 match pair {
-                    [flag, value] if flag == "--listen" && listen.is_none() => listen = Some(value.as_str()),
+                    [flag, value] if flag == "--listen" && listen.is_none() => {
+                        listen = Some(value.as_str())
+                    }
                     [flag, value] if flag == "--db" && db.is_none() => db = Some(value.as_str()),
                     _ => {
                         eprintln!("invalid receiver options\n{HELP}");

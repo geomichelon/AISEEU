@@ -31,7 +31,10 @@ pub trait RuntimeSink: Send + Sync {
 
 /// Bounded snapshot of normalized runtime evidence for the exact scope.
 pub trait RuntimeSource {
-    fn load_runtime(&self, scope: &Scope) -> Result<Vec<aiseeu_domain::RuntimeEvidence>, IngestError>;
+    fn load_runtime(
+        &self,
+        scope: &Scope,
+    ) -> Result<Vec<aiseeu_domain::RuntimeEvidence>, IngestError>;
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

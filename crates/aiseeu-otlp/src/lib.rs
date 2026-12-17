@@ -112,7 +112,9 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
     let result = tokio::task::spawn_blocking(move || {
         let _permit = _permit;
         sink.append(batch.events)
-    }).await.unwrap_or(Err(IngestError::Unavailable));
+    })
+    .await
+    .unwrap_or(Err(IngestError::Unavailable));
     match result {
         Ok(_) => proto(
             StatusCode::OK,
@@ -124,9 +126,7 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
                 }),
             },
         ),
-        Err(IngestError::Capacity) => {
-            failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store full")
-        }
+        Err(IngestError::Capacity) => failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store full"),
         Err(IngestError::Unavailable) => {
             failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store unavailable")
         }
@@ -146,7 +146,9 @@ async fn health(State(state): State<ReceiverState>) -> Response {
     match tokio::task::spawn_blocking(move || {
         let _permit = permit;
         state.sink.count()
-    }).await {
+    })
+    .await
+    {
         Ok(Ok(n)) => format!("mode={mode}\nunique_attempts={n}\n").into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
