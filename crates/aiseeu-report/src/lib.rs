@@ -1,7 +1,10 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Schema-versioned report adapter. One immutable, scoped evidence snapshot.
 
-use aiseeu_application::{code::{analyze, Link}, pricing::{Catalog, Estimate}};
+use aiseeu_application::{
+    code::{Link, analyze},
+    pricing::{Catalog, Estimate},
+};
 use aiseeu_domain::{CodeScan, EvidenceError, RuntimeEvidence};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fmt::Write};
@@ -14,10 +17,17 @@ pub struct Report {
     evidence: BTreeMap<String, Value>,
 }
 
-fn micros(value: Option<u64>) -> Option<String> { value.map(|n| n.to_string()) }
+fn micros(value: Option<u64>) -> Option<String> {
+    value.map(|n| n.to_string())
+}
 
 impl Report {
-    pub fn build(scan: &CodeScan, callsite: &str, events: &[RuntimeEvidence], catalog: &Catalog) -> Result<Self, EvidenceError> {
+    pub fn build(
+        scan: &CodeScan,
+        callsite: &str,
+        events: &[RuntimeEvidence],
+        catalog: &Catalog,
+    ) -> Result<Self, EvidenceError> {
         let (link, finding) = analyze(scan, &scan.scope, callsite, events, catalog)?;
         let status = match (&link, &finding) {
             (Link::Missing, _) => "missing_marker",
@@ -31,8 +41,12 @@ impl Report {
             for event in events.iter().filter(|e| e.observation.callsite == callsite) {
                 let o = &event.observation;
                 let estimate = match catalog.estimate(event)? {
-                    Estimate::Known(c) => json!({"usd_micros": c.usd_micros.to_string(), "unknown_reason": null}),
-                    Estimate::Unknown(r) => json!({"usd_micros": null, "unknown_reason": format!("{r:?}")}),
+                    Estimate::Known(c) => {
+                        json!({"usd_micros": c.usd_micros.to_string(), "unknown_reason": null})
+                    }
+                    Estimate::Unknown(r) => {
+                        json!({"usd_micros": null, "unknown_reason": format!("{r:?}")})
+                    }
                 };
                 evidence.insert(o.event_id.clone(), json!({
                     "event_id": o.event_id, "attempt_id": o.attempt_id, "operation_id": o.operation_id,
@@ -58,7 +72,9 @@ impl Report {
                 "hypothesis": if f.timeout_retries > 0 { Some("Review the candidate retry/timeout policy; validate equivalent workloads, cost coverage, latency, errors and quality.") } else { None },
                 "actual_charges_usd_micros": null, "verified_savings_usd_micros": null
             })
-        } else { Value::Null };
+        } else {
+            Value::Null
+        };
         Ok(Self {
             body: json!({
                 "schema_version": SCHEMA_VERSION,
@@ -76,12 +92,25 @@ impl Report {
         })
     }
 
-    pub fn json(&self) -> &Value { &self.body }
-    pub fn finding(&self) -> Option<&Value> { self.body.get("finding").filter(|v| !v.is_null()) }
-    pub fn evidence(&self, id: &str) -> Option<&Value> { self.evidence.get(id) }
+    pub fn json(&self) -> &Value {
+        &self.body
+    }
+    pub fn finding(&self) -> Option<&Value> {
+        self.body.get("finding").filter(|v| !v.is_null())
+    }
+    pub fn evidence(&self, id: &str) -> Option<&Value> {
+        self.evidence.get(id)
+    }
     pub fn evidence_page(&self, offset: usize) -> Value {
-        let ids: Vec<_> = self.evidence.keys().skip(offset).take(EVIDENCE_PREVIEW).collect();
-        let next = offset.checked_add(ids.len()).filter(|n| *n < self.evidence.len());
+        let ids: Vec<_> = self
+            .evidence
+            .keys()
+            .skip(offset)
+            .take(EVIDENCE_PREVIEW)
+            .collect();
+        let next = offset
+            .checked_add(ids.len())
+            .filter(|n| *n < self.evidence.len());
         json!({"ids": ids, "total": self.evidence.len(), "next_offset": next})
     }
 
@@ -90,30 +119,75 @@ impl Report {
         let b = &self.body;
         let strval = |v: &Value| v.as_str().unwrap_or("unknown").to_owned();
         let mut out = String::new();
-        let _ = writeln!(out, "# AISeeU retry-cost report\n\nSchema: `{}`\n\nProject: `{}`; revision: `{}`; callsite: `{}`\n\nStatus: `{}`\n\nCatalog: `{}` (provenance: `{}`)\n", SCHEMA_VERSION,
-            strval(&b["scope"]["project"]), strval(&b["scope"]["revision"]), strval(&b["callsite"]), strval(&b["status"]), strval(&b["catalog"]["version"]), strval(&b["catalog"]["provenance"]));
+        let _ = writeln!(
+            out,
+            "# AISeeU retry-cost report\n\nSchema: `{}`\n\nProject: `{}`; revision: `{}`; callsite: `{}`\n\nStatus: `{}`\n\nCatalog: `{}` (provenance: `{}`)\n",
+            SCHEMA_VERSION,
+            strval(&b["scope"]["project"]),
+            strval(&b["scope"]["revision"]),
+            strval(&b["callsite"]),
+            strval(&b["status"]),
+            strval(&b["catalog"]["version"]),
+            strval(&b["catalog"]["provenance"])
+        );
         let _ = writeln!(out, "## Source coverage\n");
         if let Some(files) = b["source_coverage"]["selected_files"].as_array() {
-            for file in files { let _ = writeln!(out, "- `{}`", strval(file)); }
+            for file in files {
+                let _ = writeln!(out, "- `{}`", strval(file));
+            }
         }
         if let Some(f) = self.finding() {
-            let _ = writeln!(out, "\n## Finding\n\nInvocation: `{}:{}`; timeout candidate: `{}:{}`\n\nCode evidence: `{}`\n\n| Metric | Value |\n|---|---:|", strval(&f["code"]["path"]), f["code"]["line"], strval(&f["code"]["timeout_candidate_path"]), f["code"]["timeout_candidate_line"], strval(&f["code"]["evidence_id"]));
-            for (label,key) in [("Observed attempts","attempts"),("Confirmed retries","confirmed_retries"),("Timeout-related retries","timeout_retries"),("Unresolved retry links","unresolved_retry_links"),("Known-cost attempts","known_cost_attempts")] {
+            let _ = writeln!(
+                out,
+                "\n## Finding\n\nInvocation: `{}:{}`; timeout candidate: `{}:{}`\n\nCode evidence: `{}`\n\n| Metric | Value |\n|---|---:|",
+                strval(&f["code"]["path"]),
+                f["code"]["line"],
+                strval(&f["code"]["timeout_candidate_path"]),
+                f["code"]["timeout_candidate_line"],
+                strval(&f["code"]["evidence_id"])
+            );
+            for (label, key) in [
+                ("Observed attempts", "attempts"),
+                ("Confirmed retries", "confirmed_retries"),
+                ("Timeout-related retries", "timeout_retries"),
+                ("Unresolved retry links", "unresolved_retry_links"),
+                ("Known-cost attempts", "known_cost_attempts"),
+            ] {
                 let _ = writeln!(out, "| {label} | {} |", f[key]);
             }
-            let _ = writeln!(out, "| Known estimated cost (USD micros) | {} |\n| Known estimated retry cost (USD micros) | {} |", strval(&f["known_cost_usd_micros"]), strval(&f["known_retry_cost_usd_micros"]));
-            if let Some(h) = f["hypothesis"].as_str() { let _ = writeln!(out, "\nHypothesis: {h}"); }
-            let _ = writeln!(out, "\n## Evidence preview ({} total)\n", f["evidence_count"]);
-            if let Some(ids) = f["evidence_ids_preview"].as_array() {
-                for id in ids { let _ = writeln!(out, "- `{}`", strval(id)); }
+            let _ = writeln!(
+                out,
+                "| Known estimated cost (USD micros) | {} |\n| Known estimated retry cost (USD micros) | {} |",
+                strval(&f["known_cost_usd_micros"]),
+                strval(&f["known_retry_cost_usd_micros"])
+            );
+            if let Some(h) = f["hypothesis"].as_str() {
+                let _ = writeln!(out, "\nHypothesis: {h}");
             }
-            if f["evidence_preview_truncated"] == true { let _ = writeln!(out, "\nPreview truncated; paginate evidence through MCP."); }
+            let _ = writeln!(
+                out,
+                "\n## Evidence preview ({} total)\n",
+                f["evidence_count"]
+            );
+            if let Some(ids) = f["evidence_ids_preview"].as_array() {
+                for id in ids {
+                    let _ = writeln!(out, "- `{}`", strval(id));
+                }
+            }
+            if f["evidence_preview_truncated"] == true {
+                let _ = writeln!(out, "\nPreview truncated; paginate evidence through MCP.");
+            }
         } else {
-            let _ = writeln!(out, "\nNo finding; inspect the explicit status and source coverage.");
+            let _ = writeln!(
+                out,
+                "\nNo finding; inspect the explicit status and source coverage."
+            );
         }
         let _ = writeln!(out, "\n## Limitations\n");
         if let Some(items) = b["limitations"].as_array() {
-            for item in items { let _ = writeln!(out, "- {}", strval(item)); }
+            for item in items {
+                let _ = writeln!(out, "- {}", strval(item));
+            }
         }
         out
     }
@@ -127,10 +201,17 @@ mod tests {
     #[test]
     fn absent_marker_remains_explicit_and_no_evidence_is_exposed() {
         let scan = CodeScan {
-            scope: Scope { project: "fixture".into(), revision: "a".repeat(40) },
-            files: vec!["retry.go".into()], candidates: vec![], unmarked_invocations: 0,
+            scope: Scope {
+                project: "fixture".into(),
+                revision: "a".repeat(40),
+            },
+            files: vec!["retry.go".into()],
+            candidates: vec![],
+            unmarked_invocations: 0,
         };
-        let catalog = Catalog::parse("aiseeu-pricing-v1|v1|synthetic|0|1000\ngoogle|fixture|text|-|1|2|-").unwrap();
+        let catalog =
+            Catalog::parse("aiseeu-pricing-v1|v1|synthetic|0|1000\ngoogle|fixture|text|-|1|2|-")
+                .unwrap();
         let report = Report::build(&scan, "generate", &[], &catalog).unwrap();
         assert_eq!(report.json()["status"], "missing_marker");
         assert!(report.finding().is_none());

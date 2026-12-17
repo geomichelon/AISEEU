@@ -9,8 +9,8 @@ use aiseeu_application::{
 };
 use aiseeu_domain::{CodeScan, Scope};
 use aiseeu_go::GitGoSource;
-use aiseeu_report::Report;
 use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink, sqlite::SqliteStore};
+use aiseeu_report::Report;
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
@@ -285,11 +285,18 @@ fn analyze_command(scan: &CodeScan, callsite: &str, db: &str, catalog: &str) -> 
     Ok(())
 }
 
-fn build_report(scan: &CodeScan, callsite: &str, db: &str, catalog: &str) -> Result<Report, String> {
+fn build_report(
+    scan: &CodeScan,
+    callsite: &str,
+    db: &str,
+    catalog: &str,
+) -> Result<Report, String> {
     let catalog = load_catalog(catalog)?;
     let reader = SqliteStore::open_read_only(Path::new(db), scan.scope.clone(), 10_000)
         .map_err(|e| format!("SQLite read rejected: {e:?}"))?;
-    let events = reader.load_runtime(&scan.scope).map_err(|e| format!("snapshot rejected: {e:?}"))?;
+    let events = reader
+        .load_runtime(&scan.scope)
+        .map_err(|e| format!("snapshot rejected: {e:?}"))?;
     Report::build(scan, callsite, &events, &catalog).map_err(|e| e.to_string())
 }
 
@@ -402,19 +409,70 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
-        [action, rule, p, project, r, revision, rep, repo, s, callsite, d, db, c, catalog, flag, format, options @ ..]
-            if action == "report" && rule == "retry-cost" && p == "--project" && r == "--revision" && rep == "--repo" && s == "--callsite" && d == "--db" && c == "--catalog" && flag == "--format" && matches!(format.as_str(), "json" | "markdown") =>
+        [
+            action,
+            rule,
+            p,
+            project,
+            r,
+            revision,
+            rep,
+            repo,
+            s,
+            callsite,
+            d,
+            db,
+            c,
+            catalog,
+            flag,
+            format,
+            options @ ..,
+        ] if action == "report"
+            && rule == "retry-cost"
+            && p == "--project"
+            && r == "--revision"
+            && rep == "--repo"
+            && s == "--callsite"
+            && d == "--db"
+            && c == "--catalog"
+            && flag == "--format"
+            && matches!(format.as_str(), "json" | "markdown") =>
         {
             let result = source_scan(project, revision, repo, options)
                 .and_then(|scan| build_report(&scan, callsite, db, catalog));
             match result {
                 Ok(report) if format == "json" => println!("{}", report.json()),
                 Ok(report) => print!("{}", report.markdown()),
-                Err(error) => { eprintln!("report failed: {error}"); return ExitCode::FAILURE; }
+                Err(error) => {
+                    eprintln!("report failed: {error}");
+                    return ExitCode::FAILURE;
+                }
             }
         }
-        [action, serve, p, project, r, revision, rep, repo, s, callsite, d, db, c, catalog, options @ ..]
-            if action == "mcp" && serve == "serve" && p == "--project" && r == "--revision" && rep == "--repo" && s == "--callsite" && d == "--db" && c == "--catalog" =>
+        [
+            action,
+            serve,
+            p,
+            project,
+            r,
+            revision,
+            rep,
+            repo,
+            s,
+            callsite,
+            d,
+            db,
+            c,
+            catalog,
+            options @ ..,
+        ] if action == "mcp"
+            && serve == "serve"
+            && p == "--project"
+            && r == "--revision"
+            && rep == "--repo"
+            && s == "--callsite"
+            && d == "--db"
+            && c == "--catalog" =>
         {
             let result = source_scan(project, revision, repo, options)
                 .and_then(|scan| build_report(&scan, callsite, db, catalog))
@@ -422,7 +480,10 @@ fn main() -> ExitCode {
                     aiseeu_mcp::serve(&report, std::io::stdin().lock(), std::io::stdout().lock())
                         .map_err(|_| "MCP connection closed due to I/O or framing error".into())
                 });
-            if let Err(error) = result { eprintln!("MCP failed: {error}"); return ExitCode::FAILURE; }
+            if let Err(error) = result {
+                eprintln!("MCP failed: {error}");
+                return ExitCode::FAILURE;
+            }
         }
         _ => {
             eprintln!("unknown command\n{HELP}");

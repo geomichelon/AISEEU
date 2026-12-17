@@ -10,14 +10,24 @@ const PROTOCOL: &str = "2025-11-25";
 const SUPPORTED: &[&str] = &[PROTOCOL, "2025-06-18", "2025-03-26", "2024-11-05"];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum State { New, Initializing, Ready }
+enum State {
+    New,
+    Initializing,
+    Ready,
+}
 
-fn reply(id: &Value, result: Value) -> Value { json!({"jsonrpc":"2.0","id":id,"result":result}) }
-fn error(id: &Value, code: i32, message: &str) -> Value { json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}}) }
+fn reply(id: &Value, result: Value) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"result":result})
+}
+fn error(id: &Value, code: i32, message: &str) -> Value {
+    json!({"jsonrpc":"2.0","id":id,"error":{"code":code,"message":message}})
+}
 fn text_result(text: String, is_error: bool) -> Value {
     json!({"content":[{"type":"text","text":text}],"isError":is_error})
 }
-fn data(value: &Value) -> Value { text_result(value.to_string(), false) }
+fn data(value: &Value) -> Value {
+    text_result(value.to_string(), false)
+}
 
 fn schema(properties: Value, required: &[&str]) -> Value {
     json!({"type":"object","properties":properties,"required":required,"additionalProperties":false})
@@ -48,16 +58,30 @@ fn call(report: &Report, name: &str, args: &Value) -> Result<Value, &'static str
         "get_report" => &["format"],
         _ => return Err("unknown tool"),
     };
-    if obj.keys().any(|k| !allowed.contains(&k.as_str())) { return Err("unexpected arguments"); }
+    if obj.keys().any(|k| !allowed.contains(&k.as_str())) {
+        return Err("unexpected arguments");
+    }
     Ok(match name {
-        "list_findings" => data(&json!({"status":report.json()["status"],"findings":report.finding().map(|f| vec![f]).unwrap_or_default()})),
+        "list_findings" => data(
+            &json!({"status":report.json()["status"],"findings":report.finding().map(|f| vec![f]).unwrap_or_default()}),
+        ),
         "get_finding" => {
-            if args["id"].as_str() != Some("retry-cost") { return Err("invalid finding id"); }
-            report.finding().map(data).unwrap_or_else(|| text_result("No finding in this snapshot.".into(), true))
+            if args["id"].as_str() != Some("retry-cost") {
+                return Err("invalid finding id");
+            }
+            report
+                .finding()
+                .map(data)
+                .unwrap_or_else(|| text_result("No finding in this snapshot.".into(), true))
         }
         "get_evidence" => {
-            let id = args["id"].as_str().filter(|s| !s.is_empty() && s.len() <= 128).ok_or("invalid evidence id")?;
-            report.evidence(id).map(data).unwrap_or_else(|| text_result("Evidence not available in this finding.".into(), true))
+            let id = args["id"]
+                .as_str()
+                .filter(|s| !s.is_empty() && s.len() <= 128)
+                .ok_or("invalid evidence id")?;
+            report.evidence(id).map(data).unwrap_or_else(|| {
+                text_result("Evidence not available in this finding.".into(), true)
+            })
         }
         "list_evidence" => {
             let offset = match obj.get("offset") {
@@ -82,38 +106,69 @@ fn call(report: &Report, name: &str, args: &Value) -> Result<Value, &'static str
 fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
     let id = request.get("id").unwrap_or(&Value::Null);
     let is_notification = request.get("id").is_none();
-    if request["jsonrpc"] != "2.0" || !request["method"].is_string()
-        || (!is_notification && !(id.is_string() || id.as_i64().is_some() || id.as_u64().is_some()))
+    if request["jsonrpc"] != "2.0"
+        || !request["method"].is_string()
+        || !(is_notification || id.is_string() || id.as_i64().is_some() || id.as_u64().is_some())
     {
         return Some(error(&Value::Null, -32600, "Invalid Request"));
     }
     let method = request["method"].as_str().unwrap_or("");
     if is_notification {
-        if method == "notifications/initialized" && *state == State::Initializing { *state = State::Ready; }
+        if method == "notifications/initialized" && *state == State::Initializing {
+            *state = State::Ready;
+        }
         return None;
     }
     let params = &request["params"];
     if method == "initialize" {
-        if *state != State::New { return Some(error(id, -32600, "Already initialized")); }
-        let Some(version) = params["protocolVersion"].as_str() else { return Some(error(id, -32602, "Missing protocolVersion")); };
-        if !params["capabilities"].is_object() || !params["clientInfo"]["name"].is_string() || !params["clientInfo"]["version"].is_string() {
+        if *state != State::New {
+            return Some(error(id, -32600, "Already initialized"));
+        }
+        let Some(version) = params["protocolVersion"].as_str() else {
+            return Some(error(id, -32602, "Missing protocolVersion"));
+        };
+        if !params["capabilities"].is_object()
+            || !params["clientInfo"]["name"].is_string()
+            || !params["clientInfo"]["version"].is_string()
+        {
             return Some(error(id, -32602, "Invalid initialization parameters"));
         }
-        let version = if SUPPORTED.contains(&version) { version } else { PROTOCOL };
+        let version = if SUPPORTED.contains(&version) {
+            version
+        } else {
+            PROTOCOL
+        };
         *state = State::Initializing;
-        return Some(reply(id, json!({"protocolVersion":version,"capabilities":{"tools":{"listChanged":false}},
+        return Some(reply(
+            id,
+            json!({"protocolVersion":version,"capabilities":{"tools":{"listChanged":false}},
             "serverInfo":{"name":"aiseeu","version":env!("CARGO_PKG_VERSION")},
-            "instructions":"Read-only explicit project/revision/callsite snapshot. No source edits, commands or AI calls."})));
+            "instructions":"Read-only explicit project/revision/callsite snapshot. No source edits, commands or AI calls."}),
+        ));
     }
-    if method == "ping" { return Some(reply(id, json!({}))); }
-    if *state != State::Ready { return Some(error(id, -32002, "Server not initialized")); }
+    if method == "ping" {
+        return Some(reply(id, json!({})));
+    }
+    if *state != State::Ready {
+        return Some(error(id, -32002, "Server not initialized"));
+    }
     Some(match method {
         "tools/list" => {
-            if !params.is_null() && !params.as_object().is_some_and(|p| p.keys().all(|k| k == "_meta" || (k == "cursor" && p[k].is_null()))) { error(id, -32602, "Unsupported tools/list parameters") }
-            else { reply(id, tools()) }
+            if !params.is_null()
+                && !params.as_object().is_some_and(|p| {
+                    p.keys()
+                        .all(|k| k == "_meta" || (k == "cursor" && p[k].is_null()))
+                })
+            {
+                error(id, -32602, "Unsupported tools/list parameters")
+            } else {
+                reply(id, tools())
+            }
         }
         "tools/call" => {
-            let Some(name) = params["name"].as_str() else { return Some(error(id, -32602, "Invalid tool name")); };
+            let Some(name) = params["name"].as_str() else {
+                return Some(error(id, -32602, "Invalid tool name"));
+            };
             let empty = json!({});
             let args = params.get("arguments").unwrap_or(&empty);
             match call(report, name, args) {
@@ -131,9 +186,18 @@ pub fn serve(report: &Report, mut input: impl BufRead, mut output: impl Write) -
     let mut state = State::New;
     loop {
         let mut line = Vec::new();
-        if (&mut input).take(MAX_REQUEST_BYTES + 1).read_until(b'\n', &mut line)? == 0 { return Ok(()); }
+        if (&mut input)
+            .take(MAX_REQUEST_BYTES + 1)
+            .read_until(b'\n', &mut line)?
+            == 0
+        {
+            return Ok(());
+        }
         if line.len() as u64 > MAX_REQUEST_BYTES || !line.ends_with(b"\n") {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "MCP request too large or missing newline"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "MCP request too large or missing newline",
+            ));
         }
         let response = match serde_json::from_slice::<Value>(&line) {
             Ok(request) => handle(report, &mut state, request),
