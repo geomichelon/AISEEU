@@ -166,15 +166,19 @@ impl Observation {
                 return Err(EvidenceError::Invalid(field));
             }
         }
-        if let Some(parent) = &self.retry_of {
-            if !valid_identifier(parent) || parent == &self.attempt_id {
-                return Err(EvidenceError::Invalid("retry_of"));
-            }
+        if self
+            .retry_of
+            .as_ref()
+            .is_some_and(|parent| !valid_identifier(parent) || parent == &self.attempt_id)
+        {
+            return Err(EvidenceError::Invalid("retry_of"));
         }
-        if let Some(cost) = &self.cost {
-            if !valid_identifier(&cost.catalog_version) {
-                return Err(EvidenceError::Invalid("catalog_version"));
-            }
+        if self
+            .cost
+            .as_ref()
+            .is_some_and(|cost| !valid_identifier(&cost.catalog_version))
+        {
+            return Err(EvidenceError::Invalid("catalog_version"));
         }
         self.started_ms
             .checked_add(self.duration_ms)

@@ -171,44 +171,48 @@ fn scan_blob(
         if visited > MAX_NODES {
             return Err(EvidenceError::Invalid("Go node limit"));
         }
-        if node.kind() == "comment" {
-            if let Some(id) = text(node, code)?.strip_prefix("// aiseeu:callsite ") {
-                let start = node.start_byte();
-                let col = node.start_position().column;
-                if !valid_identifier(id)
-                    || !code.as_bytes()[start - col..start]
-                        .iter()
-                        .all(|b| matches!(b, b' ' | b'\t'))
-                {
-                    return Err(EvidenceError::Invalid("Go callsite marker"));
+        match node.kind() {
+            "comment" => {
+                if let Some(id) = text(node, code)?.strip_prefix("// aiseeu:callsite ") {
+                    let start = node.start_byte();
+                    let col = node.start_position().column;
+                    if !valid_identifier(id)
+                        || !code.as_bytes()[start - col..start]
+                            .iter()
+                            .all(|b| matches!(b, b' ' | b'\t'))
+                    {
+                        return Err(EvidenceError::Invalid("Go callsite marker"));
+                    }
+                    if markers.len() >= MAX_MARKERS {
+                        return Err(EvidenceError::Invalid("scan marker limit"));
+                    }
+                    markers.push(Marker {
+                        callsite: id.into(),
+                        line: line(node),
+                        block: enclosing_block(node).map(|b| b.id()),
+                    });
                 }
-                if markers.len() >= MAX_MARKERS {
-                    return Err(EvidenceError::Invalid("scan marker limit"));
-                }
-                markers.push(Marker {
-                    callsite: id.into(),
-                    line: line(node),
-                    block: enclosing_block(node).map(|b| b.id()),
-                });
             }
-        } else if node.kind() == "call_expression" {
-            if let Some((operand, method)) = selector(node, code)? {
-                let block = enclosing_block(node);
-                if RULE_METHODS.contains(&method) {
-                    calls
-                        .entry((block.map(|b| b.id()), line(node)))
-                        .or_default()
-                        .push(Call {
-                            method: method.into(),
-                            line: line(node),
-                            loop_line: block.and_then(loop_line),
-                        });
-                } else if operand == "context" && method == "WithTimeout" {
-                    if let Some(block) = block {
+            "call_expression" => {
+                if let Some((operand, method)) = selector(node, code)? {
+                    let block = enclosing_block(node);
+                    if RULE_METHODS.contains(&method) {
+                        calls
+                            .entry((block.map(|b| b.id()), line(node)))
+                            .or_default()
+                            .push(Call {
+                                method: method.into(),
+                                line: line(node),
+                                loop_line: block.and_then(loop_line),
+                            });
+                    } else if let Some(block) =
+                        block.filter(|_| operand == "context" && method == "WithTimeout")
+                    {
                         timeouts.entry(block.id()).or_default().push(line(node));
                     }
                 }
             }
+            _ => {}
         }
         let mut cursor = node.walk();
         stack.extend(node.named_children(&mut cursor));
@@ -244,12 +248,13 @@ fn scan_blob(
             result.method = Some(call.method.clone());
             result.invocation_line = Some(call.line);
             result.loop_line = call.loop_line;
-            if let (Some(loop_row), Some(block)) = (call.loop_line, marker.block) {
-                if let Some(rows) = timeouts.get(&block) {
-                    let prior = rows.partition_point(|r| *r < marker.line);
-                    if prior == 1 && rows[0] > loop_row {
-                        result.timeout_line = Some(rows[0]);
-                    }
+            if let (Some(loop_row), Some(rows)) = (
+                call.loop_line,
+                marker.block.and_then(|block| timeouts.get(&block)),
+            ) {
+                let prior = rows.partition_point(|r| *r < marker.line);
+                if prior == 1 && rows[0] > loop_row {
+                    result.timeout_line = Some(rows[0]);
                 }
             }
         }
