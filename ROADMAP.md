@@ -1,6 +1,6 @@
 # AISeeU Roadmap
 
-Status: planning; no listed software delivery is marked complete. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
+Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
 ## Strategy: one complete finding; standalone and interoperable
 
@@ -51,7 +51,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Document explicit setup, privacy and actual support matrix; package a verified binary for the declared initial target.
 
 ### Phase E: prove the loop
-- [ ] Reproduce the synthetic golden finding from normalized OTLP + price catalog + Go fixture; test no-findings, missing price, unknown mapping, stale revision, duplicate events and sensitive payloads.
+- [x] Reproduce the synthetic golden retry-cost finding via actual loopback OTLP, SQLite, catalog and committed Go fixture; test stale revision, replay and dirty checkout isolation.
+- [ ] Expand the golden matrix for additional policy patterns and pilot-specific negative cases before release.
 - [ ] Validate the same rule on an approved Archmazing staging workload; reconcile comparison against existing margin report at available granularity, explain discrepancies and disclose missing coverage.
 - [ ] Retrieve the finding in **both** Codex and Claude Code; review before implementing any code change.
 - [ ] Run equivalent baseline/candidate workload under approved budget and quality criteria, record measured deltas. If no improvement is found, report it honestly. A refuted recommendation is a valid validation result.

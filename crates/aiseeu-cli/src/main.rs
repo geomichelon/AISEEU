@@ -2,13 +2,14 @@
 //! Composition root for the offline synthetic demo.
 
 use aiseeu_application::{
-    RuntimeSink, RuntimeSource, inspect,
+    RuntimeSink, RuntimeSource,
     code::{CodeSource, Link, analyze},
+    inspect,
     pricing::{Catalog, MAX_CATALOG_BYTES, Totals, summarize},
 };
-use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink, sqlite::SqliteStore};
 use aiseeu_domain::{CodeScan, Scope};
 use aiseeu_go::GitGoSource;
+use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink, sqlite::SqliteStore};
 use std::io::Read;
 use std::path::Path;
 use std::process::ExitCode;
@@ -131,7 +132,10 @@ fn load_catalog(catalog: &str) -> Result<Catalog, String> {
 }
 
 fn estimate(project: &str, revision: &str, db: &str, catalog: &str) -> Result<(), String> {
-    let scope = Scope { project: project.into(), revision: revision.into() };
+    let scope = Scope {
+        project: project.into(),
+        revision: revision.into(),
+    };
     let catalog = load_catalog(catalog)?;
     let reader = SqliteStore::open_read_only(std::path::Path::new(db), scope.clone(), 10_000)
         .map_err(|e| format!("SQLite read rejected: {e:?}"))?;
@@ -162,59 +166,116 @@ fn estimate(project: &str, revision: &str, db: &str, catalog: &str) -> Result<()
     Ok(())
 }
 
-fn source_scan(project: &str, revision: &str, repo: &str, options: &[String]) -> Result<CodeScan, String> {
+fn source_scan(
+    project: &str,
+    revision: &str,
+    repo: &str,
+    options: &[String],
+) -> Result<CodeScan, String> {
     let mut files = Vec::new();
     for pair in options.chunks(2) {
         match pair {
             [flag, path] if flag == "--file" => files.push(path.clone()),
-            _ => return Err("expected --file REL.go (repeat for additional selected files)".into()),
+            _ => {
+                return Err("expected --file REL.go (repeat for additional selected files)".into());
+            }
         }
     }
-    let scope = Scope { project: project.into(), revision: revision.into() };
-    GitGoSource::new(Path::new(repo)).scan(&scope, &files).map_err(|e| e.to_string())
+    let scope = Scope {
+        project: project.into(),
+        revision: revision.into(),
+    };
+    GitGoSource::new(Path::new(repo))
+        .scan(&scope, &files)
+        .map_err(|e| e.to_string())
 }
 
 fn print_scan(scan: &CodeScan) {
     println!("Go syntax rule: go-retry-v1; selected committed files only");
-    println!("Project: {} / revision: {}", scan.scope.project, scan.scope.revision);
-    println!("Scanned files: {}; explicit markers: {}; unlinked supported invocations: {}", scan.files.len(), scan.candidates.len(), scan.unmarked_invocations);
+    println!(
+        "Project: {} / revision: {}",
+        scan.scope.project, scan.scope.revision
+    );
+    println!(
+        "Scanned files: {}; explicit markers: {}; unlinked supported invocations: {}",
+        scan.files.len(),
+        scan.candidates.len(),
+        scan.unmarked_invocations
+    );
     for c in &scan.candidates {
         let row = |v: Option<u32>| v.map(|n| n.to_string()).unwrap_or_else(|| "unknown".into());
-        println!("Callsite {}: {}:{}; blob {}", c.callsite, c.relative_path, c.marker_line, c.blob);
-        println!("Selector: {}; invocation: {}; loop candidate: {}; timeout candidate: {}", c.method.as_deref().unwrap_or("unknown"), row(c.invocation_line), row(c.loop_line), row(c.timeout_line));
+        println!(
+            "Callsite {}: {}:{}; blob {}",
+            c.callsite, c.relative_path, c.marker_line, c.blob
+        );
+        println!(
+            "Selector: {}; invocation: {}; loop candidate: {}; timeout candidate: {}",
+            c.method.as_deref().unwrap_or("unknown"),
+            row(c.invocation_line),
+            row(c.loop_line),
+            row(c.timeout_line)
+        );
     }
-    println!("Syntactic candidates only; no type resolution, control/data-flow proof or fallback discovery.");
+    println!(
+        "Syntactic candidates only; no type resolution, control/data-flow proof or fallback discovery."
+    );
 }
 
 fn analyze_command(scan: &CodeScan, callsite: &str, db: &str, catalog: &str) -> Result<(), String> {
     let catalog = load_catalog(catalog)?;
     let reader = SqliteStore::open_read_only(Path::new(db), scan.scope.clone(), 10_000)
         .map_err(|e| format!("SQLite read rejected: {e:?}"))?;
-    let events = reader.load_runtime(&scan.scope).map_err(|e| format!("snapshot rejected: {e:?}"))?;
-    let (link, finding) = analyze(scan, &scan.scope, callsite, &events, &catalog).map_err(|e| e.to_string())?;
+    let events = reader
+        .load_runtime(&scan.scope)
+        .map_err(|e| format!("snapshot rejected: {e:?}"))?;
+    let (link, finding) =
+        analyze(scan, &scan.scope, callsite, &events, &catalog).map_err(|e| e.to_string())?;
     print_scan(scan);
     match link {
         Link::Missing => println!("No finding: marker not found in selected files."),
         Link::Ambiguous => println!("No finding: multiple matching markers in selected files."),
-        Link::Incomplete => println!("No finding: invocation/loop/timeout pattern incomplete or ambiguous."),
-        Link::Matched(_) if finding.is_none() => println!("No finding: source candidate has no observed attempts."),
+        Link::Incomplete => {
+            println!("No finding: invocation/loop/timeout pattern incomplete or ambiguous.")
+        }
+        Link::Matched(_) if finding.is_none() => {
+            println!("No finding: source candidate has no observed attempts.")
+        }
         Link::Matched(_) => {}
     }
     if let Some(f) = finding {
-        println!("Retry-cost evidence: {}:{} (timeout candidate {}:{})", f.code.relative_path, f.code.line, f.code.policy_path, f.code.policy_line);
+        println!(
+            "Retry-cost evidence: {}:{} (timeout candidate {}:{})",
+            f.code.relative_path, f.code.line, f.code.policy_path, f.code.policy_line
+        );
         println!("Code evidence: {}", f.code.evidence_id);
         println!("Observed unique attempts: {}", f.attempts);
         println!("Confirmed retries: {}", f.confirmed_retries);
         println!("Timeout-related retries: {}", f.timeout_retries);
         println!("Unresolved retry links: {}", f.unresolved_retry_links);
-        println!("Known-cost attempts: {}/{}", f.known_cost_attempts, f.attempts);
-        println!("Known estimated cost subtotal: {}", display_cost(f.known_cost_usd_micros));
-        println!("Known confirmed-retry cost subtotal: {}", display_cost(f.retry_cost_usd_micros));
-        println!("Price catalog: {} / provenance: {}", catalog.version, catalog.provenance);
+        println!(
+            "Known-cost attempts: {}/{}",
+            f.known_cost_attempts, f.attempts
+        );
+        println!(
+            "Known estimated cost subtotal: {}",
+            display_cost(f.known_cost_usd_micros)
+        );
+        println!(
+            "Known confirmed-retry cost subtotal: {}",
+            display_cost(f.retry_cost_usd_micros)
+        );
+        println!(
+            "Price catalog: {} / provenance: {}",
+            catalog.version, catalog.provenance
+        );
         println!("Runtime evidence: {}", f.evidence_ids.join(", "));
-        println!("Limits: explicit marker plus committed syntax only, not proof of binding, policy causation or complete source coverage.");
+        println!(
+            "Limits: explicit marker plus committed syntax only, not proof of binding, policy causation or complete source coverage."
+        );
         if f.timeout_retries > 0 {
-            println!("Hypothesis: review the observed retry/timeout policy. Validate with equivalent workload, cost coverage, latency, error rate and output quality.");
+            println!(
+                "Hypothesis: review the observed retry/timeout policy. Validate with equivalent workload, cost coverage, latency, error rate and output quality."
+            );
         }
         println!("Actual charges and savings: unknown. No changes applied.");
     }
@@ -274,18 +335,57 @@ fn main() -> ExitCode {
                 return ExitCode::FAILURE;
             }
         }
-        [code, action, p, project, r, revision, rep, repo, options @ ..]
-            if code == "code" && action == "scan" && p == "--project" && r == "--revision" && rep == "--repo" =>
+        [
+            code,
+            action,
+            p,
+            project,
+            r,
+            revision,
+            rep,
+            repo,
+            options @ ..,
+        ] if code == "code"
+            && action == "scan"
+            && p == "--project"
+            && r == "--revision"
+            && rep == "--repo" =>
         {
             match source_scan(project, revision, repo, options) {
                 Ok(scan) => print_scan(&scan),
-                Err(error) => { eprintln!("scan failed: {error}"); return ExitCode::FAILURE; }
+                Err(error) => {
+                    eprintln!("scan failed: {error}");
+                    return ExitCode::FAILURE;
+                }
             }
         }
-        [action, rule, p, project, r, revision, rep, repo, s, callsite, d, db, c, catalog, options @ ..]
-            if action == "analyze" && rule == "retry-cost" && p == "--project" && r == "--revision" && rep == "--repo" && s == "--callsite" && d == "--db" && c == "--catalog" =>
+        [
+            action,
+            rule,
+            p,
+            project,
+            r,
+            revision,
+            rep,
+            repo,
+            s,
+            callsite,
+            d,
+            db,
+            c,
+            catalog,
+            options @ ..,
+        ] if action == "analyze"
+            && rule == "retry-cost"
+            && p == "--project"
+            && r == "--revision"
+            && rep == "--repo"
+            && s == "--callsite"
+            && d == "--db"
+            && c == "--catalog" =>
         {
-            let result = source_scan(project, revision, repo, options).and_then(|scan| analyze_command(&scan, callsite, db, catalog));
+            let result = source_scan(project, revision, repo, options)
+                .and_then(|scan| analyze_command(&scan, callsite, db, catalog));
             if let Err(error) = result {
                 eprintln!("analysis failed: {error}");
                 return ExitCode::FAILURE;

@@ -10,7 +10,7 @@ Understand how your AI applications perform, what they cost, where they fail, an
 
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
-> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo and an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence and a deterministic catalog-based cost estimate command are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
+> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo and an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
 
 ### Try the foundation (synthetic only)
 

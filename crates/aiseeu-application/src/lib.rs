@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Application use case and source port: the domain never depends on adapters.
 
-pub mod pricing;
 pub mod code;
+pub mod pricing;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};
 use std::collections::{BTreeMap, BTreeSet};

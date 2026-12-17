@@ -22,21 +22,6 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Resolve scanner dependencies and emit lockfile (temporary)
-        run: |
-          status=0
-          cargo check --workspace --all-targets || status=$?
-          echo LOCKFILE_BEGIN
-          cat Cargo.lock
-          echo LOCKFILE_END
-          exit "$status"
-      - name: Format and emit patch (temporary)
-        if: always()
-        run: |
-          cargo fmt --all
-          echo FORMAT_BEGIN
-          git diff -- crates
-          echo FORMAT_END
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test
