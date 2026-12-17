@@ -26,6 +26,8 @@ TOOLS = {
 def client_env(root):
     home = root / "home"
     home.mkdir()
+    for name in (".codex", ".claude", ".config", ".local/share", ".cache"):
+        (home / name).mkdir(parents=True)
     # Deliberately do not inherit API keys, cloud credentials or user configuration.
     env = {k: os.environ[k] for k in ("PATH", "LANG", "LC_ALL", "SystemRoot")
            if k in os.environ}
@@ -45,7 +47,10 @@ def client_env(root):
 
 def command(args, cwd, env):
     result = subprocess.run(args, cwd=cwd, env=env, text=True,
-                            capture_output=True, timeout=90, check=True)
+                            capture_output=True, timeout=90)
+    if result.returncode:
+        # This environment contains only synthetic data and no credentials.
+        raise RuntimeError(f"{args[1:3]} exited {result.returncode}: {result.stdout}{result.stderr}")
     return result.stdout + result.stderr
 
 
