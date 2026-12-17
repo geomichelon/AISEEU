@@ -52,7 +52,7 @@ The narrow Go syntax rule requires an explicit callsite marker and exact committ
 
 ### Structured reports and read-only local MCP (development only)
 
-The `report retry-cost --format json|markdown` and `mcp serve` commands expose the same fixed, explicitly configured source/runtime/price snapshot. See [Reports and MCP](docs/development/REPORTS_MCP.md) for arguments and configuration examples for Codex and Claude Code. Synthetic protocol smoke tests do not establish real client-session compatibility. The [release plan](docs/development/RELEASE_PLAN.md) is approval-gated.
+The `report retry-cost --format json|markdown` and `mcp serve` commands expose the same fixed, explicitly configured source/runtime/price snapshot. See [Reports and MCP](docs/development/REPORTS_MCP.md) for arguments and configuration examples for Codex and Claude Code. Synthetic protocol smoke tests do not establish real client-session compatibility. The [official CLI acceptance suite](docs/development/OFFICIAL_MCP_ACCEPTANCE.md) tests credential-free client transport separately; inspect CI results for actual outcomes. Authenticated model-driven sessions remain a release gate. The [release plan](docs/development/RELEASE_PLAN.md) is approval-gated.
 
 ## One end-to-end finding first
 

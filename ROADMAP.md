@@ -47,7 +47,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Proposed CLI init/doctor/receive/scan/analyze/report workflow.
 - [x] Schema-versioned JSON and human-readable Markdown from one read-only snapshot (alpha).
 - [x] Local read-only STDIO MCP tools list_findings, get_finding, list_evidence, get_evidence, get_project_health and get_report (synthetic protocol smoke).
-- [ ] Verify actual Codex and Claude Code client sessions, platform compatibility and broader security review.
+- [x] Add pinned official CLI transport acceptance workflow (synthetic fixture; check CI for outcomes).
+- [ ] Verify passing official CLI transport checks and authenticated Codex and Claude Code model-driven sessions, platform compatibility and broader security review.
 - [ ] Smoke-test Codex and Claude Code, clean stdout, project authorization, payload limits, cancellation and no source mutations or paid operations.
 - [ ] Document actual client/platform support matrix; package a verified binary for the declared initial target with maintainer approval. See [release plan](docs/development/RELEASE_PLAN.md).
 

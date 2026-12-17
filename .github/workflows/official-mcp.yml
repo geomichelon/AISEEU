@@ -1,0 +1,37 @@
+name: Official MCP client acceptance
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  official-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - client: codex
+            package: "@openai/codex@0.178.0"
+          - client: claude
+            package: "@anthropic-ai/claude-code@2.1.351"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build locked AISeeU CLI
+        run: cargo build --locked -p aiseeu-cli
+      - name: Install pinned official client
+        env:
+          CLIENT_PACKAGE: ${{ matrix.package }}
+        run: |
+          npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/mcp-client" "$CLIENT_PACKAGE"
+          echo "$RUNNER_TEMP/mcp-client/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Test actual client with synthetic evidence (no API keys or model turn)
+        env:
+          CLIENT: ${{ matrix.client }}
+        run: python3 tests/smoke_official_mcp.py "$CLIENT"
