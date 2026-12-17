@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="480" viewBox="0 0 1280 480" role="img" aria-labelledby="title desc">
+  <title id="title">AISeeU — AI and Software Engineering Intelligence</title>
+  <desc id="desc">Midnight blue banner with a luminous, interconnected eye formed from engineering circuits. Four nodes represent cost, reliability, quality, and architecture.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1280" y2="480" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#080f1c"/><stop offset=".55" stop-color="#101f34"/><stop offset="1" stop-color="#071924"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0" cy="0" r="1" gradientTransform="translate(947 239) rotate(90) scale(240 310)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#123f53" stop-opacity=".9"/><stop offset="1" stop-color="#071924" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="signal" x1="720" y1="110" x2="1120" y2="370" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#46dce1"/><stop offset=".55" stop-color="#78f3c1"/><stop offset="1" stop-color="#2c9dff"/>
+    </linearGradient>
+    <linearGradient id="word" x1="78" y1="137" x2="489" y2="244" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#91f6d4"/><stop offset="1" stop-color="#63cbff"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#495c70" stroke-opacity=".17" stroke-width="1"/>
+    </pattern>
+    <clipPath id="crop"><rect x="1" y="1" width="1278" height="478" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#crop)">
+    <rect width="1280" height="480" fill="url(#bg)"/>
+    <rect width="1280" height="480" fill="url(#halo)"/>
+    <rect x="626" y="0" width="654" height="480" fill="url(#grid)"/>
+    <path d="M0 448H400L430 418H610M0 32H386L414 60H568" stroke="#2b465b" stroke-width="1.5" fill="none" opacity=".55"/>
+    <path d="M650 24V456" stroke="#30465b" stroke-dasharray="3 9" opacity=".6"/>
+    <g font-family="Arial, Helvetica, sans-serif">
+      <text x="78" y="99" font-size="16" font-weight="600" fill="#8ba9bc" letter-spacing="3">LOCAL-FIRST ENGINEERING INTELLIGENCE</text>
+      <text x="73" y="217" font-size="108" font-weight="700" letter-spacing="-6" fill="#f3f7fb">AI<tspan fill="url(#word)">See</tspan>U</text>
+      <rect x="80" y="242" width="77" height="4" rx="2" fill="#70ebc8"/>
+      <text x="78" y="291" font-size="28" font-weight="600" fill="#e8eef7">AI &amp; Software Engineering</text>
+      <text x="78" y="325" font-size="28" font-weight="600" fill="#e8eef7">Intelligence.</text>
+      <text x="78" y="379" font-size="18" fill="#9eb3c6">Observe. Understand. Improve. Verify.</text>
+    </g>
+    <!-- Fine structure and radial analysis rings -->
+    <g fill="none" stroke="#41677a" stroke-width="1" opacity=".65">
+      <circle cx="946" cy="240" r="153" stroke-dasharray="4 8"/>
+      <circle cx="946" cy="240" r="118"/>
+      <path d="M946 74V104M946 376V406M780 240H811M1081 240H1112"/>
+      <path d="M838 132l22 22M1054 132l-22 22M838 348l22-22M1054 348l-22-22"/>
+    </g>
+    <!-- Four evidence paths -->
+    <g stroke="#6eddbf" stroke-width="1.8" fill="none" opacity=".8">
+      <path d="M849 160L818 104H756"/>
+      <path d="M1043 160L1074 104H1138"/>
+      <path d="M849 320L818 376H756"/>
+      <path d="M1043 320L1074 376H1138"/>
+    </g>
+    <g fill="#091a29" stroke="#70e5c6" stroke-width="2">
+      <circle cx="756" cy="104" r="7"/><circle cx="1138" cy="104" r="7"/>
+      <circle cx="756" cy="376" r="7"/><circle cx="1138" cy="376" r="7"/>
+      <circle cx="818" cy="104" r="3"/><circle cx="1074" cy="104" r="3"/>
+      <circle cx="818" cy="376" r="3"/><circle cx="1074" cy="376" r="3"/>
+    </g>
+    <g font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" letter-spacing="1.5" fill="#b6d9df">
+      <text x="756" y="83" text-anchor="middle">COST</text>
+      <text x="1138" y="83" text-anchor="middle">QUALITY</text>
+      <text x="756" y="408" text-anchor="middle">RELIABILITY</text>
+      <text x="1138" y="408" text-anchor="middle">ARCHITECTURE</text>
+    </g>
+    <!-- The AISeeU mark: an eye, a lens, and connected evidence -->
+    <path d="M727 240C789 159 863 132 946 132C1029 132 1103 159 1165 240C1103 321 1029 348 946 348C863 348 789 321 727 240Z"
+          fill="#071a29" fill-opacity=".92" stroke="#123d51" stroke-width="15" opacity=".8"/>
+    <path d="M727 240C789 159 863 132 946 132C1029 132 1103 159 1165 240C1103 321 1029 348 946 348C863 348 789 321 727 240Z"
+          fill="#0a2030" stroke="url(#signal)" stroke-width="4"/>
+    <path d="M773 240C822 186 881 164 946 164C1011 164 1070 186 1119 240C1070 294 1011 316 946 316C881 316 822 294 773 240Z"
+          fill="none" stroke="#376175" stroke-width="1.5" stroke-dasharray="5 6"/>
+    <circle cx="946" cy="240" r="76" fill="#0b2c3b" stroke="#63d9dd" stroke-width="2"/>
+    <circle cx="946" cy="240" r="57" fill="none" stroke="#2d7080" stroke-width="1.5" stroke-dasharray="3 7"/>
+    <circle cx="946" cy="240" r="35" fill="#0b1627" stroke="url(#signal)" stroke-width="3"/>
+    <circle cx="946" cy="240" r="13" fill="#8df6d4"/>
+    <g stroke="#69d9ca" stroke-width="2" fill="none">
+      <path d="M946 164V205M946 275V316M870 240H911M981 240H1022"/>
+      <path d="M892 186L921 215M971 265L1000 294M892 294L921 265M971 215L1000 186" opacity=".8"/>
+    </g>
+    <g fill="#8df6d4">
+      <circle cx="946" cy="164" r="5"/><circle cx="946" cy="316" r="5"/>
+      <circle cx="870" cy="240" r="5"/><circle cx="1022" cy="240" r="5"/>
+      <circle cx="892" cy="186" r="3.5"/><circle cx="1000" cy="186" r="3.5"/>
+      <circle cx="892" cy="294" r="3.5"/><circle cx="1000" cy="294" r="3.5"/>
+    </g>
+    <circle cx="727" cy="240" r="5" fill="#72eacb"/><circle cx="1165" cy="240" r="5" fill="#68d4f1"/>
+  </g>
+  <rect x="1" y="1" width="1278" height="478" rx="24" fill="none" stroke="#365064" stroke-width="2"/>
+</svg>
