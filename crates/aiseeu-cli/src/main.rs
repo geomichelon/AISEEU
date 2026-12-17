@@ -3,8 +3,8 @@
 
 use aiseeu_application::inspect;
 use aiseeu_infrastructure::{SyntheticSource, demo_scope, memory::MemorySink};
-use std::sync::Arc;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
 Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR]|--help|--version>\n\
@@ -66,10 +66,8 @@ fn receive(project: &str, revision: &str, listen: &str) -> Result<(), String> {
     scope.project = project.into();
     scope.revision = revision.into();
     let addr = listen.parse().map_err(|_| "invalid listen address")?;
-    let sink = Arc::new(
-        MemorySink::new(scope.clone(), 10_000)
-            .map_err(|_| "invalid scope or capacity")?,
-    );
+    let sink =
+        Arc::new(MemorySink::new(scope.clone(), 10_000).map_err(|_| "invalid scope or capacity")?);
     aiseeu_otlp::serve(addr, scope, sink)
 }
 
@@ -100,7 +98,11 @@ fn main() -> ExitCode {
             }
         }
         [ingest, serve, p, project, r, revision, l, listen]
-            if ingest == "ingest" && serve == "serve" && p == "--project" && r == "--revision" && l == "--listen" =>
+            if ingest == "ingest"
+                && serve == "serve"
+                && p == "--project"
+                && r == "--revision"
+                && l == "--listen" =>
         {
             if let Err(error) = receive(project, revision, listen) {
                 eprintln!("receiver failed: {error}");

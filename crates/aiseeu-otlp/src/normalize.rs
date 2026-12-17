@@ -17,10 +17,7 @@ pub(crate) struct Batch {
 /// Deliberately no arbitrary names or values in error messages.
 type MappingResult<T> = Result<T, ()>;
 
-pub(crate) fn map_export(
-    export: ExportTraceServiceRequest,
-    scope: &Scope,
-) -> MappingResult<Batch> {
+pub(crate) fn map_export(export: ExportTraceServiceRequest, scope: &Scope) -> MappingResult<Batch> {
     let mut result = Batch {
         events: Vec::new(),
         rejected: 0,

@@ -121,7 +121,9 @@ fn timeout_retry_is_explicit_not_inferred_from_text() {
 #[test]
 fn ambiguous_wrong_scope_or_invalid_id_is_rejected() {
     let mut duplicate = span(1);
-    duplicate.attributes.push(string("aiseeu.project_id", "pilot"));
+    duplicate
+        .attributes
+        .push(string("aiseeu.project_id", "pilot"));
     let mut foreign = span(2);
     foreign.attributes[0] = string("aiseeu.project_id", "foreign");
     let mut bad_id = span(3);
@@ -140,8 +142,13 @@ async fn protobuf_ingest_is_idempotent_and_partial_rejections_are_explicit() {
     for _ in 0..2 {
         let response = send(&app, bytes.clone(), "application/x-protobuf").await;
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/x-protobuf");
-        let bytes = to_bytes(response.into_body(), MAX_BODY_BYTES).await.unwrap();
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "application/x-protobuf"
+        );
+        let bytes = to_bytes(response.into_body(), MAX_BODY_BYTES)
+            .await
+            .unwrap();
         let result = ExportTraceServiceResponse::decode(bytes).unwrap();
         assert_eq!(result.partial_success.unwrap().rejected_spans, 1);
     }
@@ -152,18 +159,29 @@ async fn protobuf_ingest_is_idempotent_and_partial_rejections_are_explicit() {
 async fn invalid_oversized_unsupported_and_full_store_are_not_acknowledged() {
     let (app, sink) = setup(1);
     for (body, content_type, expected) in [
-        (vec![0xff], "application/x-protobuf", StatusCode::BAD_REQUEST),
+        (
+            vec![0xff],
+            "application/x-protobuf",
+            StatusCode::BAD_REQUEST,
+        ),
         (
             vec![0; MAX_BODY_BYTES + 1],
             "application/x-protobuf",
             StatusCode::PAYLOAD_TOO_LARGE,
         ),
-        (vec![], "application/json", StatusCode::UNSUPPORTED_MEDIA_TYPE),
+        (
+            vec![],
+            "application/json",
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+        ),
     ] {
         assert_eq!(send(&app, body, content_type).await.status(), expected);
     }
     let first = export(vec![span(1)]).encode_to_vec();
-    assert_eq!(send(&app, first, "application/x-protobuf").await.status(), StatusCode::OK);
+    assert_eq!(
+        send(&app, first, "application/x-protobuf").await.status(),
+        StatusCode::OK
+    );
     let second = export(vec![span(2)]).encode_to_vec();
     assert_eq!(
         send(&app, second, "application/x-protobuf").await.status(),
@@ -177,7 +195,10 @@ async fn span_batch_limit_rejects_whole_request() {
     let (app, sink) = setup(10);
     let bytes = export(vec![span(1); MAX_SPANS + 1]).encode_to_vec();
     assert!(bytes.len() < MAX_BODY_BYTES);
-    assert_eq!(send(&app, bytes, "application/x-protobuf").await.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        send(&app, bytes, "application/x-protobuf").await.status(),
+        StatusCode::BAD_REQUEST
+    );
     assert_eq!(sink.count(), Ok(0));
 }
 

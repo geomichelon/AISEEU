@@ -85,7 +85,11 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
     {
         Ok(Ok(bytes)) => bytes,
         Ok(Err(_)) => {
-            return failure(StatusCode::PAYLOAD_TOO_LARGE, 8, "body rejected or oversized");
+            return failure(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                8,
+                "body rejected or oversized",
+            );
         }
         Err(_) => {
             return failure(StatusCode::SERVICE_UNAVAILABLE, 14, "body read timeout");
@@ -95,7 +99,11 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
         return failure(StatusCode::BAD_REQUEST, 3, "invalid trace protobuf");
     };
     let Ok(batch) = normalize::map_export(export, &state.scope) else {
-        return failure(StatusCode::BAD_REQUEST, 3, "span batch exceeds receiver limit");
+        return failure(
+            StatusCode::BAD_REQUEST,
+            3,
+            "span batch exceeds receiver limit",
+        );
     };
     let rejected = batch.rejected;
     match state.sink.append(batch.events) {
@@ -115,9 +123,11 @@ async fn traces(State(state): State<ReceiverState>, request: Request) -> Respons
         Err(IngestError::Unavailable) => {
             failure(StatusCode::SERVICE_UNAVAILABLE, 14, "store unavailable")
         }
-        Err(IngestError::Invalid | IngestError::Conflict) => {
-            failure(StatusCode::BAD_REQUEST, 3, "invalid or conflicting attempt identity")
-        }
+        Err(IngestError::Invalid | IngestError::Conflict) => failure(
+            StatusCode::BAD_REQUEST,
+            3,
+            "invalid or conflicting attempt identity",
+        ),
     }
 }
 
@@ -142,11 +152,7 @@ pub fn router(scope: Scope, sink: Arc<dyn RuntimeSink>) -> Result<Router, &'stat
 
 /// Run until Ctrl-C. The alpha deliberately has no authentication/TLS and must
 /// never bind to a non-loopback interface. Accepted data remains in RAM only.
-pub fn serve(
-    addr: SocketAddr,
-    scope: Scope,
-    sink: Arc<dyn RuntimeSink>,
-) -> Result<(), String> {
+pub fn serve(addr: SocketAddr, scope: Scope, sink: Arc<dyn RuntimeSink>) -> Result<(), String> {
     if !addr.ip().is_loopback() {
         return Err("receiver must bind to loopback".into());
     }
@@ -161,7 +167,9 @@ pub fn serve(
                 .await
                 .map_err(|e| e.to_string())?;
             let bound = listener.local_addr().map_err(|e| e.to_string())?;
-            println!("Experimental OTLP receiver on http://{bound}/v1/traces (volatile; loopback only)");
+            println!(
+                "Experimental OTLP receiver on http://{bound}/v1/traces (volatile; loopback only)"
+            );
             axum::serve(listener, app)
                 .with_graceful_shutdown(async {
                     let _ = tokio::signal::ctrl_c().await;

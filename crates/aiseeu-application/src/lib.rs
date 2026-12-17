@@ -19,8 +19,10 @@ pub fn inspect(source: &impl EvidenceSource, scope: &Scope) -> Result<Finding, E
 /// Atomic, bounded runtime ingestion boundary. Implementations must not retain
 /// raw transport payloads, and must distinguish duplicate replay from conflict.
 pub trait RuntimeSink: Send + Sync {
-    fn append(&self, events: Vec<aiseeu_domain::RuntimeEvidence>)
-        -> Result<AppendSummary, IngestError>;
+    fn append(
+        &self,
+        events: Vec<aiseeu_domain::RuntimeEvidence>,
+    ) -> Result<AppendSummary, IngestError>;
     fn count(&self) -> Result<usize, IngestError>;
 }
 
