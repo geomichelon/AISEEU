@@ -47,6 +47,23 @@ fn unavailable(_: rusqlite::Error) -> IngestError {
     IngestError::Unavailable
 }
 
+// The caller must still use a private trusted directory. This check does not
+// prevent races from another process with write access to that directory.
+fn validate_file(path: &Path) -> Result<(), IngestError> {
+    let meta = std::fs::symlink_metadata(path).map_err(|_| IngestError::Unavailable)?;
+    if !meta.is_file() || meta.file_type().is_symlink() {
+        return Err(IngestError::Invalid);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if meta.mode() & 0o077 != 0 || meta.nlink() != 1 {
+            return Err(IngestError::Invalid);
+        }
+    }
+    Ok(())
+}
+
 fn numeric(value: String) -> rusqlite::Result<u64> {
     let number = value
         .parse::<u64>()
@@ -135,18 +152,16 @@ impl SqliteStore {
         }
         match options.open(path) {
             Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                let meta = std::fs::symlink_metadata(path).map_err(|_| IngestError::Unavailable)?;
-                if !meta.is_file() || meta.file_type().is_symlink() {
-                    return Err(IngestError::Invalid);
-                }
-            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(_) => return Err(IngestError::Unavailable),
         }
+        validate_file(path)?;
         let mut conn =
             Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
                 .map_err(unavailable)?;
         conn.busy_timeout(Duration::from_secs(2))
+            .map_err(unavailable)?;
+        conn.pragma_update(None, "trusted_schema", "OFF")
             .map_err(unavailable)?;
         let journal: String = conn
             .query_row("PRAGMA journal_mode", [], |r| r.get(0))
@@ -216,13 +231,14 @@ impl SqliteStore {
         if scope.validate().is_err() || capacity == 0 || capacity > 100_000 {
             return Err(IngestError::Invalid);
         }
-        let meta = std::fs::symlink_metadata(path).map_err(|_| IngestError::Unavailable)?;
-        if !meta.is_file() || meta.file_type().is_symlink() {
-            return Err(IngestError::Invalid);
-        }
+        validate_file(path)?;
         let conn = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
             .map_err(unavailable)?;
         conn.busy_timeout(Duration::from_secs(2))
+            .map_err(unavailable)?;
+        conn.pragma_update(None, "trusted_schema", "OFF")
+            .map_err(unavailable)?;
+        conn.pragma_update(None, "query_only", "ON")
             .map_err(unavailable)?;
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))

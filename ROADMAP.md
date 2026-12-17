@@ -60,7 +60,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Validate the same rule on an approved Archmazing staging workload; reconcile comparison against existing margin report at available granularity, explain discrepancies and disclose missing coverage.
 - [ ] Retrieve the finding in **both** Codex and Claude Code; review before implementing any code change.
 - [ ] Run equivalent baseline/candidate workload under approved budget and quality criteria, record measured deltas. If no improvement is found, report it honestly. A refuted recommendation is a valid validation result.
-- [ ] Review security, resource bounds and privacy; publish release notes and known limitations.
+- [x] Add automated dependency/advisory/license/source checks, inventory and security-policy review; harden SQLite permission checks (inspect CI for results).
+- [ ] Complete independent security review, dependency notice and native linkage review, signing/provenance, privacy and release notes.
 
 ### v0.1 release gate
 

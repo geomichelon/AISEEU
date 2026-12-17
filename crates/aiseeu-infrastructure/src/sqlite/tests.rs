@@ -29,6 +29,19 @@ impl Drop for TempDb {
     }
 }
 
+// Create old/foreign fixture files with the same private mode as production files.
+fn fixture_connection(path: &Path) -> Connection {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path).unwrap();
+    Connection::open(path).unwrap()
+}
+
 fn scope() -> Scope {
     Scope {
         project: "pilot".into(),
@@ -161,7 +174,7 @@ fn scope_schema_and_capacity_are_enforced_on_reopen() {
 #[test]
 fn foreign_database_is_not_overwritten() {
     let db = TempDb::new();
-    let conn = Connection::open(db.path()).unwrap();
+    let conn = fixture_connection(&db.path());
     conn.execute_batch(
         "CREATE TABLE unrelated (x TEXT); INSERT INTO unrelated VALUES ('preserved');",
     )
@@ -194,7 +207,7 @@ fn separate_connections_serialize_and_deduplicate() {
 #[test]
 fn migrate_v1_preserves_old_evidence_and_new_pricing_fields_roundtrip() {
     let db = TempDb::new();
-    let conn = Connection::open(db.path()).unwrap();
+    let conn = fixture_connection(&db.path());
     let old = SCHEMA.replace("    pricing_profile TEXT, image_resolution TEXT, output_images TEXT, output_text_tokens TEXT,\n", "").replace("user_version = 2", "user_version = 1");
     conn.execute_batch(&old).unwrap();
     conn.execute("INSERT INTO scope VALUES (1,'pilot','rev-1')", [])
@@ -220,4 +233,42 @@ fn migrate_v1_preserves_old_evidence_and_new_pricing_fields_roundtrip() {
         reader.append(vec![event("not-written")]),
         Err(IngestError::Unavailable)
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn database_rejects_public_permissions_symlinks_and_hardlinks() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+
+    let db = TempDb::new();
+    let path = db.path();
+    let store = SqliteStore::open(&path, scope(), 2).unwrap();
+    store.append(vec![event("a")]).unwrap();
+    drop(store);
+    assert_eq!(std::fs::metadata(&path).unwrap().mode() & 0o077, 0);
+
+    let reject = |path: &Path| {
+        assert!(matches!(
+            SqliteStore::open(path, scope(), 2),
+            Err(IngestError::Invalid)
+        ));
+        assert!(matches!(
+            SqliteStore::open_read_only(path, scope(), 2),
+            Err(IngestError::Invalid)
+        ));
+    };
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    reject(&path);
+    assert_eq!(std::fs::metadata(&path).unwrap().mode() & 0o777, 0o644);
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    let alias = db.0.join("alias.sqlite");
+    symlink(&path, &alias).unwrap();
+    reject(&alias);
+    std::fs::remove_file(&alias).unwrap();
+    std::fs::hard_link(&path, &alias).unwrap();
+    reject(&path);
+    reject(&alias);
+    std::fs::remove_file(&alias).unwrap();
+    let reader = SqliteStore::open_read_only(&path, scope(), 2).unwrap();
+    assert_eq!(reader.count(), Ok(1));
 }
