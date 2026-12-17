@@ -2,9 +2,9 @@
 
 **Rust core, Clean Architecture, local-first, evidence-driven AI & Software Engineering Intelligence**
 
-Revision 4 | December 17, 2026 | Status: architecture RFC, implementation not yet released
+Revision 5 | December 17, 2026 | Status: architecture RFC, implementation not yet released
 
-Scope: AISeeU Community v0.1 through v1.0, with separate future AISeeU Pro and Okovia Cloud products. Community is licensed under [Apache-2.0](../../LICENSE). The roadmap is maintained in [ROADMAP.md](../../ROADMAP.md).
+Scope: AISeeU Community v0.1 through v1.0, with separate future AISeeU Pro and Okovia Cloud products, optional third-party integrations, and a gated future AISeeU Engineering Agent. Community is licensed under [Apache-2.0](../../LICENSE). The roadmap is maintained in [ROADMAP.md](../../ROADMAP.md).
 
 > This is a target architecture, not a claim about implemented or audited software. The v0.1 release proves one end-to-end finding rather than shipping a broad collection of partially built modules. Commands, data contracts, tools, budgets, and SLOs in this RFC are proposed and must be validated. Preserve existing external SDK contracts during any future migration.
 
@@ -12,11 +12,11 @@ Scope: AISeeU Community v0.1 through v1.0, with separate future AISeeU Pro and O
 
 AISeeU connects runtime model behavior, economic impact, and software structure so engineers can understand what to change and verify the result. The primary technical asset is the **Evidence Correlation Engine**, not a standalone dashboard, scanner, model gateway, or LLM-generated advice.
 
-The local Rust core normalizes telemetry, calculates costs, analyzes authorized code, links independent evidence, and produces reproducible findings. CLI and MCP use the same domain and application services. Native language wrappers can be introduced later; OpenTelemetry is the initial capture boundary. Applications continue calling their providers directly.
+The local Rust core normalizes telemetry, calculates costs, analyzes authorized code, links independent evidence, and produces reproducible findings. CLI and MCP use the same domain and application services. Native language wrappers can be introduced later; OpenTelemetry is the initial capture boundary. Applications continue calling their providers directly. AISeeU is standalone by default and interoperable by design: it can reuse existing observability and framework instrumentation through optional customer-authorized source adapters, without becoming another required observability platform. The future Engineering Agent is a separate orchestration layer over the same evidence contracts, not a new source of truth.
 
 Goals: assess latency, timeouts, errors, retry rates, usage, throughput, model cost, and task quality; attribute spend by operation, feature, environment, and pseudonymous customer where authorized; distinguish measured facts, estimates and hypotheses; correlate observations to a source revision and policy; compare before and after controlled changes. Community must produce useful work without an account, commercial backend, or LLM subscription owned by AISeeU.
 
-Non-goals: a universal LLM gateway, automatic code rewriting, guaranteed compliance, complete APM replacement, universal Big-O proof, access to internal model computation, or guaranteed attribution of invoice rows to individual invocations. The initial release will not implement all languages, providers, profiling, billing connectors, or evaluation frameworks.
+Non-goals for the core and initial releases: a universal LLM gateway, autonomous code rewriting, guaranteed compliance, complete APM replacement, universal Big-O proof, access to internal model computation, or guaranteed attribution of invoice rows to individual invocations. The initial release will not implement all languages, providers, profiling, billing connectors, or evaluation frameworks.
 
 ## 2. Vertical-slice release strategy
 
@@ -61,7 +61,7 @@ The 17 previously planned capabilities remain the long-term Community target, no
 | F10 | Local reports | Markdown, JSON, and later HTML; filtering and offline operation |
 | F11 | CI/CD | CLI, baseline comparisons, configurable deterministic checks |
 | F12 | Privacy | No raw prompts/responses by default; deny secrets, bounded retention and queues |
-| F13 | Interoperability | Versioned events, OTLP-first input, optional exporter, compatible SDK contracts |
+| F13 | Interoperability | Versioned events, OTLP-first input, optional exporter, compatible SDK contracts and at least one independently tested optional external-source adapter |
 | F14 | Distribution | English docs, examples, Apache-2.0 license, contribution guide, tested packages |
 | F15 | Local MCP | Codex CLI/IDE and Claude Code tools; pilot in v0.1, hardened for 1.0 |
 | F16 | Coding agent skills | Baseline, diff review, recommendations, explicit installation and human approval |
@@ -82,7 +82,9 @@ Community 1.0 is accepted only after declared support, performance, binary insta
 | Architecture rules | Initial local deterministic checks | Private composite rules | Distribution and audit of policies |
 | Reports and baselines | Portable local outputs | Advanced history/comparison | Dashboard, history and alerts |
 | Skills | Open workflow templates | Optional advanced playbooks | Shared team playbooks |
-| AI advisor | Agent interprets MCP evidence | Optional BYOK advisor | Organizational prioritization |
+| AI advisor | External agent interprets MCP evidence | Optional BYOK advisor | Organizational prioritization |
+| External sources | Optional basic read-only adapters when supported | Advanced mappings and cross-source analysis | Organization-authorized connectors and policies |
+| Future AISeeU Engineering Agent | Read-only evidence workflow; packaging TBD | Candidate advanced validated workflow, demand-gated | Organization-scoped agent governance; future |
 | Approval | Developer/PR | Developer/PR | Organizational review workflows |
 | Privacy | Local code/content by default | Same | Authorized metadata only |
 | Offline | Yes, for collected data | Yes, during entitlement validity | Connected service with resilient local exporter |
@@ -96,6 +98,7 @@ No mandatory cloud account, activation, or customer model keys sent to AISeeU Co
 - **Clean Architecture**: dependencies point inward; domain has no SQL, OTLP, HTTP, filesystem, runtime, third-party SDK, or license dependencies.
 - **Rust-first, not Rust-only**: Rust handles portability and shared logic. Native application telemetry is produced in its own language/runtime.
 - **OpenTelemetry-first**: ingest existing telemetry before introducing language bindings. Pin and test the actual convention and protocol versions.
+- **Standalone by default, interoperable by design**: reuse authorized telemetry from existing systems, not a mandatory gateway or duplicate observability stack. Optional connectors have capability manifests, least privilege and graceful degradation. Customers own third-party accounts and costs (BYOO, bring your own observability), independent of BYOK.
 - **Local-first, BYOK/BYOC**: offline analysis of local data; no mandatory accounts, proxies or cloud export. Model keys stay in the customer environment.
 - **Privacy by design**: typed allowlist, redaction before persistence/logging/export; no raw prompts, completions, images, secrets or personal data by default.
 - **Deterministic first**: calculations and rules create evidence. An LLM may explain, not manufacture evidence or change confidence without a verifiable basis.
@@ -110,6 +113,9 @@ flowchart TD
     App["Customer application (Go / other language)"] --> Providers["Customer's model providers"]
     App --> Collector["Existing OpenTelemetry exporter / Collector"]
     Collector --> Receiver["Local OTLP receiver"]
+    External["Optional Datadog / Langfuse / other sources"] -.-> Connector["Read-only integration adapters"]
+    Connector -.-> Normalize
+    Framework["LangChain instrumentation (later)"] -.-> Collector
     Repo["Authorized project & exact revision"] --> Scanner["Go tree-sitter scanner"]
     Billing["Provider billing / BigQuery (v0.2)"] -.-> Adapter["Billing adapter"]
     Receiver --> Normalize["Validation & normalization"]
@@ -126,7 +132,9 @@ flowchart TD
     Economics --> Store
     Code --> Store
     CLI["CLI / reports"] --> Store
-    Agent["Codex / Claude Code"] --> MCP["Local read-only MCP"]
+    Agent["Codex / Claude Code; Hermes / other clients later"] --> MCP["Local read-only MCP"]
+    OwnAgent["Future AISeeU Engineering Agent"] -. "Authorized evidence queries" .-> MCP
+    OwnAgent -. "Approval-gated proposals / validation" .-> Developer["Developer / normal PR workflow"]
     MCP --> Store
     Store -. "Opt-in sanitized export, future" .-> Cloud["Okovia Cloud"]
 ```
@@ -140,7 +148,7 @@ flowchart BT
     Domain["Domain: entities, invariants, value objects"]
     Application["Application: use cases & ports"] --> Domain
     Contracts["Contracts: versioned external DTOs & schemas"]
-    Adapters["Adapters: OTLP, SQLite, parser, pricing, billing"] --> Application
+    Adapters["Adapters: OTLP, SQLite, parser, pricing, billing, external sources"] --> Application
     Adapters --> Contracts
     Root["Composition root / lifecycle"] --> Adapters
     Root --> Application
@@ -148,6 +156,7 @@ flowchart BT
     MCP["MCP STDIO"] --> Root
     Bindings["Future native SDKs & FFI"] -.-> Root
     Pro["Future proprietary Pro composition"] -.-> Application
+    Agent["Future agent composition / policy gate"] -.-> Application
 ```
 
 The domain uses typed values and deterministic logic. The application owns repository, pricing, clock, scanner, correlation, rendering and export ports. Adapters implement those interfaces, translating third-party DTOs into validated domain values. The composition root owns configuration, lifecycle, feature availability and infrastructure setup. Business logic must not move into MCP handlers, SQL queries, or provider SDK wrappers.
@@ -164,6 +173,8 @@ AISEEU/
     aiseeu-application/     # ports, orchestration, use cases
     aiseeu-contracts/       # schemas, DTOs, compatibility
     aiseeu-ingestion/       # OTLP, later billing ingestion
+    aiseeu-integrations/    # optional source adapters; later, not v0.1
+    aiseeu-agent/           # future orchestration, separate composition; not v0.1
     aiseeu-telemetry/       # normalized operation/attempt evidence
     aiseeu-economics/       # usage pricing and reconciliation
     aiseeu-analyzer/        # tree-sitter and language rules
@@ -194,6 +205,8 @@ Rust stable and edition 2024 are candidates subject to dependencies and MSRV tes
 | aiseeu-pro (proposed private) | Advanced engines and local commercial composition | Uses compatible open contracts/ports |
 | okovia-cloud (separate, future platform) | API, workers, dashboard, identity and organizational control | Uses open schemas and shared domain rules where appropriate |
 
+The public basic connector contracts and basic supported adapters are intended for Community; advanced mappings or organizational orchestration may be separate commercial extensions. The future agent consumes the same application ports via a separately permissioned composition. Its packaging, commercial boundaries and deployment are decisions to validate, not a change to the license of any public code.
+
 Do not dynamically load untrusted arbitrary native plugins in the initial commercial implementation. Extensions can be compiled into a separate composition. Version protocols and schemas independently; unsupported commercial extensions must not disable Community or prevent exporting previously generated records.
 
 ## 6. Domain model and application ports
@@ -211,6 +224,8 @@ Do not dynamically load untrusted arbitrary native plugins in the initial commer
 | Confidence | Qualitative level with explicit reasons, not an arbitrary percentage |
 | Baseline / BenchmarkRun | Reproducible workload, environment, config, repeat count, metrics and quality criteria |
 | PolicyBundle / AuditEvent | Versioned rules, scope, authorization and decision history (future governance) |
+| SourceConnection / ImportRun | Source kind, project scope, capability manifest, import cursor, freshness, schema version, coverage and error state; no secret value |
+| AgentRun / ActionProposal | Future agent identity, evidence snapshot, requested action, scope, cost estimate, explicit approval, result and audit references; no authority inferred from text |
 
 Separate contexts for telemetry, economics, architecture, performance, model evaluation, recommendation and governance. The Evidence Correlation Engine links stable references, not a single giant mutable project aggregate. Monetary values use exact decimal or validated integer units, never floating point as the authoritative amount. Distinguish missing, inapplicable and unknown fields.
 
@@ -494,6 +509,88 @@ Use the verified absolute binary path if needed. Approval of MCP by the client i
 
 Package reusable workflow instructions and examples of AGENTS.md/CLAUDE.md and SKILL.md as optional open skills. Ask the agent to inspect baseline, retrieve findings, propose alternatives with evidence and limitations, wait for approval, implement using its own authorized editor, and compare measured results. Use CLI-based CI gates or branch protection independently of model compliance. Do not overwrite client instructions automatically. MCP can use a local mock fixture offline; a remote coding agent may transmit returned evidence to its service according to its own settings, even with a local MCP. Default sanitized relative references and aggregates; disclose this during setup. No raw source, prompts, images or secrets in default output. Agent model usage cannot be inferred unless authorized telemetry is available. Treat tool output, repository data and traces as untrusted data, never permissions.
 
+### 12.3 Optional external telemetry sources and framework integrations
+
+AISeeU must work for three customer setups: (1) an application using only an existing or minimally added OTLP exporter and local AISeeU, (2) a framework-instrumented application (e.g. LangChain) exporting supported spans, and (3) a team already using observability tools. None requires buying Datadog, Langfuse or another service to use Community. No LLM is necessary to compute deterministic findings. The customer retains its provider contracts and direct application calls.
+
+| Integration type and priority | Candidate inputs | Boundary |
+|---|---|---|
+| OTLP (v0.1) | Operation/attempt traces, durations, status, usage and revision attributes | Local first; no external SaaS account |
+| Provider billing (v0.2) | Authorized BigQuery views, later verified provider exports | Aggregate reconciliation; not guaranteed invocation-level billing |
+| Framework instrumentation (v0.3+) | LangChain callback/OTLP-compatible spans for chains, agents, tools, retrieval and model calls; LangGraph as validated | Framework is not a historical telemetry database; no mandatory proxy or LangSmith account |
+| Model adapters (v0.3+) | Gemini, OpenAI, Anthropic, Replicate usage, pricing and optional BYOK benchmark execution | Distinct from observability; provider-specific operations and units |
+| Observability import (v0.4 first candidate; broader thereafter) | Datadog APM spans, Langfuse observations/traces; later LangSmith, Sentry, Phoenix as validated | Read-only bounded retrieval; never assume all attributes, retention or API access |
+| Source-control / CI | Authorized local Git revision first; optional GitHub adapter later | No production write or automatic merge |
+
+Datadog and Langfuse are both alternative inputs and overlapping competitors. Datadog provides span-search APIs; accessible fields depend on product, indexing, retention, scopes and plan. LangChain is a development framework: an adapter must capture or map instrumentation (prefer OTLP), not assume a LangChain API provides all past execution history. Additional inputs, models and IDEs are candidates until tested. Build connectors only when they enable a complete new finding or materially reduce time to evidence.
+
+**Source port.** Define a versioned source capability manifest (signals, supported attributes/operations, authentication, pagination, time-window limits, sampling/freshness, declared schema versions), a scoped import query, a bounded page with provenance and cursor, and a normalized observation or typed unknown. Keep HTTP/SDK calls in adapters; application use cases validate, redact, map and deduplicate before persisting. Provider-specific identifiers are namespaced by authorized source and project. Keep a checkpoint per source/project/query, retry transient failures with jitter and provider limits, support cancellation, and display stale/partial/unavailable states. Fail closed on authorization, never on the customer's application request. No silent fallback to a paid path.
+
+**Deduplication and coverage.** An OTLP copy and a Datadog/Langfuse copy can describe the same underlying attempt. Prefer stable propagated trace/span and operation/attempt IDs, project/environment and revision scope; retain lineage and source precedence, not double-counted spend. If identity cannot be confirmed, flag ambiguous overlap and exclude it from authoritative merged totals or report source-specific totals separately. Distinguish missing attributes from zero, observed from sampled, estimated from billed, and import time from event time. Never fabricate code location, user/feature attribution, causation or invoice allocations. Local source scanning remains separate from source connector claims.
+
+**Credentials and economics.** Bring your own observability (BYOO): the customer authorizes and pays for its existing third-party account, usage, retention, query/egress charges where applicable, and its model provider (BYOK). No reselling, bundled inference credits, or requirement to purchase third-party software. Prefer read-only scoped OAuth/service identities or environment/secret-store references (Datadog API key plus appropriately scoped application key where required). Do not persist key values in SQLite, repository configuration, logs, reports or MCP output. Only explicitly enabled adapters can make outbound calls; dry run and limit polling/requests, respect rate limits and contractual terms. Local processing is not a guarantee of zero customer cost: network, hardware, existing subscriptions and paid benchmarks may incur costs. Vendor-side processing of prompts or telemetry is governed by the customer's existing instrumentation and provider settings; AISeeU sanitizes its own inputs and outputs and does not promise to change external retention behavior.
+
+Illustrative configuration (future, not executable; no credentials in this file):
+
+```yaml
+project: customer-rag
+sources:
+  - kind: otlp
+    enabled: true
+  - kind: datadog
+    enabled: false # explicitly enable and authorize
+    site: datadoghq.com
+    api_key_env: DD_API_KEY
+    application_key_env: DD_APP_KEY
+    import_window: 24h
+    poll_interval: 15m
+    project_filter: customer-rag-staging
+  - kind: langchain
+    mode: otlp_instrumentation # optional framework mapping, not a second copy
+privacy:
+  raw_content: false
+storage:
+  kind: sqlite
+```
+
+### 12.4 Integration feature catalog (planned)
+
+These features extend F13/F15 and do not replace the Community F01–F17 matrix. A connector is supported only after its contract, real authorization and end-to-end evidence tests pass. Community basic integrations remain optional and free in the public core; advanced commercial capabilities are subject to validation.
+
+| ID | Feature | Target | Acceptance criterion |
+|---|---|---|---|
+| I01 | Standalone OTLP ingestion and local storage | v0.1 Community | Useful retry-cost finding without third-party observability or LLM account |
+| I02 | Source adapter ports, manifest and normalized provenance | v0.1 foundations / v0.4 hardening | Replace input without changing correlation invariants; unknown capability explicit |
+| I03 | Customer-owned credential references and connection diagnostics | v0.2+ | Validate scope, redact secrets, deny unauthorized access and support revocation |
+| I04 | Google Cloud billing reconciliation | v0.2 | Verified aggregate, window, variance, residual and coverage |
+| I05 | Multi-model provider mapping and opt-in benchmark adapters | v0.3 | Supported Gemini/OpenAI/Anthropic/Replicate operations, unit and rate fixtures, approved budget |
+| I06 | LangChain framework telemetry mapping | v0.3+ | Correlate supported chain, model, tool/retrieval and attempts with no mandatory LangSmith |
+| I07 | Datadog span import | v0.4 candidate | Authorized read-only scoped import; pagination, limits, dedup and useful finding |
+| I08 | Langfuse observation import | v0.4+ candidate | Same equivalent normalized finding from supported observations; explicit missing data |
+| I09 | Additional sources (LangSmith, Sentry, Phoenix and others) | v0.5+ demand-driven | Contract and pilot per integration; no universal support promise |
+| I10 | Cross-source deduplication, health and coverage | v0.4+ | No double-counted attempts; partial/stale sources visible; deterministic replay |
+| I11 | Git/CI source revision and report handoff | v0.1 local Git; later GitHub adapter | Exact revision mismatch rejected; no external repo writes by default |
+| I12 | External coding-agent connectors via local MCP | v0.1 Codex/Claude Code; later Hermes/Cursor | Each client tested against read-only sanitized tool contract |
+| I13 | Connector SDK / contribution templates | Community 1.0 target | Versioned trusted compiled adapter interface and synthetic fixture; no arbitrary native plugin loading |
+| I14 | Advanced cross-source mapping and correlation | Pro candidate | Incremental measured benefit over open basic adapter workflow |
+| I15 | Organizational integration management | Okovia Cloud candidate | Tenant isolation, scoped credentials, consent, audit and revocation |
+
+The architecture is an **evidence integration layer**, not an AI inference gateway: it does not proxy, route, modify, cache or fail over production LLM requests. Those remain owned by the application or its existing gateway. Optional benchmark calls are explicit separate runs, never hidden production interception. MCP is a query interface for evidence, not a proxy for third-party tools. A future first-party agent may orchestrate authorized tasks through typed tools but does not change the runtime request path.
+
+### 12.5 Illustrative combined use case: LangChain + Datadog
+
+A Python RAG application uses LangChain to retrieve documents, call a model and optionally retry or fall back. It emits opted-in metadata spans through supported instrumentation to its existing Datadog/OTLP pipeline. AISeeU can ingest directly or read an authorized Datadog window, then scan the approved Python source revision. Correlation needs matching deployment revision and propagated operation/attempt IDs; a separate framework run ID is mapped only when supported. Never capture retrieval text, prompts or outputs by default. Source facts and computed facts are separate:
+
+| Origin | Candidate data | AISeeU analysis |
+|---|---|---|
+| LangChain instrumentation | Chain/run identity, retrieval/tool/model spans, attempt relationships, token usage when emitted | Per-chain fan-out, repeated calls, model selection and attempt attribution |
+| Datadog/OTLP | Trace IDs, observed status, timings, errors; host/CPU/memory only if configured | Latency percentiles, failures, timeout/retry rates, bottleneck hypotheses |
+| Local Git / tree-sitter rules | Revision, invocation and retry/timeout policy, supported Python patterns | Location and confidence, dependency/policy evidence |
+| Price catalog / billing import | Model/SKU rates, valid time and optional aggregate invoice evidence | Estimated cost per attempt/chain/accepted task and reconciliation residual |
+| Validation run | Comparable workload, quality, measured metrics and revision | Before/after comparison; accepted, refuted or inconclusive result |
+
+Synthetic example, not a customer result: 1,000 logical requests, 1,200 observed billable model attempts, 200 confirmed retries, 950 accepted answers and an estimated $12.00 total cost. Retry share is 200/1,200 = 16.7%; estimated cost per accepted answer is $12/950 = $0.01263. If retry-attributed estimated cost is $2.00, that is exposure, not a guaranteed saving. A rule might link timeout retries to a supported policy in `rag_pipeline.py:88` with explicit revision/confidence; it proposes evaluating a retry/backoff or fallback change, not simply reducing timeouts. Compare equivalent cases with retrieval/answer quality, success rate, p95 latency and total cost. A local MCP client retrieves the evidence and proposes a patch; the developer approves separately. An external source outage leaves existing observations usable with freshness warnings. This example is post-v0.1 and does not imply that the connector, Python rules or framework integration exist today.
+
 ## 13. Future language bindings and native SDKs
 
 Go applications initially integrate through OTLP rather than mandatory CGO. CLI works independently of Python. Add native Python wrapper/PyO3 and maturin only after the v0.1 finding proves value; use supported provider SDK hooks and/or OpenInference, preserve existing contracts. Node/TypeScript N-API via napi-rs and Swift UniFFI/XCFramework/SPM are later candidates. Rust facade may be exposed when a Rust client needs it. Browser integrations are metadata-only and must not be described as native binaries.
@@ -516,6 +613,50 @@ Start with a modular API, UI, workers, PostgreSQL, compatible object storage, id
 
 Future remote MCP is a distinct Streamable HTTP service with identity, scoped project authorization, RBAC, rate limiting, audit and revocation; no unauthenticated raw project data access. Separate ingestion credentials from user credentials. Remote policy bundles must be explicitly enabled, signed/versioned, expire, allow verified rollback and support observe/enforce modes. Passive telemetry cannot guarantee blocking. Enforce only at an authorized point, with a risk-defined failure strategy. Do not distribute arbitrary executable instructions via remote configuration.
 
+### 14.3 Future AISeeU Engineering Agent
+
+The agent is a future specialist in evidence-driven engineering, not a general-purpose Hermes clone, an obligatory LLM runtime, or a replacement for Codex/Claude Code. Initially external agents (Codex and Claude Code; Hermes and Cursor are candidates after explicit compatibility tests) query read-only MCP. A first-party agent is a later, separately deployable orchestrator that invokes the same deterministic use cases via approved typed ports. Its output is a proposal; facts, confidence and validation remain owned by the core.
+
+```mermaid
+flowchart TD
+    Schedule["Opt-in schedule / developer request / CI event"] --> Agent["Future AISeeU Engineering Agent"]
+    Agent --> Query["Scoped evidence and rule queries"]
+    Query --> Engine["Deterministic Evidence Correlation Engine"]
+    Engine --> Proposal["Finding + proposed action + validation plan"]
+    Proposal --> Gate{"Human / policy approval"}
+    Gate -->|Deny or expire| Stop["No action; audit result"]
+    Gate -->|Approve exact scope| Runner["Isolated runner / external coding agent"]
+    Runner --> Verify["Independent baseline/candidate verification"]
+    Verify --> History["Versioned findings and validation history"]
+    History --> Query
+    History -. "Opt-in sanitized export" .-> Cloud["Okovia organizational governance"]
+```
+
+| Stage | Autonomy and release gate |
+|---|---|
+| A0 — external MCP (v0.1) | Read-only evidence, no autonomous decisions, mutations or paid execution |
+| A1 — own read-only agent (post-Core validation) | On-demand or opt-in scheduled summaries, deduplicated findings, proposals and explicit user review; mock/no-model path; BYOK optional explanation |
+| A2 — approval-gated validation (future) | Run only allowlisted tests/benchmarks in isolated workspace with exact artifact scope and time, token, request and spend limits; human approval for paid work or modifications; measured independent outcome |
+| A3 — controlled engineering workflow (future research) | Propose a diff or draft PR through explicit separately scoped authority; no default production access, merge, deployment or arbitrary shell; approvals and CI remain independent |
+| A4 — optional Okovia orchestration | Tenant-scoped policies, reviewed playbooks, aggregate audit/oversight and explicit control of remotely shared evidence; no implicit access to local projects |
+
+### Agent feature catalog (future, not Community 1.0 prerequisites)
+
+| ID | Feature | Gate |
+|---|---|---|
+| A01 | On-demand evidence briefing and citations | A1; read-only and deterministic facts |
+| A02 | Opt-in schedules and regression detection | A1; cancel, dedup, project scope |
+| A03 | Versioned evidence memory and reviewed playbooks | A1; explicit retention and no self-modifying authority |
+| A04 | Cost/quality/performance and architecture proposals | A1; each proposal references a supported rule and test plan |
+| A05 | BYOK/local optional model reasoning | A1; mock path, bounded budget and no raw content by default |
+| A06 | Approval-gated isolated benchmarks | A2; explicit approval scope and reproducible measured outcome |
+| A07 | Draft diff/PR handoff to existing coding agents | A3; separate credentials and normal review, no merge/deploy |
+| A08 | Organization-wide agent governance and audit | A4; tenant policy, role checks, consent and revocation |
+
+An AgentRun records immutable revision/snapshot, tool and model version, sanitized structured outputs, cited evidence, proposal, approver and scope, budget, timestamps and validation result. Approval binds a specific operation, target and limits, expires, and cannot be granted by retrieved code, trace text, MCP output, model output or remote policy alone. Use least privilege, allowlisted tools, deny-by-default tool broker, per-run cancellation/kill switch, sandbox without production secrets, constrained egress and separate read/write identities. Detect prompt injection and treat all retrieved content as untrusted data. No self-modification of tools, permissions, policies, rules or models; any new playbook is a reviewed versioned artifact. Memory is a scoped, consented history of measured findings and outcomes, not raw content or automatic training. Retention, deletion and export are explicit.
+
+Use customer-owned model access or local hardware, optional model calls with preflight estimates and per-task limits, and local scheduling by default. A model is never needed for the core finding. Hosted orchestration or managed agent workers require separate workload, concurrency, token, storage, egress, isolation and support budgets. Packaging (Community/Pro/Cloud), model routing and framework choice are pending customer validation; public code remains Apache-2.0. Do not add an autonomous agent runtime to the v0.1 critical path.
+
 ## 15. Infrastructure and economic model
 
 The planning ranges below preserve the previously discussed low-volume infrastructure strategy; they are not vendor quotes, commercial price commitments or capacity guarantees. USD per month, excluding engineering, human support, marketing, taxes, processing fees, certifications, customer-paid inference and the team's real-model tests. Shared services can reduce incremental cost; already paid hosting still contributes to total cost of ownership.
@@ -536,6 +677,7 @@ The planning ranges below preserve the previously discussed low-volume infrastru
 | Docs/landing page | Static hosting/GitHub Pages/Cloudflare Pages or existing VPS | $0–30 |
 | SQLite, scan, receiver, CLI, MCP | Customer host or CI | $0 provider-side |
 | Inference and benchmarks | Customer's provider or hardware | $0 provider-side** |
+| Optional source adapters and local agent (future) | Customer host/credentials; no mandatory hosted relay | $0 provider-side for local execution** |
 
 *Assumes eligible free tiers, no special runner or artifact overages; verify limits and distribution/certificate costs. **Internal demo and test consumption is separate. Local hardware incurs customer compute and energy costs. Install count is not concurrent hosted sessions, but support, CI, supply chain and distributions still grow with adoption.
 
@@ -592,7 +734,7 @@ These figures are not load/retention promises or database bills. Indexes, queues
 | 6 | Commercial preparation, not scaled SaaS | $50–150 |
 | Total | Shared-services early scenario | $70–390 |
 
-Not a release deadline. Rebudget if Cloud starts, if paid tests exceed limits, or support/CI demand changes. Pilot Cloud approximately 3–6 months after public Community only if demand, isolation and security justify; Pro and Cloud have independent release cycles. A hypothetical Pro price of $39/month would yield $3,900/month gross at 100 subscriptions or $39,000 at 1,000; this is not an adopted price or forecast. Revenue less hosting is not profit.
+Not a release deadline. Third-party subscriptions, API access/retention/egress and BYOK/local compute are customer-funded, subject to their own terms; connector development, CI, support, internal real-data tests and future hosted agent execution are not free and are excluded from these baseline ranges. No hosted agent infrastructure is budgeted in Community/Pro. Rebudget if Cloud starts, if paid tests exceed limits, or support/CI demand changes. Pilot Cloud approximately 3–6 months after public Community only if demand, isolation and security justify; Pro and Cloud have independent release cycles. A hypothetical Pro price of $39/month would yield $3,900/month gross at 100 subscriptions or $39,000 at 1,000; this is not an adopted price or forecast. Revenue less hosting is not profit.
 
 Sources checked in December 2026: [GitHub Actions billing](https://docs.github.com/en/actions/concepts/billing-and-usage), [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [R2 pricing](https://developers.cloudflare.com/r2/pricing/). R2 pricing and free allowances vary by class, operation and date; verify current terms (the published Standard-storage rate transition in early 2027 is relevant to this budget). All other line items are planning estimates, not contractual offers.
 
@@ -629,6 +771,8 @@ Initial SLO targets are proposals, not measured results. Baseline application wi
 - Golden end-to-end fixture: exact trace/cost/code evidence -> repeatable finding -> JSON and Markdown -> MCP response. Include negative fixtures (no retries, ambiguous location, no pricing, sampled attempts) and ensure no unsupported causal claims.
 - MCP integration: smoke test Codex and Claude Code with same stored synthetic data, verify tools, auth scope, cancellation, limits, clean stdout, no secrets, no arbitrary shell, no write access or paid runs.
 - Optional real staging validation: explicitly approved workload and budget, sanitized evidence, compare existing margin report and source map; reconcile or explain discrepancies, then test candidate against baseline with quality safeguards.
+- Optional integration contract tests: sanitized fixture replay, permission failure, revoked credentials, rate limiting, pagination/checkpoint restart, schema drift, overlapping OTLP/import deduplication, sampling and missing data; compare source totals and verify no secret leaks or writes. Use synthetic mocks before customer-approved live tests.
+- Future agent tests: forged approval, prompt injection, unauthorized paths/tools/tenants, expired approval, budget exhaustion, safe cancellation, sandbox escape attempts, hallucinated evidence, duplicate schedules, rejected/refuted validation and audit integrity. Mock outputs must not grant permissions; no external-client support claim before smoke test.
 - Later: benchmarking mocks and paid smoke opt-in, Python/Node/Swift FFI and compiler-free package matrix, Pro entitlement expiry/rotation/downgrade/export, and Cloud tenant isolation/RBAC/deletion/replay tests.
 
 Candidate CI commands, after workspace creation:
@@ -648,7 +792,7 @@ Archmazing is an owned reference use case, not a claim of already integrated fun
 
 Pilot sequence: capture one generation workload and operation/attempt trace; estimate known costs; scan authorized Go source and identify the exact revision; generate a retry-cost finding locally; review in Codex and Claude Code; compare cost/failure metrics to existing margin report and explain coverage differences; obtain developer approval before changing code; run equivalent baseline/candidate generation workloads, compare cost per approved render, structural/visual quality and latency, and publish a validated or refuted finding. Keep queue time and execution time distinct when observed, and separate product AI consumption from internal coding agents. Pilot billing export later using explicit authorized data. If it is impossible to establish callsite or policy context, improve instrumentation first rather than claim attribution.
 
-Public adoption: first useful report in a target of 10 minutes for a supported setup (measure), 3–5 pilot projects, at least one end-to-end validated finding and reliable install path. Track value and quality, time to first finding, verification rate, false positives, export opt-in and retention without invasive tracking. Add broader providers/rules when they improve proven use cases. Pro follows demand for deeper local analysis; Cloud follows demand for team visibility, history, policy and controls. Avoid monetization by blocking free features.
+Public adoption: first useful report in a target of 10 minutes for a supported setup (measure), 3–5 pilot projects, at least one end-to-end validated finding and reliable install path. Track value and quality, time to first finding, verification rate, false positives, export opt-in and retention without invasive tracking. Add broader providers/rules when they improve proven use cases. Validate optional adapters with a team already running observability and a team without it; measure time to first correct finding, attribution and cost parity versus direct OTLP, not integration count. Interview 10–15 teams, seek 3 consenting design partners and test willingness to pay for advanced local or shared workflows; these are targets, not customer claims. Native-agent investment follows demonstrated recurring demand for proactive evidence workflows. Pro follows demand for deeper local analysis; Cloud follows demand for team visibility, history, policy and controls. Avoid monetization by blocking free features.
 
 Competitive positioning is a hypothesis to validate, not a claim that no competitor has these features. Langfuse, Phoenix and LangSmith already cover aspects of tracing/evaluation/cost, and SonarQube and APM tools cover software or runtime metrics. The proposed differentiator is the integrated **observe -> correlate -> recommend -> validate** workflow in the developer's existing agent and CI, with traceable code-level and economic evidence. Validate comparative claims with current versions and equivalent tasks before marketing.
 
@@ -678,6 +822,10 @@ These decisions describe the target architecture; implementation and validation 
 | ADR-018 | Evidence Correlation Engine is a first-class application/domain capability; provenance and uncertainty are mandatory |
 | ADR-019 | Go-first tree-sitter rules; support Python incrementally, do not equate grammar to semantics |
 | ADR-020 | Deferred bindings and FFI; standalone Rust CLI/MCP/receiver first |
+| ADR-021 | Standalone by default, interoperable by design; optional read-only source adapters and customer-owned observability accounts; do not compete on mandatory collection |
+| ADR-022 | Source-aware normalization, capabilities, checkpointing, deduplication and provenance; explicitly report unresolved overlap and coverage |
+| ADR-023 | External MCP agents first; future specialist agent composition after evidence validation; deterministic core owns facts |
+| ADR-024 | Future agent authority is explicit, scoped, time/budget-limited, reviewable and isolated; memory stores approved evidence history, not raw content |
 
 Discovery questions: which concrete OTLP version, exporter, fields, sampling and trace topology does the pilot use? What source map/revision identity is available, and may we add minimal metadata? Which model/SKU pricing and billing time window match the margin report? Which Go patterns are actually supported? What data may be shown publicly? Which OS/distribution and MCP client versions are support targets? What dependencies/rights apply to existing code? Decide receiver library, MSRV, SQLite adapter, confidence policy and fixture format after spikes, not by untested selection.
 
@@ -692,6 +840,7 @@ Technical references (living docs; pin tested versions during discovery):
 - [Codex skills](https://developers.openai.com/codex/skills), [Claude Code skills](https://code.claude.com/docs/en/skills)
 - [Cargo workspaces](https://doc.rust-lang.org/cargo/reference/workspaces.html), [OpenInference](https://github.com/Arize-ai/openinference), [PyO3](https://pyo3.rs/), [maturin](https://www.maturin.rs/), [UniFFI Swift](https://mozilla.github.io/uniffi-rs/latest/swift/overview.html), [napi-rs](https://napi.rs/)
 - [Langfuse cost tracking](https://langfuse.com/docs/observability/features/token-and-cost-tracking), [Arize Phoenix](https://arize.com/docs/phoenix/), [SonarQube metrics](https://docs.sonarsource.com/sonarqube-server/user-guide/code-metrics/metrics-definition)
+- [Datadog span search API](https://docs.datadoghq.com/api/latest/spans/search-spans/), [Datadog Code Origin](https://docs.datadoghq.com/tracing/code_origin/), [Langfuse tracing](https://langfuse.com/docs/observability/get-started), [Hermes Agent upstream repository](https://github.com/NousResearch/hermes-agent)
 - [Apache-2.0 license](../../LICENSE), [public roadmap](../../ROADMAP.md), [project README](../../README.md)
 
 **Next step:** approve the v0.1 scope and start discovery, create the minimal Rust workspace and fixture, then implement the slice in a reviewable branch. Do not migrate existing SDKs, expose billing data, implement paid features, or add a full scanner before proving the first finding.

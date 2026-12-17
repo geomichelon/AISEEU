@@ -8,7 +8,7 @@
 
 Understand how your AI applications perform, what they cost, where they fail, and what to change — supported by evidence from your runtime and source code.
 
-AISeeU is an Apache-2.0, local-first project built around a Rust core. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
+AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
 > **Project status: design and early development.** The architecture and roadmap are proposed. The v0.1 executable, OTLP receiver, scanner, MCP server and SDK are not yet released. Examples below describe the target experience, not implemented features.
 
@@ -38,6 +38,10 @@ flowchart TD
     App["Customer application"] --> Provider["Customer's model provider"]
     App --> OTel["Existing OpenTelemetry exporter"]
     OTel --> Input["Local OTLP receiver"]
+    Framework["LangChain instrumentation, later"] -.-> OTel
+    Sources["Datadog / Langfuse, optional future"] -.-> Adapters["Read-only source adapters"]
+    Adapters -.-> Telemetry
+    Adapters -.-> Cost
     Repo["Approved Go source & revision"] --> Scan["Tree-sitter scanner"]
     Bill["Provider billing, v0.2"] -.-> Cost["Economics engine"]
     Input --> Telemetry["Telemetry engine"]
@@ -48,12 +52,34 @@ flowchart TD
     Correlation --> Findings["Findings & validation plan"]
     Findings --> Store[("Local SQLite")]
     Store --> CLI["CLI / reports"]
-    Agent["Codex / Claude Code"] --> MCP["Local read-only MCP"]
+    Agent["Codex / Claude Code; Hermes / Cursor later"] --> MCP["Local read-only MCP"]
+    FutureAgent["Future AISeeU Engineering Agent"] -.-> MCP
     MCP --> Store
     Store -. "Consent-based export, future" .-> Cloud["Okovia Cloud"]
 ```
 
 **Architectural choices:** Rust and Clean Architecture; OTLP-first ingestion; local SQLite; Go-first tree-sitter rules; revision-aware Evidence Correlation Engine; deterministic findings before optional AI explanation; no mandatory model gateway. Python integration is planned after the first slice. Other native bindings and multi-language semantics follow proven needs. The full [architecture RFC](docs/architecture/ARCHITECTURE.md) defines contracts, privacy, costs, product boundaries, release criteria and ADRs.
+
+## Integration strategy
+
+AISeeU will run independently using OpenTelemetry and local SQLite, or reuse the telemetry a customer already collects. Production inference remains directly between the application (or its existing gateway) and its chosen model provider. AISeeU does not proxy or route those requests.
+
+| Integration | Role | Proposed scope |
+|---|---|---|
+| OpenTelemetry | Vendor-neutral runtime evidence | v0.1, no mandatory observability vendor |
+| BigQuery billing | Aggregate reconciliation | v0.2 |
+| Gemini, OpenAI, Anthropic, Replicate | Usage, price and opt-in benchmark evidence | Gemini pilot first, broader v0.3 |
+| LangChain | Optional instrumentation of chains, tools, retrieval and model attempts | v0.3+ |
+| Datadog / Langfuse | Read-only import of authorized telemetry | v0.4+ candidate adapters |
+| Sentry, LangSmith, Phoenix | Additional sources | Demand-driven, verified per integration |
+| Git / GitHub | Source revision and optional CI context | Local first; remote later |
+| Codex / Claude Code | Read-only MCP clients | v0.1; Hermes and Cursor later candidates |
+
+Customer-owned observability accounts (BYOO) and model accounts (BYOK) stay under customer control, including subscription, usage and applicable query/egress fees. No Datadog or Langfuse purchase is required. Credentials remain in customer-controlled secret stores or environment references. Do not double-count overlapping trace imports or assume missing fields are zero.
+
+**Example:** a LangChain RAG application produces instrumented chain, model and retrieval spans; Datadog holds its authorized runtime telemetry. AISeeU could import or consume OTLP, link retries and estimated costs to the exact local source revision, and offer a testable finding to Codex. A source change is externally approved, and improvements are verified against equivalent workload and quality. This is an illustrative future workflow, not an implemented connector.
+
+See the architecture's [integration feature catalog](docs/architecture/ARCHITECTURE.md#124-integration-feature-catalog-planned) for I01–I15.
 
 ## Fit into your existing developer workflow
 
@@ -93,12 +119,19 @@ MCP is read-only with respect to source/configuration; the coding agent does not
 |---|---|
 | v0.1 | Retry & Cost Intelligence — one complete evidence-driven finding |
 | v0.2 | Billing Reconciliation, starting with authorized Google Cloud billing data |
-| v0.3 | Model Performance Intelligence — provider comparisons and benchmarks |
-| v0.4 | Architecture Intelligence — additional source/rule correlation |
+| v0.3 | Model Performance Intelligence — provider comparisons, benchmarks and optional LangChain mapping |
+| v0.4 | Architecture Intelligence — additional source/rule correlation; first external observability adapter candidate |
 | v0.5 | Complexity Intelligence — hypotheses and measured performance |
-| Community 1.0 | Complete the planned 17-feature matrix and release hardening |
+| Community 1.0 | Complete the planned 17-feature matrix, connector contracts and release hardening |
+| Future AISeeU Agent | Separately gated read-only specialist, then approval-gated validation and controlled workflows |
 
 See the [detailed roadmap](ROADMAP.md) for tasks and release gates. These are future milestones, not releases already available.
+
+## Future AISeeU Engineering Agent
+
+First, make existing coding agents more informed through read-only MCP. Later, if adoption and evidence quality justify it, introduce a first-party specialist agent for proactive engineering investigations, scheduled evidence reports, revision-linked recommendations and controlled verification.
+
+The agent will use the same Evidence Correlation Engine rather than inventing facts, support customer-owned model access or local hardware, and record approved findings and outcomes as scoped memory. Any paid benchmark, source change or PR handoff requires explicit scoped approval and independent validation. No default arbitrary shell, automatic merge, production deployment or self-modifying policies. Hermes is an external agent integration candidate, not a dependency or a product being replicated. Packaging and launch timing are subject to validation; see the [agent architecture](docs/architecture/ARCHITECTURE.md#143-future-aiseeu-engineering-agent).
 
 ## Product direction
 
@@ -108,6 +141,8 @@ See the [detailed roadmap](ROADMAP.md) for tasks and release gates. These are fu
 | Distribution | Free, Apache-2.0 open source | Commercial local edition | Optional SaaS |
 | Evidence | Local, incremental finding families | Advanced, cross-repository | Shared service and team views |
 | MCP | Local, read-only | Local advanced tools | Optional remote organizational tools |
+| External sources | Optional basic read-only connectors | Advanced cross-source mapping | Scoped organizational connectors |
+| Future specialist agent | Evidence workflow; packaging TBD | Advanced local workflows, demand-gated | Organization-scoped policies and audit |
 | AI consumption | Customer's provider or local hardware | BYOK | Customer-controlled integration |
 
 The open Community core does not require a cloud account, licensing service or AISeeU-owned model subscription. Pro and [Okovia](https://okovia.com/) remain separate future offerings and are not prerequisites.
@@ -117,7 +152,7 @@ The open Community core does not require a cloud account, licensing service or A
 - Local-first processing, no mandatory cloud export.
 - No raw prompts, responses, images or secrets by default.
 - Evidence carries source, revision, coverage, confidence and limitations; unknown cost is not zero.
-- Explicit approval/budget for paid model evaluations. No automatic patches or paid actions through MCP.
+- Explicit approval/budget for paid model evaluations. No automatic patches or paid actions through MCP. Any future agent action capability is a separate opt-in, scoped and audited interface.
 - Deterministic validation and project review remain independent of agent output.
 
 ## Contributing
