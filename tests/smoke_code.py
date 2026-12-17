@@ -3,6 +3,7 @@ Golden synthetic Git -> Go -> OTLP -> SQLite -> pricing -> retry-cost finding.
 """
 from pathlib import Path
 import json
+import os
 import hashlib
 import subprocess
 import tempfile
@@ -33,7 +34,7 @@ def main():
         run_receiver(db, revision=revision, retry_pair=True)
         run_receiver(db, initial=2, revision=revision, retry_pair=True)
         common = ["--project", "pilot", "--revision", revision, "--repo", str(repo)]
-        base = ["target/debug/aiseeu"]
+        base = [os.environ.get("AISEEU_TEST_BINARY", "target/debug/aiseeu")]
         scan = subprocess.check_output(base + ["code", "scan"] + common + ["--file", "retry.go"], text=True, timeout=10)
         assert "explicit markers: 1" in scan
         assert "Selector: GenerateContent; invocation:" in scan

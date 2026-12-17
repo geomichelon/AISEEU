@@ -1,0 +1,71 @@
+name: Distribution candidate CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    env:
+      TARGET: ${{ matrix.target }}
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Native locked release build
+        run: cargo build --release --locked -p aiseeu-cli --target "$TARGET"
+      - name: Package and verify candidate
+        run: python3 scripts/package_candidate.py --target "$TARGET" --output "$RUNNER_TEMP/aiseeu-dist"
+      - name: Smoke-test unpacked binary (OTLP, Go, costs, reports, MCP)
+        shell: bash
+        run: |
+          archive=$(find "$RUNNER_TEMP/aiseeu-dist" -name '*.tar.gz' -type f)
+          mkdir -p "$RUNNER_TEMP/aiseeu-unpacked"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/aiseeu-unpacked"
+          export AISEEU_TEST_BINARY="$(find "$RUNNER_TEMP/aiseeu-unpacked" -name aiseeu -type f)"
+          python3 tests/smoke_otlp.py
+          python3 tests/smoke_code.py
+      - name: Install and test Homebrew formula from local archive
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          archive=$(find "$RUNNER_TEMP/aiseeu-dist" -name '*.tar.gz' -type f)
+          tap="$RUNNER_TEMP/aiseeu-tap"
+          mkdir -p "$tap/Formula"
+          python3 scripts/render_homebrew.py --archive "$archive" --local --output "$tap/Formula/aiseeu.rb"
+          git -C "$tap" init -q -b main
+          git -C "$tap" add Formula
+          git -C "$tap" -c user.name=CI -c user.email=ci@example.invalid -c commit.gpgsign=false commit -qm 'Synthetic candidate formula'
+          brew tap geomichelon/aiseeu-ci "$tap"
+          brew install --formula geomichelon/aiseeu-ci/aiseeu
+          brew test geomichelon/aiseeu-ci/aiseeu
+          "$(brew --prefix geomichelon/aiseeu-ci/aiseeu)/bin/aiseeu" --version
+          python3 scripts/render_homebrew.py --archive "$archive" --output "$RUNNER_TEMP/aiseeu-dist/aiseeu.rb"
+      - name: Store unsigned development candidate (not a GitHub Release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aiseeu-candidate-${{ matrix.target }}
+          path: ${{ runner.temp }}/aiseeu-dist/
+          if-no-files-found: error
+          retention-days: 7

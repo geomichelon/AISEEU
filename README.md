@@ -21,6 +21,10 @@ cargo test --workspace --locked
 
 See [Foundation development notes](docs/development/FOUNDATION.md) for the scope, expected fixture result and verification commands. No customer data, API credentials or provider calls are required for the demo.
 
+### Distribution candidates (development only)
+
+CI builds unsigned native candidates for Ubuntu 22.04 x86-64 and macOS 15 Apple Silicon, with a local Homebrew installation test on macOS. These are review artifacts, not published releases. See [candidate packaging and proposed Homebrew installation](docs/development/DISTRIBUTION.md) for the workflow, checksums, platform limits and approval gates.
+
 ### Experimental receiver (development only)
 
 ```sh

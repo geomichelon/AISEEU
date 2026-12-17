@@ -2,6 +2,7 @@
 Development-only socket smoke test using the built CLI and a synthetic protobuf.
 No external network or third-party Python packages.
 """
+import os
 import re
 import selectors
 import signal
@@ -88,7 +89,7 @@ def run_receiver(db=None, initial=0, revision="rev-1", retry_pair=False):
     mode = "volatile" if db is None else "sqlite"
     with subprocess.Popen(
         [
-            "target/debug/aiseeu",
+            os.environ.get("AISEEU_TEST_BINARY", "target/debug/aiseeu"),
             "ingest",
             "serve",
             "--project",
@@ -148,7 +149,7 @@ def main():
         run_receiver(db)
         run_receiver(db, initial=1)
         args = [
-            "target/debug/aiseeu", "cost", "estimate", "--project", "pilot",
+            os.environ.get("AISEEU_TEST_BINARY", "target/debug/aiseeu"), "cost", "estimate", "--project", "pilot",
             "--revision", "rev-1", "--db", str(db),
             "--catalog", "examples/pricing/synthetic.catalog",
         ]
