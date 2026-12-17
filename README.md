@@ -100,7 +100,7 @@ claude mcp add --transport stdio --scope project aiseeu -- aiseeu mcp serve
 | SDK, CLI and local MCP | Planned core | Inherits Community | Optional integration |
 | Model metrics, reports and benchmarks | Local | Advanced capabilities | Shared and aggregated |
 | Architecture intelligence | Initial rules and evidence | Cross-repository analysis and simulation | Governance and service-level context |
-| Operational model | Free, open-source direction | Commercial local edition | Optional SaaS |
+| Operational model | Free, Apache-2.0 open source | Commercial local edition | Optional SaaS |
 | Customer AI credentials | BYOK | BYOK | Customer-controlled integrations |
 
 Community and Pro are intended to remain useful without a cloud subscription. AI inference and paid benchmarks use the customer's provider account or local hardware. The use of MCP with an existing coding agent does not require a separate AISeeU model subscription for local queries.
@@ -133,7 +133,7 @@ Please do not include API keys, private code, customer data, or unredacted trace
 
 ## License
 
-AISeeU Community is intended to be open source. Apache-2.0 is the proposed license, pending formal adoption and review. No license grant is implied until a license file is published.
+AISeeU Community is licensed under the [Apache License 2.0](LICENSE) (SPDX: `Apache-2.0`). The license applies to the contents of this repository; separate commercial AISeeU Pro and Okovia Cloud components are not included unless explicitly released under this license.
 
 ---
 
