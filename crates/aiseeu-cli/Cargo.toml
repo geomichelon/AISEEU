@@ -21,3 +21,6 @@ aiseeu-otlp.workspace = true
 
 aiseeu-go.workspace = true
 aiseeu-domain.workspace = true
+
+aiseeu-report.workspace = true
+aiseeu-mcp.workspace = true

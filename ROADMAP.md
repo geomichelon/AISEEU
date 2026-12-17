@@ -45,10 +45,11 @@ These are proposed milestones, not complete releases. Development branches conta
 
 ### Phase D: CLI, reports and MCP
 - [ ] Proposed CLI init/doctor/receive/scan/analyze/report workflow.
-- [ ] Deterministic Markdown and JSON from same snapshot.
-- [ ] Local read-only STDIO MCP tools list_findings, get_finding, get_evidence, get_project_health and get_report.
+- [x] Schema-versioned JSON and human-readable Markdown from one read-only snapshot (alpha).
+- [x] Local read-only STDIO MCP tools list_findings, get_finding, list_evidence, get_evidence, get_project_health and get_report (synthetic protocol smoke).
+- [ ] Verify actual Codex and Claude Code client sessions, platform compatibility and broader security review.
 - [ ] Smoke-test Codex and Claude Code, clean stdout, project authorization, payload limits, cancellation and no source mutations or paid operations.
-- [ ] Document explicit setup, privacy and actual support matrix; package a verified binary for the declared initial target.
+- [ ] Document actual client/platform support matrix; package a verified binary for the declared initial target with maintainer approval. See [release plan](docs/development/RELEASE_PLAN.md).
 
 ### Phase E: prove the loop
 - [x] Reproduce the synthetic golden retry-cost finding via actual loopback OTLP, SQLite, catalog and committed Go fixture; test stale revision, replay and dirty checkout isolation.

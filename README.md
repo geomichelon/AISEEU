@@ -10,7 +10,7 @@ Understand how your AI applications perform, what they cost, where they fail, an
 
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
-> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo, an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence, a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, MCP server or SDK. The integration examples farther below remain target experiences.
+> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo, an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence, a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, production MCP server or SDK. The integration examples farther below remain target experiences.
 
 ### Try the foundation (synthetic only)
 
@@ -49,6 +49,10 @@ cargo run --locked -p aiseeu-cli -- analyze retry-cost --project pilot --revisio
 ```
 
 The narrow Go syntax rule requires an explicit callsite marker and exact committed revision; it reports candidates and only correlates supported, unambiguous markers with scoped runtime data. See [Go scanner contract](docs/development/GO_SCANNER.md). Real project and price validation remain pending.
+
+### Structured reports and read-only local MCP (development only)
+
+The `report retry-cost --format json|markdown` and `mcp serve` commands expose the same fixed, explicitly configured source/runtime/price snapshot. See [Reports and MCP](docs/development/REPORTS_MCP.md) for arguments and configuration examples for Codex and Claude Code. Synthetic protocol smoke tests do not establish real client-session compatibility. The [release plan](docs/development/RELEASE_PLAN.md) is approval-gated.
 
 ## One end-to-end finding first
 
