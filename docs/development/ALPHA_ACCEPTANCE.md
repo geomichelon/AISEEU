@@ -200,7 +200,7 @@ between baseline and changed deployment SHA.
 "$BINARY" ingest serve --project archmazing-staging --revision "$REV" --listen 127.0.0.1:4318 --db "$DB"
 # Configure only the approved staging exporter separately; ingest approved
 # traces, inspect /health and partial-success results, then stop the receiver.
-"$BINARY" report retry-cost --project archmazing-staging --revision "$REV" --repo "$REPO" --callsite "$CALLSITE" --db "$DB" --catalog "$CATALOG" --file "$FILE" --format json
+"$BINARY" report retry-cost --project archmazing-staging --revision "$REV" --repo "$REPO" --callsite "$CALLSITE" --db "$DB" --catalog "$CATALOG" --format json --file "$FILE"
 ```
 
 Pass only if supported source/revision matches the actual spans, attempt

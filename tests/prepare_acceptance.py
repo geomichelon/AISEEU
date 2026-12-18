@@ -36,8 +36,7 @@ def git(repo, *args):
 def common(root, revision):
     return ["--project", "pilot", "--revision", revision,
             "--repo", str(root / "repo"), "--callsite", "generate",
-            "--db", str(root / "pilot.sqlite"), "--catalog", str(root / "synthetic.catalog"),
-            "--file", "retry.go"]
+            "--db", str(root / "pilot.sqlite"), "--catalog", str(root / "synthetic.catalog")]
 
 
 def check_version(binary):
@@ -47,7 +46,7 @@ def check_version(binary):
 
 def report(binary, root, revision, fmt):
     return subprocess.check_output(
-        [str(binary), "report", "retry-cost", *common(root, revision), "--format", fmt],
+        [str(binary), "report", "retry-cost", *common(root, revision), "--format", fmt, "--file", "retry.go"],
         timeout=15,
     )
 
@@ -91,7 +90,7 @@ def prepare(binary, root):
     }
     (root / "session.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
     verify(binary, root)
-    server = [str(binary), "mcp", "serve", *common(root, revision)]
+    server = [str(binary), "mcp", "serve", *common(root, revision), "--file", "retry.go"]
     print("\nSynthetic fixture ready; no model turn or client registration performed.")
     print("Run the following commands manually only after checking for a name conflict:")
     print("cd " + shlex.quote(str(repo)))
