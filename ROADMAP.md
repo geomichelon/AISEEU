@@ -44,7 +44,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [ ] Provide conservative candidate action and baseline/candidate validation plan; do not claim savings when not measured.
 
 ### Phase D: CLI, reports and MCP
-- [ ] Proposed CLI init/doctor/receive/scan/analyze/report workflow.
+- [ ] Verify the new [existing-project onboarding](docs/development/ONBOARDING.md): private scoped initialization, bounded manifest discovery, doctor, explicit callsite configuration, configured reports/MCP and opt-in client registration in native CI.
+- [ ] Measure time to first useful finding on an authorized existing project; broaden discovery, safe multi-revision workspace management and exporter setup based on real evidence.
 - [x] Schema-versioned JSON and human-readable Markdown from one read-only snapshot (alpha).
 - [x] Local read-only STDIO MCP tools list_findings, get_finding, list_evidence, get_evidence, get_project_health and get_report (synthetic protocol smoke).
 - [x] Add pinned official CLI transport acceptance workflow (synthetic fixture; check CI for outcomes).

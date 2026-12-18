@@ -16,6 +16,8 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+mod onboarding;
+
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
 Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR] [--db PATH]|cost estimate --project ID --revision ID --db PATH --catalog PATH|--help|--version>\n\
 demo: inspect built-in synthetic evidence; no network or provider calls\n\
@@ -24,7 +26,10 @@ cost estimate: read-only estimated costs using a user-supplied versioned catalog
 code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go ...]\n\
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
-mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]";
+mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
+Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
+Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
     match amount {
@@ -302,6 +307,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let Some(result) = onboarding::dispatch(&args) {
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("onboarding failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match args.as_slice() {
         [] => {
             println!("{HELP}");

@@ -65,6 +65,7 @@ jobs:
           export AISEEU_TEST_BINARY="$(find "$RUNNER_TEMP/aiseeu-unpacked" -name aiseeu -type f)"
           python3 tests/smoke_otlp.py
           python3 tests/smoke_code.py
+          python3 tests/smoke_onboarding.py
           fixture="$RUNNER_TEMP/aiseeu-acceptance-fixture"
           python3 tests/prepare_acceptance.py prepare --binary "$AISEEU_TEST_BINARY" --output "$fixture"
           python3 tests/prepare_acceptance.py verify --binary "$AISEEU_TEST_BINARY" --output "$fixture"

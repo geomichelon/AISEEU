@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Existing-project onboarding (development only)
+
+Initialize a private per-repository workspace with `aiseeu init`, inspect readiness with `aiseeu doctor`, and select a supported committed callsite with `aiseeu configure`. Use `aiseeu integrate claude` or `aiseeu integrate codex` to preview registration; `--apply` explicitly invokes the local official client. Approved pricing, staging telemetry and source mapping remain required. See [Existing-project onboarding](docs/development/ONBOARDING.md). No application code is modified.
+
 ### Experimental receiver (development only)
 
 ```sh

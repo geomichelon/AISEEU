@@ -12,6 +12,10 @@ cargo run --locked -p aiseeu-cli -- report retry-cost --project pilot --revision
 
 Schema `aiseeu.retry-cost.v1`: project/revision, rule, callsite, status (finding, missing_marker, ambiguous_marker, incomplete_pattern, no_observations), selected-file coverage, catalog/version/provenance/validity, snapshot, finding or null, limitations. Monetary micro-USD values and potentially large timestamps are decimal strings or null, never floating-point; attempt counts are bounded integers. No billing or savings claims. Finding ID `retry-cost` is local to a configured snapshot, not globally unique. Runtime evidence preview includes at most 100 IDs; MCP provides paginated access and one event lookup. Markdown is a human-readable summary of that same structured report, not a separate calculation. No raw prompts, responses, code snippets or credentials. Identifiers and paths may still be sensitive; review before sharing reports or connecting a client.
 
+## Configured project shortcut
+
+See [Existing-project onboarding](ONBOARDING.md) for `aiseeu init`, `doctor`, `configure`, configured reports, `mcp serve --repo /absolute/repo/root` and `integrate claude|codex [--apply]`. This pins a private workspace to one committed revision and does not silently discover runtime data or prices. The explicit commands below remain supported.
+
 ## MCP configuration
 
 Build an installed binary first: `cargo build --release --locked -p aiseeu-cli`. Use absolute paths, a full deployed revision and authorized files. Example shell template (replace all placeholders and validate the corresponding runtime DB first):
