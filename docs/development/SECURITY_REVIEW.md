@@ -71,6 +71,20 @@ notice files for 96 and flagged six for explicit notice follow-up. A duplicate
 syn version and unused allowlist entries remain warnings. Re-evaluate on the
 exact reviewed release commit; platform and independent notice checks remain gates.
 
+## Target-specific follow-up
+
+Distribution CI generates a CycloneDX 1.5 binary-project SBOM for each native
+target, a target-filtered notice bundle, a manifest binding evidence to the
+binary and locked revision, and native linkage output. The previous six
+missing notices are explicitly tracked per target: OpenTelemetry, OpenTelemetry
+SDK and tree-sitter-go use upstream notice retrieval at the crate's published
+Git commit when absent from the registry package; r-efi, rsqlite-vfs and wasip2
+are reported as excluded only if absent from the target graph. Any unhandled
+missing native notice fails packaging. Embedded SQLite's opening source notice
+is also collected. Check the actual CI logs before marking this gate passed.
+The bundle is a review aid, not legal approval or complete binary introspection.
+See [provenance](PROVENANCE.md).
+
 ## Release gate
 
 Before public packages: independent review of authentication/authorization

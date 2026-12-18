@@ -3,8 +3,7 @@
 The pull-request [Distribution candidate CI](../../.github/workflows/distribution.yml)
 workflow builds native optimized binaries from locked dependencies on Ubuntu
 22.04 x86-64 and macOS 15 arm64. The candidate archive contains the binary,
-project license, candidate notes and build metadata (exact checked-out Git
-revision, target, Rust/Cargo versions). SHA-256 sidecars are verified before
+project license, candidate notes, build metadata (revision, target, Rust/Cargo versions, binary and lockfile hashes), CycloneDX 1.5 SBOM, third-party notices, notice review manifest and native linkage evidence. SHA-256 sidecars are verified before
 extraction; tar members are restricted to the expected regular files. Archive
 headers are normalized, but the executable is not claimed reproducible or signed.
 
@@ -25,7 +24,9 @@ build tools. On macOS 15 Apple Silicon:
 export MACOSX_DEPLOYMENT_TARGET=15.0
 TARGET=aarch64-apple-darwin
 cargo build --release --locked -p aiseeu-cli --target "$TARGET"
-python3 scripts/package_candidate.py --target "$TARGET" --output /tmp/aiseeu-dist
+# Install the checksum-pinned cargo-cyclonedx 0.5.10 as in distribution.yml.
+python3 scripts/prepare_release_evidence.py --target "$TARGET" --output /tmp/aiseeu-evidence
+python3 scripts/package_candidate.py --target "$TARGET" --evidence-dir /tmp/aiseeu-evidence --output /tmp/aiseeu-dist
 ```
 
 On Ubuntu 22.04 x86-64 use `TARGET=x86_64-unknown-linux-gnu` and omit the
@@ -46,6 +47,8 @@ python3 scripts/render_homebrew.py \
 Use `--local` only for a temporary test tap; the rendered production-style
 formula includes the actual archive SHA-256 and a proposed versioned URL.
 Do not publish it until the approved release contains that exact archive.
+
+See [provenance and native evidence](PROVENANCE.md) for the manual attestation gate and its limitations.
 
 ## Proposed public distribution (not yet available)
 

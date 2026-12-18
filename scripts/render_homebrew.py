@@ -29,7 +29,7 @@ class Aiseeu < Formula
 
   def install
     bin.install "aiseeu"
-    doc.install "LICENSE", "CANDIDATE.md", "BUILD-INFO.json"
+    doc.install "LICENSE", "CANDIDATE.md", "BUILD-INFO.json", "SBOM.cdx.json", "THIRD-PARTY-NOTICES.txt", "NATIVE-LINKAGE.txt", "NOTICE-REVIEW.json"
   end
 
   test do

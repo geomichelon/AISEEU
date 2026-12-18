@@ -195,6 +195,15 @@ The agent will use the same Evidence Correlation Engine rather than inventing fa
 
 The open Community core does not require a cloud account, licensing service or AISeeU-owned model subscription. Pro and [Okovia](https://okovia.com/) remain separate future offerings and are not prerequisites.
 
+## Distribution evidence (development candidates)
+
+Native candidate CI prepares a CycloneDX 1.5 SBOM, third-party notice bundle,
+binary/lockfile hashes and linkage evidence per supported target. These are
+review artifacts, not a public release or an independent compliance guarantee.
+A separate, approval-gated main-branch workflow path is prepared for keyless
+artifact attestations; it is not executed for PR builds. See the
+[provenance and verification guide](docs/development/PROVENANCE.md).
+
 ## Privacy and trust
 
 - Local-first processing, no mandatory cloud export.

@@ -10,9 +10,10 @@ is created by the candidate workflow.
 - Native Rust CLI, local SQLite, offline synthetic demo, OTLP/HTTP loopback
   receiver, catalog-based estimates, committed Go syntax correlation, read-only
   JSON/Markdown and stdio MCP. No required provider account.
-- Project Apache-2.0 license and build metadata. A complete third-party license
-  inventory, any required notices, advisory review, signing/provenance and
-  maintainer approval are still required before public redistribution.
+- Project Apache-2.0 license, build metadata, target CycloneDX SBOM, collected
+  third-party notices, notice review manifest and native linkage report. Verify
+  exact candidate evidence; independent obligations review, signed provenance
+  and maintainer approval remain required before public redistribution.
 
 ## Candidate platform matrix (CI verification required)
 

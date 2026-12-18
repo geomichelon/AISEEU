@@ -85,6 +85,12 @@ All required above capabilities tested for the supported workload. A fixture ret
 - [ ] Add optional LangChain instrumentation/mapping if needed by adopters; verify chain, model, tool/retrieval relationships and avoid duplicate spans; no mandatory LangSmith.
 - [ ] Add Python binding/instrumentation only if needed by actual adopters or pilot; otherwise continue OTLP-first.
 
+## Distribution evidence gate (alpha)
+
+- [ ] Verify both native CycloneDX SBOMs, target-specific notices, embedded SQLite notice, native linkage and binary/lockfile hashes in Distribution CI.
+- [ ] Independently review third-party obligations, toolchain/native dependencies and remaining risks.
+- [ ] After maintainer approval on main, manually attest archive provenance and binary SBOM, and verify the attestations before any publication. This is not macOS notarization.
+
 ## v0.4 — Architecture Intelligence
 
 - [ ] Go rule expansion and separate Python grammar/rule packs. Distinguish syntax matches and semantic unknowns.
