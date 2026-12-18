@@ -25,6 +25,10 @@ See [Foundation development notes](docs/development/FOUNDATION.md) for the scope
 
 CI builds unsigned native candidates for Ubuntu 22.04 x86-64 and macOS 15 Apple Silicon, with a local Homebrew installation test on macOS. These are review artifacts, not published releases. See [candidate packaging and proposed Homebrew installation](docs/development/DISTRIBUTION.md) for the workflow, checksums, platform limits and approval gates.
 
+### Alpha acceptance (development only)
+
+Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [blank acceptance record](docs/development/ALPHA_ACCEPTANCE_RECORD.md) to evaluate an exact candidate. The persistent synthetic fixture helper prepares a private SQLite/Go/pricing snapshot, golden reports and copyable MCP registration commands without contacting model providers. Authenticated Codex and Claude Code sessions and the approved Archmazing staging pilot remain separate gates.
+
 ### Security and supply chain (development only)
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.

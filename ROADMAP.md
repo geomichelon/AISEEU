@@ -49,7 +49,8 @@ These are proposed milestones, not complete releases. Development branches conta
 - [x] Local read-only STDIO MCP tools list_findings, get_finding, list_evidence, get_evidence, get_project_health and get_report (synthetic protocol smoke).
 - [x] Add pinned official CLI transport acceptance workflow (synthetic fixture; check CI for outcomes).
 - [x] Verify official Codex tool discovery and direct report call, and Claude Code stdio connection (credential-free Linux CI, run 50135487290).
-- [ ] Verify authenticated Codex and Claude Code model-driven sessions, platform compatibility and broader security review.
+- [ ] Verify the persistent synthetic acceptance fixture, post-session integrity and tamper rejection on each distribution target (see CI).
+- [ ] Execute the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and complete the private acceptance record; authenticated Codex and Claude Code model-driven sessions, platform compatibility and broader security review remain open.
 - [ ] Smoke-test Codex and Claude Code, clean stdout, project authorization, payload limits, cancellation and no source mutations or paid operations.
 - [x] Implement CI-only native candidate packaging, checksum, extracted-binary smoke and local Homebrew installation workflow (check CI for outcomes).
 - [ ] Document actual support matrix and approve public binary distribution. See [release plan](docs/development/RELEASE_PLAN.md).

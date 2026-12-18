@@ -65,6 +65,15 @@ jobs:
           export AISEEU_TEST_BINARY="$(find "$RUNNER_TEMP/aiseeu-unpacked" -name aiseeu -type f)"
           python3 tests/smoke_otlp.py
           python3 tests/smoke_code.py
+          fixture="$RUNNER_TEMP/aiseeu-acceptance-fixture"
+          python3 tests/prepare_acceptance.py prepare --binary "$AISEEU_TEST_BINARY" --output "$fixture"
+          python3 tests/prepare_acceptance.py verify --binary "$AISEEU_TEST_BINARY" --output "$fixture"
+          # A changed golden artifact must fail the post-session integrity check.
+          printf "\\nchanged\\n" >> "$fixture/expected.md"
+          if python3 tests/prepare_acceptance.py verify --binary "$AISEEU_TEST_BINARY" --output "$fixture" > "$RUNNER_TEMP/aiseeu-tamper.log" 2>&1; then
+            echo "Unexpected acceptance of modified fixture"; exit 1
+          fi
+          grep -F "Fixture changed: expected.md" "$RUNNER_TEMP/aiseeu-tamper.log"
       - name: Install and test Homebrew formula from local archive
         if: runner.os == 'macOS'
         shell: bash

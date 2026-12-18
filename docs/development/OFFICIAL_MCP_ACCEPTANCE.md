@@ -39,7 +39,7 @@ must be investigated, not converted into a success or skipped silently.
 
 ## Remaining authenticated agent acceptance (manual)
 
-After reviewing and authorizing the fixture data and provider costs, configure
+Use the [alpha acceptance protocol](ALPHA_ACCEPTANCE.md) to prepare a persistent synthetic fixture and independently verify both model sessions. After reviewing and authorizing the fixture data and provider costs, configure
 the local MCP server using the absolute-path examples in [Reports and MCP](REPORTS_MCP.md),
 with a synthetic database and committed Go source. In each authenticated client,
 start a new session and submit:
