@@ -109,10 +109,13 @@ def prepare(target, output):
             if p["name"] == "libsqlite3-sys":
                 sqlite = crate / "sqlite3" / "sqlite3.c"
                 with sqlite.open("rb") as handle:
-                    header = handle.read(65536).split(b"*/", 1)[0] + b"*/"
-                if b"blessing" not in header.lower() and b"public domain" not in header.lower():
+                    header = handle.read(262144)
+                comments = [comment for comment in re.findall(rb"/\*.*?\*/", header, re.S)
+                            if b"blessing" in comment.lower() or b"public domain" in comment.lower()
+                            or b"disclaims copyright" in comment.lower()]
+                if not comments:
                     raise ValueError("Review SQLite embedded source notice")
-                entries.append(("sqlite3/sqlite3.c (opening notice)", header))
+                entries.append(("sqlite3/sqlite3.c (opening notices)", b"\n\n".join(comments)))
             collected = []
             for source, data in entries:
                 digest = hashlib.sha256(data).hexdigest()
