@@ -22,7 +22,9 @@ def main():
         git(repo, "init", "-q", "--template=")
         (repo / "retry.go").write_bytes((source / "examples/go/retry.go").read_bytes())
         (repo / "go.mod").write_text("module example.invalid/pilot\nrequire go.opentelemetry.io/otel v1.0.0\n")
-        git(repo, "add", "retry.go", "go.mod")
+        (repo / "package.json").write_text('{"dependencies":{"openai":"1","@google/genai":"1","dd-trace":"1","langfuse":"1","not-anthropic":"1"}}')
+        (repo / ".env").write_text("DO_NOT_EMIT_SECRET=private-test-value")
+        git(repo, "add", "retry.go", "go.mod", "package.json", ".env")
         git(repo, "commit", "-qm", "existing synthetic project")
         revision = git(repo, "rev-parse", "HEAD")
         before = (repo / "retry.go").read_bytes()
@@ -34,12 +36,26 @@ def main():
             return out
 
         ws = repo / ".aiseeu"
-        initialized = run("init", "--project", "pilot").stdout
+        raw = run("discover", "--format", "json").stdout
+        discovery = json.loads(raw)
+        assert discovery["revision"] == revision
+        assert discovery["coverage"]["go_complete"]
+        assert discovery["configure_command"] == ["aiseeu", "configure", "--callsite", "generate", "--file", "retry.go"]
+        names = {item["integration"] for item in discovery["integrations"]}
+        assert {"gemini", "openai", "opentelemetry", "datadog", "langfuse"} <= names
+        assert "anthropic" not in names
+        assert "private-test-value" not in raw
+        assert not ws.exists()
+        assert "Dry run only" in run("onboard", "--project", "pilot").stdout
+        assert not ws.exists()
+        initialized = run("onboard", "--project", "pilot", "--apply").stdout
         assert "OpenTelemetry dependency hint: detected" in initialized
+        assert 'callsite = "generate"' in (ws / "config.toml").read_text()
         assert not (ws / "pricing.catalog").exists()
         assert (ws / "telemetry.sqlite").is_file()
         initial = (ws / "config.toml").read_bytes()
         run("init", "--project", "other", ok=False)
+        run("onboard", "--project", "other", "--apply", ok=False)
         assert (ws / "config.toml").read_bytes() == initial
         run("doctor", ok=False)
         run("mcp", "serve", ok=False)
@@ -101,6 +117,22 @@ def main():
         git(repo, "commit", "-qm", "new revision")
         assert "HEAD differs" in run("doctor", ok=False).stderr
         run("mcp", "serve", ok=False)
+        # New revision contains a duplicate marker; no automatic configuration.
+        (repo / "duplicate.go").write_bytes(before)
+        git(repo, "add", "duplicate.go")
+        git(repo, "commit", "-qm", "ambiguous marker")
+        ambiguous = json.loads(run("discover", "--format", "json").stdout)
+        assert ambiguous["configure_command"] is None
+        assert len(ambiguous["go_candidates"]) == 2
+        for n in range(17):
+            (repo / f"extra{n}.go").write_text("package fixture\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-qm", "partial discovery")
+        partial = json.loads(run("discover", "--format", "json").stdout)
+        assert partial["coverage"]["partial"]
+        assert not partial["coverage"]["go_complete"]
+        assert partial["configure_command"] is None
+        assert (ws / "config.toml").read_bytes() == initial
         print("Onboarding discovery, local config, scoped reports/MCP, registration plan/conflict, and stale revision rejection passed.")
 
 

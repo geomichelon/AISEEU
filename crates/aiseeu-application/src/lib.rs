@@ -2,6 +2,7 @@
 //! Application use case and source port: the domain never depends on adapters.
 
 pub mod code;
+pub mod discovery;
 pub mod pricing;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};
