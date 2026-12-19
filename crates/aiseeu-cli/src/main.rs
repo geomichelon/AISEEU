@@ -19,6 +19,7 @@ use std::sync::Arc;
 mod discovery;
 mod instrumentation;
 mod onboarding;
+mod source_adapters;
 
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
 Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR] [--db PATH]|cost estimate --project ID --revision ID --db PATH --catalog PATH|--help|--version>\n\
@@ -30,7 +31,7 @@ analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PA
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
-Instrumentation: instrument --preview [--format markdown|json] [--file REL.go ...]\n\
+Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";

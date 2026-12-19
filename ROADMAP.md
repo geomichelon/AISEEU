@@ -2,6 +2,11 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Multilingual instrumentation increment
+
+- [ ] Validate the language-neutral adapter registry and conservative Python, TypeScript/JavaScript, Java, Swift and C# lexical preview adapters; see [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
+- [ ] Expand non-Go structural parsing, provider binding, retry/timeout evidence and end-to-end correlation against approved real applications. Preview hints are not source correlation.
+
 ## Assisted instrumentation increment
 
 - [ ] Validate the Go Instrumentation Advisor: committed marked/unmarked invocation locations, bounded file selection, lexical telemetry hints, required attribute checklist, source/revision scope, no-write review plan and agent handoff. See [Instrumentation Advisor](docs/development/INSTRUMENTATION_ADVISOR.md).

@@ -8,7 +8,7 @@ use aiseeu_application::{
     instrumentation::{InstrumentationSource, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS},
 };
 use aiseeu_domain::{
-    CodeScan, EvidenceError, GoCandidate, GoInvocationHint, Scope, valid_identifier,
+    CodeScan, EvidenceError, GoCandidate, InvocationHint, Scope, SourceLanguage, valid_identifier,
     valid_relative_path,
 };
 use std::{
@@ -83,7 +83,7 @@ impl InstrumentationSource for GitGoSource {
         &self,
         scope: &Scope,
         file: &str,
-    ) -> Result<Vec<GoInvocationHint>, EvidenceError> {
+    ) -> Result<Vec<InvocationHint>, EvidenceError> {
         scope.validate()?;
         if !full_oid(&scope.revision) || !valid_relative_path(file) || !file.ends_with(".go") {
             return Err(EvidenceError::Invalid("instrumentation file selection"));
@@ -170,7 +170,7 @@ struct BlockHints {
 struct Parsed {
     candidates: Vec<GoCandidate>,
     unmarked: usize,
-    sites: Vec<GoInvocationHint>,
+    sites: Vec<InvocationHint>,
 }
 
 fn scan_blob(
@@ -349,7 +349,8 @@ fn parse_blob(path: &str, blob: &str, code: &str, advisor: bool) -> Result<Parse
                     let prior = rows.partition_point(|row| *row < call.line);
                     if prior == 1 { Some(rows[0]) } else { None }
                 });
-                sites.push(GoInvocationHint {
+                sites.push(InvocationHint {
+                    language: SourceLanguage::Go,
                     relative_path: path.into(),
                     blob: blob.into(),
                     line: call.line,

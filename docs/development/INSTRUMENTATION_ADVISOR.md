@@ -1,6 +1,6 @@
 # Assisted Instrumentation — Go Advisor (development increment)
 
-The advisor helps an engineer adopt AISeeU in an existing committed Go project. It does not apply code changes, run an agent, invoke a provider, install a dependency, modify retries/timeouts, or configure the exporter. It is usable **before** `aiseeu init`. It is a development increment, not a new public release or a production instrumenter.
+The advisor helps an engineer adopt AISeeU in an existing committed Go project. The [multilingual adapter increment](MULTILINGUAL_INSTRUMENTATION.md) extends the preview to other languages; only Go currently supports the structural rule described here. It does not apply code changes, run an agent, invoke a provider, install a dependency, modify retries/timeouts, or configure the exporter. It is usable **before** `aiseeu init`. It is a development increment, not a new public release or a production instrumenter.
 
 ## 1. Discover and preview locally
 
@@ -19,7 +19,7 @@ aiseeu instrument --preview --file internal/gateway.go
 aiseeu instrument --preview --file internal/gateway.go --file internal/retry.go --format json
 ```
 
-No workspace is needed. By default, the advisor inventories the committed Go tree and prioritizes paths containing gateway, retry, provider, llm or generat; at most 16 files are inspected. Explicit selection is supported for larger repositories. Only regular committed blobs with safe relative paths are inspected, not dirty or untracked files, symlinks or submodules. The plan carries the full HEAD SHA, file/blob IDs, source line and coverage. HEAD changing during inspection rejects the plan. The same Git and parser bounds apply (2 MiB tree, 256 KiB/file, 100,000 nodes, parser timeout), with a further cap of 256 invocation rows per plan. If an automatic candidate file is unavailable or exceeds a limit, coverage is partial; an invalid explicit file fails closed. If the total limit is reached, the report stops before the next file and marks coverage incomplete.
+No workspace is needed. Use `--language go` to limit a mixed repository to the Go tree. By default, the advisor inventories the committed supported source tree and prioritizes paths containing gateway, retry, provider, llm or generat; at most 16 files are inspected. Explicit selection is supported for larger repositories. Only regular committed blobs with safe relative paths are inspected, not dirty or untracked files, symlinks or submodules. The plan carries the full HEAD SHA, file/blob IDs, source line and coverage. HEAD changing during inspection rejects the plan. The same Git and parser bounds apply (2 MiB tree, 256 KiB/file, 100,000 nodes, parser timeout), with a further cap of 256 invocation rows per plan. If an automatic candidate file is unavailable or exceeds a limit, coverage is partial; an invalid explicit file fails closed. If the total limit is reached, the report stops before the next file and marks coverage incomplete.
 
 ## 2. Read the evidence, not assumptions
 

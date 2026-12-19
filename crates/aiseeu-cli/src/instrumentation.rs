@@ -1,13 +1,14 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Revision-pinned local instrumentation plan. No writes or client invocation.
 
-use super::onboarding::{git, head, repo_root};
-use aiseeu_application::{
-    discovery::MAX_GO_FILES,
-    instrumentation::{InstrumentationSource, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS, review},
+use super::{
+    onboarding::{git, head, repo_root},
+    source_adapters::SourceAdapters,
 };
-use aiseeu_domain::{Scope, valid_relative_path};
-use aiseeu_go::GitGoSource;
+use aiseeu_application::instrumentation::{
+    InstrumentationSource, MAX_FILES, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS, review,
+};
+use aiseeu_domain::{Scope, SourceLanguage, valid_relative_path};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, path::Path};
 
@@ -16,7 +17,7 @@ const INSTRUCTIONS: &[&str] = &[
     "Inspect only the selected committed file and invocation. Recheck HEAD and the cited blob before edits; obtain owner approval for a minimal staging-only diff.",
     "Verify actual provider types, retry/timeout logic and existing tracer/exporter wiring; syntax hints do not prove identity, absence, or correct span lifecycle.",
     "Preserve the existing business logic, retry counts, timeouts, cancellation and error behavior. Never add retries just to satisfy the scanner.",
-    "For a confirmed provider invocation, reuse a reviewed stable callsite ID; add a standalone // aiseeu:callsite ID marker immediately above a supported call only when unambiguous.",
+    "For a confirmed provider invocation, reuse a reviewed stable callsite ID. Only Go has a supported source-correlation marker; add // aiseeu:callsite ID only when the Go rule matches unambiguously. Other languages are review-only candidates, not source-correlated findings.",
     "Emit one span per actual provider attempt. Use a stable pseudonymous operation ID across retries, unique attempt IDs, explicit retry parent and observed outcome; use the actual deployed full Git SHA and configured project ID.",
     "Reuse the existing OpenTelemetry tracer. Start before the attempt, pass its context if safe, and end on every outcome. Do not defer span end inside a retry loop until the whole function returns.",
     "Supply observed provider/model, usage and approved billing profile only when known. Omit unknowns rather than inventing counts or prices. Never emit prompts, responses, images, customer identifiers, secrets, status messages or arbitrary payloads.",
@@ -25,13 +26,51 @@ const INSTRUCTIONS: &[&str] = &[
     "Present proposed changes and validation results for review. Do not edit files or execute commands in the agent until explicitly authorized. Commit approved changes, then initialize a new revision-pinned AISeeU workspace; never reuse old evidence under a different revision.",
 ];
 
-fn paths(root: &Path, revision: &str) -> Result<(Vec<String>, usize), String> {
+fn language_guidance(language: SourceLanguage) -> &'static str {
+    match language {
+        SourceLanguage::Go => {
+            "Review the existing context and attempt-local span lifecycle; only the supported Go marker rule can correlate with source."
+        }
+        SourceLanguage::Python => {
+            "Reuse the existing OpenTelemetry tracer and context manager; preserve sync/async behavior and close spans per attempt."
+        }
+        SourceLanguage::TypeScript | SourceLanguage::JavaScript => {
+            "Reuse the existing Node/browser telemetry context as appropriate; preserve await and ensure spans end in the attempt's error/finally path."
+        }
+        SourceLanguage::Java => {
+            "Reuse the existing tracer and context scope; close scopes and spans on every attempt outcome without altering exception propagation."
+        }
+        SourceLanguage::Swift => {
+            "Reuse the existing tracing integration, preserve async task context and cancellation, and end the span at the attempt boundary."
+        }
+        SourceLanguage::CSharp => {
+            "Reuse the existing ActivitySource or tracer; preserve async context and cancellation, and dispose/end the attempt activity on all paths."
+        }
+    }
+}
+
+fn paths(
+    root: &Path,
+    revision: &str,
+    filter: Option<SourceLanguage>,
+) -> Result<(Vec<String>, usize), String> {
     let tree = git(root, &["ls-tree", "-r", "-z", revision], MAX_TREE)?;
     let mut files = Vec::new();
     let mut skipped = 0;
     for record in tree.split_terminator('\0') {
         let (header, path) = record.split_once('\t').ok_or("invalid Git tree entry")?;
-        if !path.ends_with(".go") {
+        let Some(language) = SourceLanguage::from_path(path) else {
+            // JSX/TSX are recognized but unsupported; include them in
+            // partial coverage for the corresponding language.
+            if (path.ends_with(".tsx") && filter.is_none_or(|l| l == SourceLanguage::TypeScript))
+                || (path.ends_with(".jsx")
+                    && filter.is_none_or(|l| l == SourceLanguage::JavaScript))
+            {
+                skipped += 1;
+            }
+            continue;
+        };
+        if filter.is_some_and(|value| value != language) {
             continue;
         }
         if valid_relative_path(path)
@@ -54,9 +93,10 @@ fn paths(root: &Path, revision: &str) -> Result<(Vec<String>, usize), String> {
 
 pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
     if args.first().is_none_or(|arg| arg != "--preview") {
-        return Err("usage: aiseeu instrument --preview [--format markdown|json] [--file REL.go ...]; no --apply is implemented".into());
+        return Err("usage: aiseeu instrument --preview [--format markdown|json] [--language go|python|typescript|javascript|java|swift|csharp] [--file REL ...]; no --apply is implemented".into());
     }
     let mut format = None;
+    let mut language_filter = None;
     let mut requested = Vec::new();
     for pair in args[1..].chunks(2) {
         match pair {
@@ -67,17 +107,23 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
             {
                 format = Some(value.as_str());
             }
+            [flag, value] if flag == "--language" && language_filter.is_none() => {
+                language_filter =
+                    Some(SourceLanguage::from_label(value).ok_or("unsupported language")?);
+            }
             [flag, value] if flag == "--file" => requested.push(value.clone()),
             _ => return Err("invalid instrumentation preview options".into()),
         }
     }
-    if requested.len() > MAX_GO_FILES
+    if requested.len() > MAX_FILES
         || requested.iter().collect::<BTreeSet<_>>().len() != requested.len()
-        || requested
-            .iter()
-            .any(|file| !valid_relative_path(file) || !file.ends_with(".go"))
+        || requested.iter().any(|file| {
+            !valid_relative_path(file)
+                || SourceLanguage::from_path(file)
+                    .is_none_or(|language| language_filter.is_some_and(|filter| filter != language))
+        })
     {
-        return Err("select up to 16 unique committed relative Go paths".into());
+        return Err("select up to 16 unique supported committed relative paths matching the language filter".into());
     }
 
     let root = repo_root(cwd)?;
@@ -87,19 +133,19 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         requested.sort();
         (requested, 0)
     } else {
-        paths(&root, &revision)?
+        paths(&root, &revision, language_filter)?
     };
     let eligible = files.len();
     let scope = Scope {
         project: "instrumentation-preview".into(),
         revision: revision.clone(),
     };
-    let source = GitGoSource::new(&root);
+    let source = SourceAdapters::new(&root);
     let mut sites = Vec::new();
     let mut scanned = Vec::new();
     let mut blocked = Vec::new();
     let mut limit_reached = false;
-    for file in files.iter().take(MAX_GO_FILES) {
+    for file in files.iter().take(MAX_FILES) {
         match source.invocation_hints(&scope, file) {
             Ok(mut rows) => {
                 if sites.len() + rows.len() > MAX_SITES {
@@ -122,7 +168,11 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         .iter()
         .zip(advice)
         .map(|(site, advice)| {
+            let structural = site.language == SourceLanguage::Go;
             json!({
+                "language": site.language.label(),
+                "inspection_mode": if structural { "go_tree_sitter" } else { "conservative_lexical" },
+                "language_guidance": language_guidance(site.language),
                 "file": site.relative_path,
                 "blob": site.blob,
                 "line": site.line,
@@ -133,14 +183,14 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
                 "same_line_calls": site.same_line_calls,
                 "loop_line": site.loop_line,
                 "timeout_line": site.timeout_line,
-                "retry_syntax_hint": advice.retry_pattern_hint,
-                "same_block_hints": {
+                "retry_syntax_hint": structural.then_some(advice.retry_pattern_hint),
+                "same_block_hints": if structural { Some(json!({
                     "start_selector": site.start_hint,
                     "end_selector": site.end_hint,
                     "set_attributes_selector": site.attributes_hint,
                     "allowlisted_attribute_keys": site.attribute_keys,
-                },
-                "required_key_hints_not_seen": advice.required_keys_not_seen,
+                })) } else { None },
+                "required_key_hints_not_seen": structural.then_some(advice.required_keys_not_seen),
                 "runtime_instrumentation": "unknown",
             })
         })
@@ -152,20 +202,22 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         "revision": revision,
         "mode": "preview_only",
         "coverage": {
-            "scope": if explicit { "explicit_files" } else { "bounded_committed_go_tree" },
+            "scope": if explicit { "explicit_files" } else if language_filter == Some(SourceLanguage::Go) { "bounded_committed_go_tree" } else { "bounded_committed_supported_tree" },
+            "language_filter": language_filter.map(SourceLanguage::label),
             "eligible_files": eligible,
             "scanned_files": scanned,
             "blocked_files": blocked,
             "skipped_unsupported_entries": skipped,
             "complete_selected_scope": complete,
-            "repository_go_coverage_complete": !explicit && complete,
+            "repository_go_coverage_complete": !explicit && complete && language_filter.is_none_or(|l| l == SourceLanguage::Go),
+            "repository_supported_coverage_complete": !explicit && complete && language_filter.is_none(),
             "site_limit_reached": limit_reached,
         },
         "sites": rows,
         "required_attributes": REQUIRED_KEYS,
         "optional_attributes": OPTIONAL_KEYS,
         "agent_instructions": INSTRUCTIONS,
-        "limitations": "Selector and lexical-block hints only; no type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or evidence of missing instrumentation. Explicitly review marker uniqueness across the application. No writes, no model calls, no network.",
+        "limitations": "Go structural hints; other languages are conservative single-line lexical selectors only (no marker, retry, attribute or block analysis). No type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or proof of missing instrumentation. Only Go supports source correlation. Review scope and marker uniqueness. No writes, no model calls, no network.",
     });
     if head(&root)? != revision {
         return Err("HEAD changed during instrumentation preview; retry".into());
@@ -192,6 +244,10 @@ fn render(report: &Value) {
             "## {}:{} — {}",
             site["file"], site["line"], site["selector"]
         );
+        println!(
+            "- Language: {}; inspection: {}",
+            site["language"], site["inspection_mode"]
+        );
         println!("- Blob: {}", site["blob"]);
         println!("- Action: {}", site["action"]);
         println!(
@@ -206,6 +262,10 @@ fn render(report: &Value) {
         println!(
             "- Required attribute hints not seen: {}",
             site["required_key_hints_not_seen"]
+        );
+        println!(
+            "- Language guidance: {}",
+            site["language_guidance"].as_str().unwrap_or("")
         );
         println!("- Runtime instrumentation: unknown.");
     }

@@ -77,10 +77,64 @@ pub struct GoCandidate {
     pub timeout_line: Option<u32>,
 }
 
+/// Supported source languages for the instrumentation preview. Only Go has
+/// a structural parser and runtime correlation in this development increment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SourceLanguage {
+    Go,
+    Python,
+    TypeScript,
+    JavaScript,
+    Java,
+    Swift,
+    CSharp,
+}
+
+impl SourceLanguage {
+    pub fn from_path(path: &str) -> Option<Self> {
+        match path.rsplit_once('.')?.1 {
+            "go" => Some(Self::Go),
+            "py" => Some(Self::Python),
+            "ts" | "mts" | "cts" => Some(Self::TypeScript),
+            "js" | "mjs" | "cjs" => Some(Self::JavaScript),
+            "java" => Some(Self::Java),
+            "swift" => Some(Self::Swift),
+            "cs" => Some(Self::CSharp),
+            _ => None,
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        match label {
+            "go" => Some(Self::Go),
+            "python" => Some(Self::Python),
+            "typescript" => Some(Self::TypeScript),
+            "javascript" => Some(Self::JavaScript),
+            "java" => Some(Self::Java),
+            "swift" => Some(Self::Swift),
+            "csharp" => Some(Self::CSharp),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Go => "go",
+            Self::Python => "python",
+            Self::TypeScript => "typescript",
+            Self::JavaScript => "javascript",
+            Self::Java => "java",
+            Self::Swift => "swift",
+            Self::CSharp => "csharp",
+        }
+    }
+}
+
 /// Syntax-only advice for one possible provider invocation. No source
 /// snippets, receiver names, literal values, runtime claims or inferred identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct GoInvocationHint {
+pub struct InvocationHint {
+    pub language: SourceLanguage,
     pub relative_path: String,
     pub blob: String,
     pub line: u32,

@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Multilingual assisted instrumentation (development increment)
+
+Use `aiseeu instrument --preview --language python` (or go, typescript, javascript, java, swift, csharp). The Go Tree-sitter parser remains the only source-correlation adapter; new lexical adapters supply committed invocation-location review hints and language-specific agent instructions, not runtime or structural verification. See [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
+
 ### Assisted instrumentation for Go (development increment)
 
 Use `aiseeu instrument --preview` or `aiseeu instrument --preview --file REL.go --format json` to obtain a committed-source review plan before initialization. The advisor locates supported marked and unmarked call candidates, reports same-block telemetry hints and required attribute hints not seen, and prepares instructions for Claude Code or Codex. It does not prove runtime instrumentation or edit files. See [Instrumentation Advisor](docs/development/INSTRUMENTATION_ADVISOR.md).

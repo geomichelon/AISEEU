@@ -6,7 +6,7 @@ use aiseeu_application::{
     code::CodeSource,
     discovery::{MAX_GO_FILES, MAX_MANIFESTS, automatic_selection, dependency_hints},
 };
-use aiseeu_domain::{CodeScan, Scope, valid_relative_path};
+use aiseeu_domain::{CodeScan, Scope, SourceLanguage, valid_relative_path};
 use aiseeu_go::GitGoSource;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -70,11 +70,18 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
     // Tree entries, not working tree files; never follow symlinks or submodules.
     let tree = git(&root, &["ls-tree", "-r", "-z", &revision], MAX_TREE)?;
     let mut manifests = Vec::new();
+    let mut instrumentation_languages = std::collections::BTreeSet::new();
     let mut go_files = Vec::new();
     let mut skipped = 0;
     let mut go_skipped = 0;
     for record in tree.split_terminator('\0') {
         let (header, path) = record.split_once('\t').ok_or("invalid Git tree entry")?;
+        if let Some(language) = SourceLanguage::from_path(path)
+            && valid_relative_path(path)
+            && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
+        {
+            instrumentation_languages.insert(language.label());
+        }
         let kind = manifest_kind(path);
         let go = path.ends_with(".go");
         if kind.is_none() && !go {
@@ -192,6 +199,7 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
         "schema": "aiseeu.discovery.v1",
         "revision": revision,
         "languages": languages,
+        "instrumentation_languages": instrumentation_languages,
         "integrations": hints,
         "coverage": {
             "eligible_manifests": manifest_count,
@@ -237,6 +245,10 @@ impl Discovery {
         println!("AISeeU — committed project discovery (read-only)");
         println!("Revision: {}", self.revision);
         println!("Languages: {}", self.report["languages"]);
+        println!(
+            "Instrumentation language candidates: {}",
+            self.report["instrumentation_languages"]
+        );
         for hint in self.report["integrations"].as_array().into_iter().flatten() {
             println!(
                 "Dependency hint: {} / {} ({})",
