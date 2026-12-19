@@ -313,7 +313,9 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|arg| arg == "report") && args.get(1).is_some_and(|arg| arg == "source-cost") {
+    if args.first().is_some_and(|arg| arg == "report")
+        && args.get(1).is_some_and(|arg| arg == "source-cost")
+    {
         return match source_cost::dispatch(&args[2..]) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {

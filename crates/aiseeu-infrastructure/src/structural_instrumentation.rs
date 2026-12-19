@@ -2,7 +2,9 @@
 //! Bounded syntax-only review adapter. Provider identity and runtime binding are unknown.
 
 use aiseeu_application::{code::full_oid, instrumentation::MAX_SITES};
-use aiseeu_domain::{EvidenceError, InvocationHint, SourceLanguage, valid_identifier, valid_relative_path};
+use aiseeu_domain::{
+    EvidenceError, InvocationHint, SourceLanguage, valid_identifier, valid_relative_path,
+};
 use std::collections::BTreeMap;
 use tree_sitter::{Language, Node, Parser};
 
@@ -151,12 +153,22 @@ pub fn inspect(
             } else {
                 "// aiseeu:callsite "
             };
-            let text = node.utf8_text(code.as_bytes()).map_err(|_| EvidenceError::Invalid("marker encoding"))?;
+            let text = node
+                .utf8_text(code.as_bytes())
+                .map_err(|_| EvidenceError::Invalid("marker encoding"))?;
             if let Some(id) = text.strip_prefix(prefix) {
                 let pos = node.start_position();
-                let leading = code.as_bytes().get(node.start_byte() - pos.column..node.start_byte()).ok_or(EvidenceError::Invalid("marker position"))?;
-                if !valid_identifier(id) || !leading.iter().all(|b| matches!(b, b' ' | b'\t'))
-                    || markers.insert(id.to_owned(), (pos.row + 1) as u32).is_some() || markers.len() > MAX_SITES {
+                let leading = code
+                    .as_bytes()
+                    .get(node.start_byte() - pos.column..node.start_byte())
+                    .ok_or(EvidenceError::Invalid("marker position"))?;
+                if !valid_identifier(id)
+                    || !leading.iter().all(|b| matches!(b, b' ' | b'\t'))
+                    || markers
+                        .insert(id.to_owned(), (pos.row + 1) as u32)
+                        .is_some()
+                    || markers.len() > MAX_SITES
+                {
                     return Err(EvidenceError::Invalid("invalid or duplicate source marker"));
                 }
             }
@@ -200,7 +212,9 @@ pub fn inspect(
     }
     for (id, line) in markers {
         let mut matches = sites.iter_mut().filter(|site| site.line == line + 1);
-        let site = matches.next().ok_or(EvidenceError::Invalid("unresolved source marker"))?;
+        let site = matches
+            .next()
+            .ok_or(EvidenceError::Invalid("unresolved source marker"))?;
         if site.same_line_calls != 1 || matches.next().is_some() || site.callsite.is_some() {
             return Err(EvidenceError::Invalid("ambiguous source marker"));
         }
@@ -259,17 +273,44 @@ mod tests {
     #[test]
     fn explicit_marker_matches_unique_call_and_rejects_orphan() {
         for (path, code) in [
-            ("a.py", "# aiseeu:callsite generate\nclient.responses.create(x)"),
-            ("a.js", "// aiseeu:callsite generate\nclient.responses.create(x);"),
-            ("a.ts", "// aiseeu:callsite generate\nclient.responses.create(x);"),
-            ("a.java", "class A { void f() {\n// aiseeu:callsite generate\nclient.generateContent(x); }}"),
-            ("a.swift", "// aiseeu:callsite generate\nmodel.generateContent(x)"),
-            ("a.cs", "class A { void F() {\n// aiseeu:callsite generate\nclient.CompleteChat(x); }}"),
+            (
+                "a.py",
+                "# aiseeu:callsite generate\nclient.responses.create(x)",
+            ),
+            (
+                "a.js",
+                "// aiseeu:callsite generate\nclient.responses.create(x);",
+            ),
+            (
+                "a.ts",
+                "// aiseeu:callsite generate\nclient.responses.create(x);",
+            ),
+            (
+                "a.java",
+                "class A { void f() {\n// aiseeu:callsite generate\nclient.generateContent(x); }}",
+            ),
+            (
+                "a.swift",
+                "// aiseeu:callsite generate\nmodel.generateContent(x)",
+            ),
+            (
+                "a.cs",
+                "class A { void F() {\n// aiseeu:callsite generate\nclient.CompleteChat(x); }}",
+            ),
         ] {
-            let sites = inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, code).unwrap();
+            let sites =
+                inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, code).unwrap();
             assert_eq!(sites[0].callsite.as_deref(), Some("generate"), "{path}");
         }
-        assert!(inspect(SourceLanguage::Python, "a.py", BLOB, "# aiseeu:callsite generate\npass").is_err());
+        assert!(
+            inspect(
+                SourceLanguage::Python,
+                "a.py",
+                BLOB,
+                "# aiseeu:callsite generate\npass"
+            )
+            .is_err()
+        );
         assert!(inspect(SourceLanguage::Python, "a.py", BLOB, "# aiseeu:callsite generate\nclient.responses.create(x)\n# aiseeu:callsite generate\nclient.responses.create(x)").is_err());
     }
 
