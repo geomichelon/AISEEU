@@ -1,0 +1,12 @@
+# Staging pilot and release handoff
+
+This protocol uses a customer-owned disposable branch and staging environment only. No real customer code, telemetry, credentials or cost documents are committed to this public repository.
+
+1. Confirm the exact deployed Git revision, actual provider SDKs, current telemetry exporter, retry policy and existing bill/margin data. Run `aiseeu discover` and the instrumentation preview. Select one confirmed provider operation where retries matter; do not assume a dependency hint proves runtime instrumentation.
+2. Review the source location and stable callsite ID. Ask Claude Code or Codex for a small patch and validate it through the [owner-approved patch workflow](APPROVED_INSTRUMENTATION_PATCH.md). Test fake success/timeout/error/cancellation paths and fail-open export. Review actual emitted attributes for privacy, including no prompts or customer identifiers.
+3. Approve the staging patch, commit and deploy through the existing staging pipeline. Configure an exact revision and reviewed pricing catalog. Use the OTLP protobuf loopback receiver or a separately authorized vendor import. Never mix vendor/OTLP sources in one store.
+4. Run a bounded approved workload and collect attempt evidence. Check operation/attempt identities, retry link, callsite, revision, cost coverage and observed latency. Check against the customer's own staging logs. No paid inference is authorized by this document.
+5. Install the exact candidate binary, then register the read-only server in both official clients using the [existing-project onboarding](ONBOARDING.md). Execute the authenticated test prompts from the [alpha acceptance protocol](ALPHA_ACCEPTANCE.md) and independently compare the reports with exact fixture/staging evidence. Record model costs, errors and unknowns without claiming unmeasured savings.
+6. Only after real-client acceptance, pilot evidence, reviewed dependency notices, native artifacts, checksums and provenance, approve the version, merge dependency branches, tag the reviewed source, attach artifacts and publish the matching Homebrew formula. See [release plan](RELEASE_PLAN.md). Do not publish a candidate based only on synthetic passing smoke tests.
+
+A successful CI transport handshake or native Homebrew installation is not authenticated model acceptance and cannot replace the real pilot. Keep the public record synthetic or explicitly approved/redacted.
