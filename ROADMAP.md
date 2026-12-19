@@ -2,6 +2,12 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Assisted instrumentation increment
+
+- [ ] Validate the Go Instrumentation Advisor: committed marked/unmarked invocation locations, bounded file selection, lexical telemetry hints, required attribute checklist, source/revision scope, no-write review plan and agent handoff. See [Instrumentation Advisor](docs/development/INSTRUMENTATION_ADVISOR.md).
+- [ ] Validate a real reviewed Archmazing staging instrumentation change and equivalent behavior with fake/approved workloads.
+- [ ] Design separately approval-gated patch generation, rollback, and validated exporter setup; no automatic edits or vendor imports in this increment.
+
 ## Existing-project adoption increment
 
 - [ ] Validate the new read-only discovery and dry-run/apply onboarding path on CI, including strict coverage, provider dependency hints, safe source selection and no overwrite. See [Discovery & Onboarding](docs/development/DISCOVERY_ONBOARDING.md).

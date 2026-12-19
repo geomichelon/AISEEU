@@ -135,6 +135,58 @@ def main():
         assert (ws / "config.toml").read_bytes() == initial
         print("Onboarding discovery, local config, scoped reports/MCP, registration plan/conflict, and stale revision rejection passed.")
 
+        # Advisor runs before initialization and reads committed source only.
+        advisor_repo = root / "advisor project"
+        advisor_repo.mkdir()
+        git(advisor_repo, "init", "-q", "--template=")
+        fixture = before.decode()
+        unmarked = fixture.replace(
+            "// aiseeu:callsite generate",
+            '_, span := tracer.Start(ctx, "secret-span-name")\n'
+            '        span.SetAttributes(attribute.String("aiseeu.project_id", "secret-value"), attribute.String("secret-key", "secret-payload"))',
+        ).replace("cancel()", "span.End()\n        cancel()")
+        (advisor_repo / "gateway.go").write_text(unmarked)
+        (advisor_repo / "marked.go").write_text(fixture)
+        (advisor_repo / "bad.go").symlink_to("gateway.go")
+        git(advisor_repo, "add", ".")
+        git(advisor_repo, "commit", "-qm", "advisor fixtures")
+        advisor_revision = git(advisor_repo, "rev-parse", "HEAD")
+        (advisor_repo / "gateway.go").write_text("package dirty")
+        (advisor_repo / ".env").write_text("DO_NOT_EMIT=secret-untracked")
+        dirty_status = git(advisor_repo, "status", "--porcelain")
+        raw = run("instrument", "--preview", "--format", "json", cwd=advisor_repo).stdout
+        plan = json.loads(raw)
+        assert plan["schema"] == "aiseeu.instrumentation-plan.v1"
+        assert plan["revision"] == advisor_revision
+        assert plan["mode"] == "preview_only"
+        assert not plan["coverage"]["repository_go_coverage_complete"]
+        assert plan["coverage"]["skipped_unsupported_entries"] == 1
+        sites = {item["file"]: item for item in plan["sites"]}
+        assert sites["gateway.go"]["action"] == "review_marker_insertion"
+        assert sites["gateway.go"]["suggested_marker"]
+        assert sites["gateway.go"]["runtime_instrumentation"] == "unknown"
+        assert sites["gateway.go"]["same_block_hints"]["start_selector"]
+        assert sites["gateway.go"]["same_block_hints"]["end_selector"]
+        assert sites["gateway.go"]["same_block_hints"]["allowlisted_attribute_keys"] == ["aiseeu.project_id"]
+        assert "aiseeu.project_id" not in sites["gateway.go"]["required_key_hints_not_seen"]
+        assert sites["marked.go"]["existing_marker"] == "generate"
+        assert sites["marked.go"]["action"] == "review_existing_marker"
+        assert "secret-" not in raw
+        scoped = json.loads(run("instrument", "--preview", "--file", "gateway.go", "--format", "json", cwd=advisor_repo).stdout)
+        assert scoped["coverage"]["complete_selected_scope"]
+        assert not scoped["coverage"]["repository_go_coverage_complete"]
+        assert len(scoped["sites"]) == 1
+        assert "Claude Code or Codex" in run("instrument", "--preview", cwd=advisor_repo).stdout
+        run("instrument", "--apply", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--file", "../gateway.go", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--file", "bad.go", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--file", "gateway.go", "--file", "gateway.go", cwd=advisor_repo, ok=False)
+        assert git(advisor_repo, "status", "--porcelain") == dirty_status
+        assert not (advisor_repo / ".aiseeu").exists()
+        assert (advisor_repo / "gateway.go").read_text() == "package dirty"
+        print("Instrumentation advisor preview, revision, scope, privacy and no-write checks passed.")
+
+
 
 if __name__ == "__main__":
     main()

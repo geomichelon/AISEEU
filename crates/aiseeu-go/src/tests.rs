@@ -78,3 +78,43 @@ fn syntax_error_oversize_and_invalid_marker_fail_closed() {
         .is_err()
     );
 }
+
+#[test]
+fn advisor_locates_unmarked_calls_and_allowlisted_hints() {
+    let code = GOOD.replace(
+        "// aiseeu:callsite generate",
+        "_, span := tracer.Start(ctx, \"private-span\")\n        span.SetAttributes(attribute.String(\"aiseeu.project_id\", \"private-value\"), attribute.String(\"private-field\", \"private-payload\"))",
+    ).replace("cancel()", "span.End()\n        cancel()");
+    let parsed = parse_blob("retry.go", BLOB, &code, true).unwrap();
+    assert_eq!(parsed.unmarked, 1);
+    assert_eq!(parsed.sites.len(), 1);
+    let site = &parsed.sites[0];
+    assert_eq!(site.method, "GenerateContent");
+    assert!(site.callsite.is_none());
+    assert!(site.loop_line.is_some() && site.timeout_line.is_some());
+    assert!(site.start_hint && site.end_hint && site.attributes_hint);
+    assert_eq!(site.attribute_keys, vec!["aiseeu.project_id"]);
+}
+
+#[test]
+fn advisor_does_not_resolve_ambiguous_same_line() {
+    let code = GOOD.replace(
+        "client.GenerateContent(attemptCtx)",
+        "client.GenerateContent(client.GenerateContent(attemptCtx))",
+    );
+    let parsed = parse_blob("retry.go", BLOB, &code, true).unwrap();
+    assert_eq!(parsed.sites.len(), 2);
+    assert!(
+        parsed
+            .sites
+            .iter()
+            .all(|s| s.same_line_calls == 2 && s.callsite.is_none())
+    );
+    let fake = "package p\nfunc f(){ _ = \"client.GenerateContent(ctx)\" }";
+    assert!(
+        parse_blob("retry.go", BLOB, fake, true)
+            .unwrap()
+            .sites
+            .is_empty()
+    );
+}
