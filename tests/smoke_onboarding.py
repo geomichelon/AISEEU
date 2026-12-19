@@ -186,6 +186,56 @@ def main():
         assert (advisor_repo / "gateway.go").read_text() == "package dirty"
         print("Instrumentation advisor preview, revision, scope, privacy and no-write checks passed.")
 
+        # Mixed-language adapter registry, filtering, lexical-only status and privacy.
+        examples = {
+            "gateway.py": 'client.chat.completions.create(model="secret-python")\n',
+            "gateway.ts": 'await client.responses.create({model: "secret-ts"});\n',
+            "gateway.js": 'await client.messages.create({model: "secret-js"});\n',
+            "Gateway.java": 'client.chat().completions().create(params);\n',
+            "Gateway.swift": 'try await model.generateContent("secret-swift")\n',
+            "Gateway.cs": 'await client.CompleteChatAsync(messages);\n',
+            "blocked.ts": 'const s = `${client.responses.create(x)}`;\n',
+            "View.tsx": '<div>unsupported JSX</div>\n',
+        }
+        for filename, code in examples.items():
+            (advisor_repo / filename).write_text(code)
+        (advisor_repo / "bad.py").symlink_to("gateway.py")
+        git(advisor_repo, "add", *examples.keys(), "bad.py")
+        git(advisor_repo, "commit", "-qm", "mixed language fixtures")
+        (advisor_repo / "gateway.py").write_text("secret-dirty-python")
+        (advisor_repo / "untracked.py").write_text("client.messages.create(x)")
+        dirty_status = git(advisor_repo, "status", "--porcelain")
+        raw = run("instrument", "--preview", "--format", "json", cwd=advisor_repo).stdout
+        multi = json.loads(raw)
+        languages = {s["language"] for s in multi["sites"]}
+        assert languages == {"go", "python", "typescript", "javascript", "java", "swift", "csharp"}
+        lex = [s for s in multi["sites"] if s["language"] != "go"]
+        assert len(lex) == 6
+        assert all(s["inspection_mode"] == "conservative_lexical" for s in lex)
+        assert all(s["action"] == "review_language_instrumentation" for s in lex)
+        assert all(s["same_block_hints"] is None and s["required_key_hints_not_seen"] is None
+                   and s["suggested_marker"] is None and s["retry_syntax_hint"] is None for s in lex)
+        assert all(s["runtime_instrumentation"] == "unknown" for s in lex)
+        assert "blocked.ts" in multi["coverage"]["blocked_files"]
+        assert multi["coverage"]["skipped_unsupported_entries"] >= 3
+        assert not multi["coverage"]["repository_supported_coverage_complete"]
+        assert "secret-" not in raw and "untracked.py" not in raw
+        python = json.loads(run("instrument", "--preview", "--language", "python", "--format", "json", cwd=advisor_repo).stdout)
+        assert python["coverage"]["language_filter"] == "python"
+        assert len(python["sites"]) == 1 and python["sites"][0]["file"] == "gateway.py"
+        java = json.loads(run("instrument", "--preview", "--file", "Gateway.java", "--format", "json", cwd=advisor_repo).stdout)
+        assert java["coverage"]["complete_selected_scope"] and len(java["sites"]) == 1
+        run("instrument", "--preview", "--language", "swift", "--file", "gateway.py", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--language", "kotlin", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--file", "bad.py", cwd=advisor_repo, ok=False)
+        run("instrument", "--preview", "--file", "blocked.ts", cwd=advisor_repo, ok=False)
+        inventory = json.loads(run("discover", "--format", "json", cwd=advisor_repo).stdout)
+        assert set(inventory["instrumentation_languages"]) == languages
+        assert git(advisor_repo, "status", "--porcelain") == dirty_status
+        assert not (advisor_repo / ".aiseeu").exists()
+        print("Mixed language adapter registry, filtering, committed-source isolation, privacy and coverage passed.")
+
+
 
 
 if __name__ == "__main__":

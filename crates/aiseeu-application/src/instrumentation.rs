@@ -1,9 +1,10 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Pure review policy for assisted instrumentation; never applies changes.
 
-use aiseeu_domain::{EvidenceError, GoInvocationHint, Scope};
+use aiseeu_domain::{EvidenceError, InvocationHint, Scope, SourceLanguage};
 use std::collections::BTreeMap;
 
+pub const MAX_FILES: usize = 16;
 pub const MAX_SITES: usize = 256;
 pub const REQUIRED_KEYS: &[&str] = &[
     "aiseeu.project_id",
@@ -30,7 +31,7 @@ pub trait InstrumentationSource {
         &self,
         scope: &Scope,
         file: &str,
-    ) -> Result<Vec<GoInvocationHint>, EvidenceError>;
+    ) -> Result<Vec<InvocationHint>, EvidenceError>;
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -41,7 +42,7 @@ pub struct Advice {
     pub retry_pattern_hint: bool,
 }
 
-pub fn review(sites: &[GoInvocationHint]) -> Vec<Advice> {
+pub fn review(sites: &[InvocationHint]) -> Vec<Advice> {
     let mut marker_counts = BTreeMap::new();
     for site in sites {
         if let Some(id) = &site.callsite {
@@ -51,6 +52,16 @@ pub fn review(sites: &[GoInvocationHint]) -> Vec<Advice> {
     sites
         .iter()
         .map(|site| {
+            if site.language != SourceLanguage::Go {
+                // Lexical adapters cannot establish marker placement, span
+                // boundaries, attribute coverage or the Go correlation rule.
+                return Advice {
+                    action: "review_language_instrumentation",
+                    suggested_callsite: None,
+                    required_keys_not_seen: Vec::new(),
+                    retry_pattern_hint: false,
+                };
+            }
             let ambiguous = site.same_line_calls != 1
                 || !site.in_block
                 || site
@@ -93,8 +104,9 @@ pub fn review(sites: &[GoInvocationHint]) -> Vec<Advice> {
 mod tests {
     use super::*;
 
-    fn site() -> GoInvocationHint {
-        GoInvocationHint {
+    fn site() -> InvocationHint {
+        InvocationHint {
+            language: SourceLanguage::Go,
             relative_path: "gateway.go".into(),
             blob: "1".repeat(40),
             line: 12,
@@ -122,6 +134,17 @@ mod tests {
         );
         assert_eq!(advice[0].required_keys_not_seen.len(), 4);
         assert!(advice[0].retry_pattern_hint);
+    }
+
+    #[test]
+    fn lexical_candidates_do_not_claim_go_correlation() {
+        let mut first = site();
+        first.language = SourceLanguage::Python;
+        let result = review(&[first]);
+        assert_eq!(result[0].action, "review_language_instrumentation");
+        assert!(result[0].suggested_callsite.is_none());
+        assert!(result[0].required_keys_not_seen.is_empty());
+        assert!(!result[0].retry_pattern_hint);
     }
 
     #[test]

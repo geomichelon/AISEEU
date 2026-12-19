@@ -1,6 +1,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Local adapters: synthetic demo and bounded volatile runtime ingestion.
 
+pub mod lexical_instrumentation;
 pub mod memory;
 pub mod sqlite;
 
