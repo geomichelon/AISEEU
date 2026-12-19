@@ -96,15 +96,36 @@ pub fn variance(
     unknown_provider: usize,
     comparable: bool,
 ) -> Option<i128> {
+    reported_variance(
+        bill.before_credits,
+        &bill.scope.currency,
+        estimated,
+        attempts,
+        known,
+        unknown_provider,
+        comparable,
+    )
+}
+
+/// Provider-reported aggregate comparison, with no implied credit semantics.
+pub fn reported_variance(
+    reported: i64,
+    currency: &str,
+    estimated: Option<u64>,
+    attempts: usize,
+    known: usize,
+    unknown_provider: usize,
+    comparable: bool,
+) -> Option<i128> {
     if !comparable
-        || bill.scope.currency != "USD"
+        || currency != "USD"
         || attempts == 0
         || known != attempts
         || unknown_provider != 0
     {
         return None;
     }
-    estimated.map(|amount| i128::from(bill.before_credits) - i128::from(amount))
+    estimated.map(|amount| i128::from(reported) - i128::from(amount))
 }
 
 #[cfg(test)]

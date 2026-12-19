@@ -4,7 +4,7 @@
 use aiseeu_application::{
     RuntimeSource,
     billing::{BillingRow, BillingScope, aggregate, variance},
-    pricing::summarize,
+    pricing::{Catalog, Totals, summarize},
 };
 use aiseeu_domain::{Scope, valid_identifier};
 use aiseeu_infrastructure::sqlite::SqliteStore;
@@ -72,6 +72,9 @@ fn parse_row(value: &Value) -> Result<BillingRow, String> {
 }
 
 pub fn dispatch(args: &[String]) -> Result<(), String> {
+    if args.first().map(String::as_str) == Some("reconcile-openai") {
+        return super::openai_billing::dispatch(&args[1..]);
+    }
     if args.first().map(String::as_str) != Some("reconcile") {
         return Err("expected billing reconcile".into());
     }
@@ -131,26 +134,14 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     {
         return Err("billing project/service mismatch".into());
     }
-    let catalog = super::load_catalog(opt("--catalog")?)?;
-    let reader = SqliteStore::open_read_only(Path::new(opt("--db")?), scope.clone(), 10_000)
-        .map_err(|_| "SQLite read rejected")?;
-    let events = reader
-        .load_runtime(&scope)
-        .map_err(|_| "snapshot rejected")?;
-    let in_window = |ms| ms >= bill.scope.start_ms && ms < bill.scope.end_ms;
-    let unknown_provider = events
-        .iter()
-        .filter(|event| in_window(event.observation.started_ms) && event.provider.is_none())
-        .count();
-    let selected: Vec<_> = events
-        .into_iter()
-        .filter(|event| {
-            in_window(event.observation.started_ms) && event.provider.as_deref() == Some(provider)
-        })
-        .collect();
-    let totals = summarize(&catalog, &scope, &selected)
-        .map_err(|e| e.to_string())?
-        .total;
+    let (catalog, totals, unknown_provider) = local_estimates(
+        &scope,
+        provider,
+        bill.scope.start_ms,
+        bill.scope.end_ms,
+        opt("--db")?,
+        opt("--catalog")?,
+    )?;
     let delta = variance(
         &bill,
         totals.known_cost,
@@ -211,4 +202,35 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
         serde_json::to_string_pretty(&report).map_err(|_| "JSON encoding failed")?
     );
     Ok(())
+}
+
+pub(crate) fn local_estimates(
+    scope: &Scope,
+    provider: &str,
+    start: u64,
+    end: u64,
+    db_path: &str,
+    catalog_path: &str,
+) -> Result<(Catalog, Totals, usize), String> {
+    let catalog = super::load_catalog(catalog_path)?;
+    let reader = SqliteStore::open_read_only(Path::new(db_path), scope.clone(), 10_000)
+        .map_err(|_| "SQLite read rejected")?;
+    let events = reader
+        .load_runtime(scope)
+        .map_err(|_| "snapshot rejected")?;
+    let in_window = |ms| ms >= start && ms < end;
+    let unknown_provider = events
+        .iter()
+        .filter(|event| in_window(event.observation.started_ms) && event.provider.is_none())
+        .count();
+    let selected: Vec<_> = events
+        .into_iter()
+        .filter(|event| {
+            in_window(event.observation.started_ms) && event.provider.as_deref() == Some(provider)
+        })
+        .collect();
+    let totals = summarize(&catalog, scope, &selected)
+        .map_err(|e| e.to_string())?
+        .total;
+    Ok((catalog, totals, unknown_provider))
 }
