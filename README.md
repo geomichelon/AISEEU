@@ -12,6 +12,10 @@ AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standal
 
 > **Project status: v0.1 foundation in development.** An offline synthetic Rust demo, an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence, a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, production MCP server or SDK. The integration examples farther below remain target experiences.
 
+### Integrated alpha.2 candidate (review branch, not released)
+
+This branch consolidates the multilingual preview, marked source-cost report, optional Datadog/Langfuse imports, and owner-approved instrumentation patch workflow. See the [Community demonstration](docs/development/COMMUNITY_DEMO.md), [Observability connectors](docs/development/OBSERVABILITY_CONNECTORS.md), and [Approved instrumentation patch](docs/development/APPROVED_INSTRUMENTATION_PATCH.md). Combined CI, authenticated sessions, real staging evidence and public distribution are independent gates.
+
 ### Try the foundation (synthetic only)
 
 ```sh
@@ -20,6 +24,10 @@ cargo test --workspace --locked
 ```
 
 See [Foundation development notes](docs/development/FOUNDATION.md) for the scope, expected fixture result and verification commands. No customer data, API credentials or provider calls are required for the demo.
+
+### Homebrew installation
+
+The planned public install is `brew install geomichelon/tap/aiseeu` (not yet available). For macOS 15+ Apple Silicon, the [Homebrew review candidate walkthrough](docs/development/HOMEBREW.md) installs the prebuilt, checksum-verified CI archive via a temporary local tap, with no Rust compilation. The [official Homebrew tap](https://github.com/geomichelon/homebrew-tap) now exists, with a review-only formula and a manual validation workflow. The installable formula and release remain approval-gated.
 
 ### Distribution candidates (development only)
 

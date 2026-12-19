@@ -36,6 +36,10 @@ jobs:
         run: python3 tests/smoke_onboarding.py
       - name: Marked multilingual source-cost smoke
         run: python3 tests/smoke_source_cost.py
+      - name: External telemetry import smoke
+        run: python3 tests/smoke_external_import.py
+      - name: Owner-approved patch smoke
+        run: python3 tests/smoke_approved_patch.py
       - name: Lint
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Formatting
