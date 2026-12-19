@@ -193,9 +193,8 @@ fn parse_blob(path: &str, blob: &str, code: &str, advisor: bool) -> Result<Parse
         .set_language(&tree_sitter_go::LANGUAGE.into())
         .map_err(|_| EvidenceError::Invalid("Go parser"))?;
     let started = std::time::Instant::now();
-    let mut expired = |_: &tree_sitter::ParseState| {
-        started.elapsed() >= std::time::Duration::from_secs(2)
-    };
+    let mut expired =
+        |_: &tree_sitter::ParseState| started.elapsed() >= std::time::Duration::from_secs(2);
     let tree = parser
         .parse_with_options(
             &mut |offset, _| code.as_bytes().get(offset..).unwrap_or_default(),
