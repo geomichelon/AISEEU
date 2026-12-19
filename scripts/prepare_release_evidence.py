@@ -19,6 +19,13 @@ UPSTREAM = {
     "opentelemetry": "open-telemetry/opentelemetry-rust",
     "opentelemetry_sdk": "open-telemetry/opentelemetry-rust",
     "tree-sitter-go": "tree-sitter/tree-sitter-go",
+    "tree-sitter": "tree-sitter/tree-sitter",
+    "tree-sitter-c-sharp": "tree-sitter/tree-sitter-c-sharp",
+    "tree-sitter-java": "tree-sitter/tree-sitter-java",
+    "tree-sitter-javascript": "tree-sitter/tree-sitter-javascript",
+    "tree-sitter-python": "tree-sitter/tree-sitter-python",
+    "tree-sitter-typescript": "tree-sitter/tree-sitter-typescript",
+    "tree-sitter-swift": "alex-pinkus/tree-sitter-swift",
 }
 FOLLOW_UP = set(UPSTREAM) | {"r-efi", "rsqlite-vfs", "wasip2"}
 
