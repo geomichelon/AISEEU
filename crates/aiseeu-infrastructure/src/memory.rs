@@ -37,10 +37,15 @@ impl RuntimeSink for MemorySink {
         let mut pending = Index::default();
         let mut summary = AppendSummary::default();
 
+        let mut source = index.events.values().next().map(|event| event.observation.source.clone());
         // Stage the entire batch. A conflict or capacity failure writes nothing.
         for event in events {
             let observation = &event.observation;
             super::validate_runtime(&event, &self.scope)?;
+            if source.as_ref().is_some_and(|s| s != &observation.source) {
+                return Err(IngestError::Conflict);
+            }
+            source.get_or_insert_with(|| observation.source.clone());
             let id = &observation.event_id;
             let attempt = &observation.attempt_id;
             if let Some(previous) = index.events.get(id).or_else(|| pending.events.get(id)) {
