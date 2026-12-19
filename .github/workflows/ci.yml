@@ -38,6 +38,8 @@ jobs:
         run: python3 tests/smoke_source_cost.py
       - name: External telemetry import smoke
         run: python3 tests/smoke_external_import.py
+      - name: BigQuery aggregate billing reconciliation smoke
+        run: python3 tests/smoke_billing.py
       - name: Owner-approved patch smoke
         run: python3 tests/smoke_approved_patch.py
       - name: Lint

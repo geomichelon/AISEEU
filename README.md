@@ -20,6 +20,10 @@ This branch consolidates the multilingual preview, marked source-cost report, op
 
 LangChain/LangGraph use the existing OpenTelemetry path; owner-reviewed LangSmith and LiteLLM projected JSON exports can be normalized offline and imported into separate stores. See [framework connectors](docs/development/FRAMEWORK_CONNECTORS.md). This is a review increment, not a live API connector or release. Explicit individual provider-attempt metadata remains required.
 
+### Google Cloud Billing / BigQuery (experimental)
+
+The review-only `aiseeu billing reconcile` command reads a customer-provided, projected standard billing export and compares it with local catalog estimates for a selected provider and usage window. Billed export totals, credits, net and estimates remain separate; numerical variance requires explicit comparability confirmation and complete known-cost coverage. See [BigQuery Billing](docs/development/BIGQUERY_BILLING.md). No automatic cloud access, final-invoice claim, per-attempt allocation or MCP billing tools in this increment.
+
 ### Try the foundation (synthetic only)
 
 ```sh

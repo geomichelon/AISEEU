@@ -16,6 +16,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+mod billing;
 mod discovery;
 mod external_import;
 mod instrumentation;
@@ -37,6 +38,7 @@ Instrumentation: instrument --preview [--format markdown|json] [--language LANGU
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
 External telemetry: import telemetry --project ID --revision SHA --db PATH --file PATH [--apply]\n\
+Billing: billing reconcile --file PATH --project ID --revision SHA --db PATH --catalog PATH --provider ID --cloud-project ID --service ID [--confirm-comparable-scope]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
@@ -315,6 +317,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "billing") {
+        return match billing::dispatch(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("billing failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "report")
         && args.get(1).is_some_and(|arg| arg == "source-cost")
     {
