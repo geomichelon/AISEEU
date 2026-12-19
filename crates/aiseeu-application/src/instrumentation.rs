@@ -134,12 +134,13 @@ mod tests {
         );
         first.same_line_calls = 1;
         first.callsite = Some("existing".into());
-        assert_eq!(
-            review(&[first.clone()])[0].action,
-            "review_existing_marker"
-        );
+        assert_eq!(review(&[first.clone()])[0].action, "review_existing_marker");
         let advice = review(&[first.clone(), first]);
-        assert!(advice.iter().all(|item| item.action == "manual_review_ambiguous"));
+        assert!(
+            advice
+                .iter()
+                .all(|item| item.action == "manual_review_ambiguous")
+        );
         assert!(advice.iter().all(|item| item.suggested_callsite.is_none()));
     }
 }

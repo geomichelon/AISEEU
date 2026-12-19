@@ -104,7 +104,17 @@ fn advisor_does_not_resolve_ambiguous_same_line() {
     );
     let parsed = parse_blob("retry.go", BLOB, &code, true).unwrap();
     assert_eq!(parsed.sites.len(), 2);
-    assert!(parsed.sites.iter().all(|s| s.same_line_calls == 2 && s.callsite.is_none()));
+    assert!(
+        parsed
+            .sites
+            .iter()
+            .all(|s| s.same_line_calls == 2 && s.callsite.is_none())
+    );
     let fake = "package p\nfunc f(){ _ = \"client.GenerateContent(ctx)\" }";
-    assert!(parse_blob("retry.go", BLOB, fake, true).unwrap().sites.is_empty());
+    assert!(
+        parse_blob("retry.go", BLOB, fake, true)
+            .unwrap()
+            .sites
+            .is_empty()
+    );
 }

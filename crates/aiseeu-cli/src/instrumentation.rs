@@ -110,7 +110,9 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
                 scanned.push(file);
             }
             Err(_) if explicit => {
-                return Err(format!("selected file unavailable, unsupported or exceeds scan limits: {file}"));
+                return Err(format!(
+                    "selected file unavailable, unsupported or exceeds scan limits: {file}"
+                ));
             }
             Err(_) => blocked.push(file),
         }
@@ -186,13 +188,25 @@ fn render(report: &Value) {
         println!("No supported invocation found in the inspected files; do not infer no AI usage.");
     }
     for site in report["sites"].as_array().into_iter().flatten() {
-        println!("## {}:{} — {}", site["file"], site["line"], site["selector"]);
+        println!(
+            "## {}:{} — {}",
+            site["file"], site["line"], site["selector"]
+        );
         println!("- Blob: {}", site["blob"]);
         println!("- Action: {}", site["action"]);
-        println!("- Existing marker: {}; proposed marker: {}", site["existing_marker"], site["suggested_marker"]);
-        println!("- Loop / timeout hints: {} / {}", site["loop_line"], site["timeout_line"]);
+        println!(
+            "- Existing marker: {}; proposed marker: {}",
+            site["existing_marker"], site["suggested_marker"]
+        );
+        println!(
+            "- Loop / timeout hints: {} / {}",
+            site["loop_line"], site["timeout_line"]
+        );
         println!("- Same-block hints: {}", site["same_block_hints"]);
-        println!("- Required attribute hints not seen: {}", site["required_key_hints_not_seen"]);
+        println!(
+            "- Required attribute hints not seen: {}",
+            site["required_key_hints_not_seen"]
+        );
         println!("- Runtime instrumentation: unknown.");
     }
     println!();
@@ -200,8 +214,14 @@ fn render(report: &Value) {
     for instruction in INSTRUCTIONS {
         println!("- {instruction}");
     }
-    println!("- Required string span attributes: {}", report["required_attributes"]);
-    println!("- Optional span attributes: {}", report["optional_attributes"]);
+    println!(
+        "- Required string span attributes: {}",
+        report["required_attributes"]
+    );
+    println!(
+        "- Optional span attributes: {}",
+        report["optional_attributes"]
+    );
     println!();
     println!("{}", report["limitations"].as_str().unwrap_or(""));
 }

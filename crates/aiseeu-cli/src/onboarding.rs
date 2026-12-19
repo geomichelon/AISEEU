@@ -602,7 +602,9 @@ fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
         }
         configure(&plan.root, &callsite, &["--file".into(), file])?;
     } else {
-        println!("Workspace initialized; source selection requires owner review. Run aiseeu instrument --preview.");
+        println!(
+            "Workspace initialized; source selection requires owner review. Run aiseeu instrument --preview."
+        );
     }
     println!("Pricing and runtime evidence still require owner setup. Run aiseeu doctor.");
     Ok(())

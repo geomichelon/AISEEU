@@ -184,12 +184,7 @@ fn scan_blob(
 
 /// Pure parser for a single, already-authorized Go blob. Explicit markers
 /// share the nearest lexical block. Advisory hints are not type/data-flow proof.
-fn parse_blob(
-    path: &str,
-    blob: &str,
-    code: &str,
-    advisor: bool,
-) -> Result<Parsed, EvidenceError> {
+fn parse_blob(path: &str, blob: &str, code: &str, advisor: bool) -> Result<Parsed, EvidenceError> {
     if code.len() > MAX_BYTES || !full_oid(blob) || !valid_relative_path(path) {
         return Err(EvidenceError::Invalid("Go blob"));
     }
@@ -350,12 +345,10 @@ fn parse_blob(
             let (block, _) = key;
             let hints = block.and_then(|id| block_hints.get(&id));
             for call in entries {
-                let timeout_line = block
-                    .and_then(|id| timeouts.get(&id))
-                    .and_then(|rows| {
-                        let prior = rows.partition_point(|row| *row < call.line);
-                        if prior == 1 { Some(rows[0]) } else { None }
-                    });
+                let timeout_line = block.and_then(|id| timeouts.get(&id)).and_then(|rows| {
+                    let prior = rows.partition_point(|row| *row < call.line);
+                    if prior == 1 { Some(rows[0]) } else { None }
+                });
                 sites.push(GoInvocationHint {
                     relative_path: path.into(),
                     blob: blob.into(),
