@@ -602,7 +602,7 @@ fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
         }
         configure(&plan.root, &callsite, &["--file".into(), file])?;
     } else {
-        println!("Workspace initialized; source selection requires owner review.");
+        println!("Workspace initialized; source selection requires owner review. Run aiseeu instrument --preview.");
     }
     println!("Pricing and runtime evidence still require owner setup. Run aiseeu doctor.");
     Ok(())
@@ -612,6 +612,9 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
     let cwd = || std::env::current_dir().map_err(|_| fail("working directory unavailable"));
     let current = || cwd().and_then(|p| Project::load(&p));
     match args {
+        [a, options @ ..] if a == "instrument" => {
+            Some(cwd().and_then(|p| super::instrumentation::dispatch(&p, options)))
+        }
         [a] if a == "discover" => {
             Some(cwd().and_then(|p| super::discovery::inspect(&p).map(|d| d.render("text"))))
         }

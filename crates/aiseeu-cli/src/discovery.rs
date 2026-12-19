@@ -211,7 +211,7 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
         "configure_command": commands,
         "next_steps": [
             if workspace_exists { "Review existing workspace with aiseeu doctor; never overwrite it." } else { "Use aiseeu onboard --apply to create a private workspace." },
-            "Review committed marker or add authorized instrumentation before configuration.",
+            "Use aiseeu instrument --preview to review committed Go callsites and telemetry hints before configuration.",
             "Supply reviewed pricing.catalog; configure a minimized staging OTLP exporter.",
             "Run doctor; then review integrate claude and integrate codex before applying."
         ],

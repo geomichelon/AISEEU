@@ -77,6 +77,25 @@ pub struct GoCandidate {
     pub timeout_line: Option<u32>,
 }
 
+/// Syntax-only advice for one possible provider invocation. No source
+/// snippets, receiver names, literal values, runtime claims or inferred identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoInvocationHint {
+    pub relative_path: String,
+    pub blob: String,
+    pub line: u32,
+    pub method: String,
+    pub callsite: Option<String>,
+    pub same_line_calls: usize,
+    pub in_block: bool,
+    pub loop_line: Option<u32>,
+    pub timeout_line: Option<u32>,
+    pub start_hint: bool,
+    pub end_hint: bool,
+    pub attributes_hint: bool,
+    pub attribute_keys: Vec<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CodeScan {
     pub scope: Scope,

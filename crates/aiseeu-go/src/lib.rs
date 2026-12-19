@@ -3,9 +3,13 @@
 
 mod git;
 
-use aiseeu_application::code::{CodeSource, full_oid};
+use aiseeu_application::{
+    code::{CodeSource, full_oid},
+    instrumentation::{InstrumentationSource, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS},
+};
 use aiseeu_domain::{
-    CodeScan, EvidenceError, GoCandidate, Scope, valid_identifier, valid_relative_path,
+    CodeScan, EvidenceError, GoCandidate, GoInvocationHint, Scope, valid_identifier,
+    valid_relative_path,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -74,6 +78,22 @@ impl CodeSource for GitGoSource {
     }
 }
 
+impl InstrumentationSource for GitGoSource {
+    fn invocation_hints(
+        &self,
+        scope: &Scope,
+        file: &str,
+    ) -> Result<Vec<GoInvocationHint>, EvidenceError> {
+        scope.validate()?;
+        if !full_oid(&scope.revision) || !valid_relative_path(file) || !file.ends_with(".go") {
+            return Err(EvidenceError::Invalid("instrumentation file selection"));
+        }
+        git::verify_commit(&self.root, &scope.revision)?;
+        let (blob, code) = git::read_blob(&self.root, &scope.revision, file)?;
+        Ok(parse_blob(file, &blob, &code, true)?.sites)
+    }
+}
+
 fn text<'a>(node: Node<'_>, code: &'a str) -> Result<&'a str, EvidenceError> {
     node.utf8_text(code.as_bytes())
         .map_err(|_| EvidenceError::Invalid("Go syntax encoding"))
@@ -139,14 +159,37 @@ struct Marker {
     block: Option<usize>,
 }
 
-/// Pure parser for a single, already-authorized Go blob. Explicit marker must
-/// be a standalone comment immediately before a supported selector call,
-/// and share its nearest lexical block. No type/data-flow analysis.
+#[derive(Default)]
+struct BlockHints {
+    start: bool,
+    end: bool,
+    attributes: bool,
+    keys: BTreeSet<String>,
+}
+
+struct Parsed {
+    candidates: Vec<GoCandidate>,
+    unmarked: usize,
+    sites: Vec<GoInvocationHint>,
+}
+
 fn scan_blob(
     path: &str,
     blob: &str,
     code: &str,
 ) -> Result<(Vec<GoCandidate>, usize), EvidenceError> {
+    let parsed = parse_blob(path, blob, code, false)?;
+    Ok((parsed.candidates, parsed.unmarked))
+}
+
+/// Pure parser for a single, already-authorized Go blob. Explicit markers
+/// share the nearest lexical block. Advisory hints are not type/data-flow proof.
+fn parse_blob(
+    path: &str,
+    blob: &str,
+    code: &str,
+    advisor: bool,
+) -> Result<Parsed, EvidenceError> {
     if code.len() > MAX_BYTES || !full_oid(blob) || !valid_relative_path(path) {
         return Err(EvidenceError::Invalid("Go blob"));
     }
@@ -166,6 +209,7 @@ fn scan_blob(
     let mut markers = Vec::new();
     let mut calls: BTreeMap<(Option<usize>, u32), Vec<Call>> = BTreeMap::new();
     let mut timeouts: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
+    let mut block_hints: BTreeMap<usize, BlockHints> = BTreeMap::new();
     while let Some(node) = stack.pop() {
         visited += 1;
         if visited > MAX_NODES {
@@ -210,6 +254,32 @@ fn scan_blob(
                     {
                         timeouts.entry(block.id()).or_default().push(line(node));
                     }
+                    if let Some(block) = block.filter(|_| advisor) {
+                        let hint = block_hints.entry(block.id()).or_default();
+                        match method {
+                            "Start" => hint.start = true,
+                            "End" => hint.end = true,
+                            "SetAttributes" => hint.attributes = true,
+                            _ => {}
+                        }
+                        // Only exact allowlisted literal keys, not their
+                        // values, arbitrary literals, comments or snippets.
+                        if operand == "attribute"
+                            && matches!(method, "String" | "Int" | "Int64")
+                            && let Some(key) = node
+                                .child_by_field_name("arguments")
+                                .and_then(|args| args.named_child(0))
+                                .filter(|key| key.kind() == "interpreted_string_literal")
+                        {
+                            let literal = text(key, code)?;
+                            let key = literal.strip_prefix('"').and_then(|s| s.strip_suffix('"'));
+                            for &known in REQUIRED_KEYS.iter().chain(OPTIONAL_KEYS) {
+                                if key == Some(known) {
+                                    hint.keys.insert(known.to_owned());
+                                }
+                            }
+                        }
+                    }
                 }
             }
             _ => {}
@@ -225,6 +295,7 @@ fn scan_blob(
         rows.sort_unstable();
     }
     let mut linked = BTreeSet::new();
+    let mut marker_ids = BTreeMap::new();
     let mut candidates = Vec::new();
     for marker in markers {
         let key = (marker.block, marker.line + 1);
@@ -245,6 +316,9 @@ fn scan_blob(
         if let Some(matching) = matching {
             let call = &matching[0];
             linked.insert(key);
+            if advisor {
+                marker_ids.insert(key, result.callsite.clone());
+            }
             result.method = Some(call.method.clone());
             result.invocation_line = Some(call.line);
             result.loop_line = call.loop_line;
@@ -261,7 +335,53 @@ fn scan_blob(
         candidates.push(result);
     }
     let count: usize = calls.values().map(Vec::len).sum();
-    Ok((candidates, count - linked.len()))
+    let mut sites = Vec::new();
+    if advisor {
+        if count > MAX_SITES {
+            return Err(EvidenceError::Invalid("instrumentation site limit"));
+        }
+        let mut line_counts = BTreeMap::new();
+        for entries in calls.values() {
+            for call in entries {
+                *line_counts.entry(call.line).or_insert(0usize) += 1;
+            }
+        }
+        for (&key, entries) in &calls {
+            let (block, _) = key;
+            let hints = block.and_then(|id| block_hints.get(&id));
+            for call in entries {
+                let timeout_line = block
+                    .and_then(|id| timeouts.get(&id))
+                    .and_then(|rows| {
+                        let prior = rows.partition_point(|row| *row < call.line);
+                        if prior == 1 { Some(rows[0]) } else { None }
+                    });
+                sites.push(GoInvocationHint {
+                    relative_path: path.into(),
+                    blob: blob.into(),
+                    line: call.line,
+                    method: call.method.clone(),
+                    callsite: marker_ids.get(&key).cloned(),
+                    same_line_calls: line_counts[&call.line],
+                    in_block: block.is_some(),
+                    loop_line: call.loop_line,
+                    timeout_line,
+                    start_hint: hints.is_some_and(|h| h.start),
+                    end_hint: hints.is_some_and(|h| h.end),
+                    attributes_hint: hints.is_some_and(|h| h.attributes),
+                    attribute_keys: hints
+                        .map(|h| h.keys.iter().cloned().collect())
+                        .unwrap_or_default(),
+                });
+            }
+        }
+        sites.sort_by(|a, b| (a.line, &a.method).cmp(&(b.line, &b.method)));
+    }
+    Ok(Parsed {
+        candidates,
+        unmarked: count - linked.len(),
+        sites,
+    })
 }
 
 #[cfg(test)]

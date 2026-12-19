@@ -3,6 +3,7 @@
 
 pub mod code;
 pub mod discovery;
+pub mod instrumentation;
 pub mod pricing;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};

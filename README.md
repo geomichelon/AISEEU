@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Assisted instrumentation for Go (development increment)
+
+Use `aiseeu instrument --preview` or `aiseeu instrument --preview --file REL.go --format json` to obtain a committed-source review plan before initialization. The advisor locates supported marked and unmarked call candidates, reports same-block telemetry hints and required attribute hints not seen, and prepares instructions for Claude Code or Codex. It does not prove runtime instrumentation or edit files. See [Instrumentation Advisor](docs/development/INSTRUMENTATION_ADVISOR.md).
+
 ### Project discovery and guided onboarding (development increment)
 
 Run `aiseeu discover` or `aiseeu discover --format json` from an existing committed repository before initialization. Review the dependency hints, bounded Go syntax candidates and coverage with `aiseeu onboard --project ID`; explicitly use `--apply` to initialize a private workspace and select a unique supported marker only when Go coverage is complete. No application source, pricing or exporter settings are changed. See [Discovery & Onboarding](docs/development/DISCOVERY_ONBOARDING.md).
