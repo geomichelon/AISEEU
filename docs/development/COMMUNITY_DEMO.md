@@ -2,7 +2,11 @@
  
 This is a fictional support application, represented by the committed Go retry fixture. No service, real users, model calls, paid API, or real charge is implied.
 
-## Build the review candidate
+## Install using Homebrew
+
+The [Homebrew walkthrough](HOMEBREW.md) explains the current prebuilt candidate installation on a supported Apple Silicon Mac. The planned public command is `brew install geomichelon/tap/aiseeu` after release publication. No Rust build is necessary when using a verified native artifact.
+
+## Alternative: build the review candidate from source
 
 ```sh
 git clone --branch feat/alpha2-integrated-candidate https://github.com/geomichelon/AISEEU.git
@@ -20,7 +24,7 @@ This is a development candidate, not a published Homebrew release. Check CI on t
 From the AISeeU source checkout:
 
 ```sh
-BINARY="$PWD/target/release/aiseeu"
+BINARY="$(command -v aiseeu)" # from either Homebrew or the source build
 ROOT=$(mktemp -d)
 FIXTURE="$ROOT/session"
 python3 tests/prepare_acceptance.py prepare --binary "$BINARY" --output "$FIXTURE"

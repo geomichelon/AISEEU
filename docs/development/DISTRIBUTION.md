@@ -50,6 +50,10 @@ Do not publish it until the approved release contains that exact archive.
 
 See [provenance and native evidence](PROVENANCE.md) for the manual attestation gate and its limitations.
 
+## Install a prebuilt review candidate with Homebrew
+
+For a supported Apple Silicon Mac, follow the [Homebrew candidate and release handoff](HOMEBREW.md). The CI artifact can be installed using Homebrew without compiling Rust. The public tap command below remains unavailable until release and tap publication.
+
 ## Proposed public distribution (not yet available)
 
 1. Review dependency licenses/notices, vulnerabilities, privacy and signing
@@ -57,15 +61,15 @@ See [provenance and native evidence](PROVENANCE.md) for the manual attestation g
    and the real pilot. Build on the approved release commit, re-run all checks.
 2. Create the approved tag `v0.1.0-alpha.2` and GitHub pre-release with exact
    native archives, checksums, complete license notices, provenance and release notes.
-3. Create a dedicated tap repository, proposed `geomichelon/homebrew-aiseeu`,
+3. Create a dedicated tap repository, proposed `geomichelon/homebrew-tap`,
    place the verified formula at `Formula/aiseeu.rb`, and test installation from
    the actual release URL on a clean supported Mac. The name has not been
    reserved or verified for availability.
 4. After approval, the expected install experience is:
 
 ```sh
-brew tap geomichelon/aiseeu
-brew install geomichelon/aiseeu/aiseeu
+brew tap geomichelon/tap
+brew install geomichelon/tap/aiseeu
 aiseeu --version
 aiseeu demo
 ```

@@ -1,11 +1,13 @@
 # AISeeU Roadmap
 
-Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
+Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 19, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
 ## Integrated alpha.2 candidate
 
 - [x] Consolidate candidate source, multilingual analysis, external telemetry import and approval-gated instrumentation workflow in one review branch.
-- [ ] Verify combined CI and native distribution on the exact candidate.
+- [x] Verify combined CI and native distribution on candidate `23d32ca0874f600f9f40bb4e595e1138feafebeb` ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50459870684)); temporary Homebrew tap tested on macOS ARM64.
+- [x] Document prebuilt Homebrew review installation and public tap handoff (no public release yet).
+- [ ] Create `geomichelon/homebrew-tap`, publish approved release/formula and validate the public install on a clean Mac.
 - [ ] Validate authenticated Datadog and Langfuse contracts against approved staging data; validate real Claude Code and Codex model turns.
 - [ ] Complete a real before/after pilot and owner release approval; publish checksummed GitHub assets and Homebrew formula only after release gates.
 
