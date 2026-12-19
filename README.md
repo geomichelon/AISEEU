@@ -24,6 +24,10 @@ LangChain/LangGraph use the existing OpenTelemetry path; owner-reviewed LangSmit
 
 The review-only `aiseeu billing reconcile` command reads a customer-provided, projected standard billing export and compares it with local catalog estimates for a selected provider and usage window. Billed export totals, credits, net and estimates remain separate; numerical variance requires explicit comparability confirmation and complete known-cost coverage. See [BigQuery Billing](docs/development/BIGQUERY_BILLING.md). No automatic cloud access, final-invoice claim, per-attempt allocation or MCP billing tools in this increment.
 
+### OpenAI Costs and Completions Usage (experimental)
+
+Project-scoped OpenAI Costs and Completions Usage pages can be normalized offline or through explicitly authorized read-only extraction, then analyzed with `aiseeu billing reconcile-openai`. The Rust report keeps provider-reported line-item costs and model usage separate from local estimates and attempts. See [OpenAI Billing](docs/development/OPENAI_BILLING.md) for private setup, credentials and scope restrictions. Authenticated staging validation and MCP exposure remain open.
+
 ### Try the foundation (synthetic only)
 
 ```sh

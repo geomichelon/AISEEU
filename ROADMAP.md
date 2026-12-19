@@ -8,7 +8,8 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Validate LangChain/LangGraph direct OpenTelemetry setup in a real staging workload without requiring LangSmith.
 - [ ] Add authenticated read-only LangSmith and LiteLLM API connectors against reviewed current contracts.
 - [ ] Verify the initial offline Google Cloud Billing / BigQuery aggregate reconciliation CLI, reviewed query template and synthetic CI ([contract](docs/development/BIGQUERY_BILLING.md)); validate real approved Archmazing scope, windows, price basis and coverage separately.
-- [ ] Add authenticated read-only billing extraction, aggregate evidence through MCP, then OpenAI usage/cost and AWS CUR; keep billed amounts separate from estimated per-attempt attribution.
+- [ ] Verify the OpenAI Costs/Completions Usage projection, optional GET-only extractor, Rust reconciliation and synthetic CI ([contract](docs/development/OPENAI_BILLING.md)); real authorized project staging remains separate.
+- [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP; next Anthropic, Replicate and AWS CUR/Bedrock. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
 
 ## Integrated alpha.2 candidate

@@ -21,6 +21,7 @@ mod discovery;
 mod external_import;
 mod instrumentation;
 mod onboarding;
+mod openai_billing;
 mod source_adapters;
 mod source_cost;
 
@@ -39,6 +40,7 @@ Project onboarding: init [--project ID]; doctor; configure --callsite ID --file 
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
 External telemetry: import telemetry --project ID --revision SHA --db PATH --file PATH [--apply]\n\
 Billing: billing reconcile --file PATH --project ID --revision SHA --db PATH --catalog PATH --provider ID --cloud-project ID --service ID [--confirm-comparable-scope]\n\
+Billing: billing reconcile-openai --file PATH --project ID --revision SHA --db PATH --catalog PATH --openai-project ID [--confirm-comparable-scope]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
