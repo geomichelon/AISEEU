@@ -229,6 +229,13 @@ def main():
         run("instrument", "--preview", "--language", "kotlin", cwd=advisor_repo, ok=False)
         run("instrument", "--preview", "--file", "bad.py", cwd=advisor_repo, ok=False)
         run("instrument", "--preview", "--file", "blocked.ts", cwd=advisor_repo, ok=False)
+        ast_raw = run("instrument", "--preview", "--syntax", "tree-sitter", "--file", "gateway.py", "--format", "json", cwd=advisor_repo).stdout
+        ast = json.loads(ast_raw)
+        assert ast["non_go_syntax"] == "tree-sitter"
+        assert len(ast["sites"]) == 1
+        assert ast["sites"][0]["inspection_mode"] == "tree_sitter_review"
+        assert ast["sites"][0]["same_block_hints"] is None
+        assert "secret-" not in ast_raw
         inventory = json.loads(run("discover", "--format", "json", cwd=advisor_repo).stdout)
         assert set(inventory["instrumentation_languages"]) == languages
         assert git(advisor_repo, "status", "--porcelain") == dirty_status

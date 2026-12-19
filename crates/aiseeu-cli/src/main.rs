@@ -31,7 +31,7 @@ analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PA
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
-Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--file REL ...]\n\
+Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--syntax lexical|tree-sitter] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";

@@ -4,6 +4,8 @@ Status: alpha implementation in development; checked items identify verified dev
 
 ## Multilingual instrumentation increment
 
+- [ ] Verify optional Tree-sitter invocation preview for Python, TypeScript, JavaScript, Java, Swift and C# on all distribution targets; retain conservative review semantics and validate per-language correlation before enabling it.
+
 - [ ] Validate the language-neutral adapter registry and conservative Python, TypeScript/JavaScript, Java, Swift and C# lexical preview adapters; see [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
 - [ ] Expand non-Go structural parsing, provider binding, retry/timeout evidence and end-to-end correlation against approved real applications. Preview hints are not source correlation.
 
