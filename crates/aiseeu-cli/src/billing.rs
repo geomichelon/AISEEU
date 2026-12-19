@@ -72,6 +72,9 @@ fn parse_row(value: &Value) -> Result<BillingRow, String> {
 }
 
 pub fn dispatch(args: &[String]) -> Result<(), String> {
+    if args.first().map(String::as_str) == Some("reconcile-anthropic") {
+        return super::anthropic_billing::dispatch(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("reconcile-openai") {
         return super::openai_billing::dispatch(&args[1..]);
     }

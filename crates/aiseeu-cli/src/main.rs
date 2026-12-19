@@ -16,7 +16,9 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+mod anthropic_billing;
 mod billing;
+mod billing_projection;
 mod discovery;
 mod external_import;
 mod instrumentation;
@@ -41,6 +43,7 @@ Configured project: scan; analyze; report --format json|markdown; ingest serve [
 External telemetry: import telemetry --project ID --revision SHA --db PATH --file PATH [--apply]\n\
 Billing: billing reconcile --file PATH --project ID --revision SHA --db PATH --catalog PATH --provider ID --cloud-project ID --service ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-openai --file PATH --project ID --revision SHA --db PATH --catalog PATH --openai-project ID [--confirm-comparable-scope]\n\
+Billing: billing reconcile-anthropic --file PATH --project ID --revision SHA --db PATH --catalog PATH --workspace ID [--confirm-comparable-scope]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
