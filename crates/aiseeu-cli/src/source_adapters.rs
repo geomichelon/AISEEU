@@ -10,11 +10,17 @@ use std::path::Path;
 
 pub(super) struct SourceAdapters<'a> {
     root: &'a Path,
+    structural: bool,
 }
 
 impl<'a> SourceAdapters<'a> {
     pub fn new(root: &'a Path) -> Self {
-        Self { root }
+        Self { root, structural: false }
+    }
+
+    pub fn with_structural(mut self, enabled: bool) -> Self {
+        self.structural = enabled;
+        self
     }
 }
 
@@ -57,6 +63,10 @@ impl InstrumentationSource for SourceAdapters<'_> {
         }
         let code = git(self.root, &["cat-file", "blob", blob], MAX_SOURCE_BYTES)
             .map_err(|_| unavailable())?;
-        inspect(language, file, blob, &code)
+        if self.structural {
+            aiseeu_infrastructure::structural_instrumentation::inspect(language, file, blob, &code)
+        } else {
+            inspect(language, file, blob, &code)
+        }
     }
 }

@@ -93,9 +93,10 @@ fn paths(
 
 pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
     if args.first().is_none_or(|arg| arg != "--preview") {
-        return Err("usage: aiseeu instrument --preview [--format markdown|json] [--language go|python|typescript|javascript|java|swift|csharp] [--file REL ...]; no --apply is implemented".into());
+        return Err("usage: aiseeu instrument --preview [--format markdown|json] [--syntax lexical|tree-sitter] [--language go|python|typescript|javascript|java|swift|csharp] [--file REL ...]; no --apply is implemented".into());
     }
     let mut format = None;
+    let mut syntax = None;
     let mut language_filter = None;
     let mut requested = Vec::new();
     for pair in args[1..].chunks(2) {
@@ -106,6 +107,9 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
                     && matches!(value.as_str(), "markdown" | "json") =>
             {
                 format = Some(value.as_str());
+            }
+            [flag, value] if flag == "--syntax" && syntax.is_none() && matches!(value.as_str(), "lexical" | "tree-sitter") => {
+                syntax = Some(value.as_str());
             }
             [flag, value] if flag == "--language" && language_filter.is_none() => {
                 language_filter =
@@ -140,7 +144,8 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         project: "instrumentation-preview".into(),
         revision: revision.clone(),
     };
-    let source = SourceAdapters::new(&root);
+    let use_ast = syntax == Some("tree-sitter");
+    let source = SourceAdapters::new(&root).with_structural(use_ast);
     let mut sites = Vec::new();
     let mut scanned = Vec::new();
     let mut blocked = Vec::new();
@@ -171,7 +176,7 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
             let structural = site.language == SourceLanguage::Go;
             json!({
                 "language": site.language.label(),
-                "inspection_mode": if structural { "go_tree_sitter" } else { "conservative_lexical" },
+                "inspection_mode": if structural { "go_tree_sitter" } else if use_ast { "tree_sitter_review" } else { "conservative_lexical" },
                 "language_guidance": language_guidance(site.language),
                 "file": site.relative_path,
                 "blob": site.blob,
@@ -201,6 +206,7 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         "schema": "aiseeu.instrumentation-plan.v1",
         "revision": revision,
         "mode": "preview_only",
+        "non_go_syntax": if use_ast { "tree-sitter" } else { "lexical" },
         "coverage": {
             "scope": if explicit { "explicit_files" } else if language_filter == Some(SourceLanguage::Go) { "bounded_committed_go_tree" } else { "bounded_committed_supported_tree" },
             "language_filter": language_filter.map(SourceLanguage::label),
@@ -217,7 +223,7 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         "required_attributes": REQUIRED_KEYS,
         "optional_attributes": OPTIONAL_KEYS,
         "agent_instructions": INSTRUCTIONS,
-        "limitations": "Go structural hints; other languages are conservative single-line lexical selectors only (no marker, retry, attribute or block analysis). No type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or proof of missing instrumentation. Only Go supports source correlation. Review scope and marker uniqueness. No writes, no model calls, no network.",
+        "limitations": "Go structural hints; other languages use lexical or opt-in Tree-sitter invocation hints (no marker, retry, attribute or block analysis). No type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or proof of missing instrumentation. Only Go supports source correlation. Review scope and marker uniqueness. No writes, no model calls, no network.",
     });
     if head(&root)? != revision {
         return Err("HEAD changed during instrumentation preview; retry".into());

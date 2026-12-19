@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Multilingual structural preview (development increment)
+
+Opt into native syntax inspection with `aiseeu instrument --preview --syntax tree-sitter --language python`. Non-Go candidates are still review-only; Go remains the sole retry-cost correlation rule. See [Structural Instrumentation](docs/development/STRUCTURAL_INSTRUMENTATION.md).
+
 ### Multilingual assisted instrumentation (development increment)
 
 Use `aiseeu instrument --preview --language python` (or go, typescript, javascript, java, swift, csharp). The Go Tree-sitter parser remains the only source-correlation adapter; new lexical adapters supply committed invocation-location review hints and language-specific agent instructions, not runtime or structural verification. See [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
