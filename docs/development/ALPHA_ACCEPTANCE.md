@@ -1,4 +1,4 @@
-# Alpha acceptance protocol — v0.1.0-alpha.1
+# Alpha acceptance protocol — v0.1.0-alpha.2
 
 **Status: procedure ready for execution; not a release sign-off.** This protocol
 separates deterministic evidence, official CLI transport, authenticated model

@@ -40,7 +40,7 @@ To render the proposed formula (macOS arm64 only):
 
 ```sh
 python3 scripts/render_homebrew.py \
-  --archive /tmp/aiseeu-dist/aiseeu-0.1.0-alpha.1-aarch64-apple-darwin.tar.gz \
+  --archive /tmp/aiseeu-dist/aiseeu-0.1.0-alpha.2-aarch64-apple-darwin.tar.gz \
   --output /tmp/aiseeu-dist/aiseeu.rb
 ```
 
@@ -55,7 +55,7 @@ See [provenance and native evidence](PROVENANCE.md) for the manual attestation g
 1. Review dependency licenses/notices, vulnerabilities, privacy and signing
    and approve the exact source commit. Validate authenticated agent sessions
    and the real pilot. Build on the approved release commit, re-run all checks.
-2. Create the approved tag `v0.1.0-alpha.1` and GitHub pre-release with exact
+2. Create the approved tag `v0.1.0-alpha.2` and GitHub pre-release with exact
    native archives, checksums, complete license notices, provenance and release notes.
 3. Create a dedicated tap repository, proposed `geomichelon/homebrew-aiseeu`,
    place the verified formula at `Formula/aiseeu.rb`, and test installation from

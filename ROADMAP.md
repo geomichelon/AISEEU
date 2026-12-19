@@ -2,6 +2,13 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Integrated alpha.2 candidate
+
+- [x] Consolidate candidate source, multilingual analysis, external telemetry import and approval-gated instrumentation workflow in one review branch.
+- [ ] Verify combined CI and native distribution on the exact candidate.
+- [ ] Validate authenticated Datadog and Langfuse contracts against approved staging data; validate real Claude Code and Codex model turns.
+- [ ] Complete a real before/after pilot and owner release approval; publish checksummed GitHub assets and Homebrew formula only after release gates.
+
 ## Multilingual instrumentation increment
 
 - [ ] Verify source-cost report across explicit reviewed markers; link runtime attempts, latency and estimated cost to a committed location. Retry/timeout policy location and MCP exposure for non-Go reports remain separate gates.
