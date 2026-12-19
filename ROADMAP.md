@@ -4,6 +4,8 @@ Status: alpha implementation in development; checked items identify verified dev
 
 ## Multilingual instrumentation increment
 
+- [ ] Verify source-cost report across explicit reviewed markers; link runtime attempts, latency and estimated cost to a committed location. Retry/timeout policy location and MCP exposure for non-Go reports remain separate gates.
+
 - [ ] Verify optional Tree-sitter invocation preview for Python, TypeScript, JavaScript, Java, Swift and C# on all distribution targets; retain conservative review semantics and validate per-language correlation before enabling it.
 
 - [ ] Validate the language-neutral adapter registry and conservative Python, TypeScript/JavaScript, Java, Swift and C# lexical preview adapters; see [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).

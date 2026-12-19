@@ -68,6 +68,7 @@ jobs:
           python3 tests/smoke_otlp.py
           python3 tests/smoke_code.py
           python3 tests/smoke_onboarding.py
+          python3 tests/smoke_source_cost.py
           fixture="$RUNNER_TEMP/aiseeu-acceptance-fixture"
           python3 tests/prepare_acceptance.py prepare --binary "$AISEEU_TEST_BINARY" --output "$fixture"
           python3 tests/prepare_acceptance.py verify --binary "$AISEEU_TEST_BINARY" --output "$fixture"

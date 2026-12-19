@@ -17,7 +17,7 @@ const INSTRUCTIONS: &[&str] = &[
     "Inspect only the selected committed file and invocation. Recheck HEAD and the cited blob before edits; obtain owner approval for a minimal staging-only diff.",
     "Verify actual provider types, retry/timeout logic and existing tracer/exporter wiring; syntax hints do not prove identity, absence, or correct span lifecycle.",
     "Preserve the existing business logic, retry counts, timeouts, cancellation and error behavior. Never add retries just to satisfy the scanner.",
-    "For a confirmed provider invocation, reuse a reviewed stable callsite ID. Only Go has a supported source-correlation marker; add // aiseeu:callsite ID only when the Go rule matches unambiguously. Other languages are review-only candidates, not source-correlated findings.",
+    "For a confirmed provider invocation, reuse a reviewed stable callsite ID. Use the Go marker only when its structural rule matches. In opt-in Tree-sitter languages, a reviewed standalone # or // aiseeu:callsite ID immediately before a single supported invocation can feed report source-cost, not a retry-policy finding.",
     "Emit one span per actual provider attempt. Use a stable pseudonymous operation ID across retries, unique attempt IDs, explicit retry parent and observed outcome; use the actual deployed full Git SHA and configured project ID.",
     "Reuse the existing OpenTelemetry tracer. Start before the attempt, pass its context if safe, and end on every outcome. Do not defer span end inside a retry loop until the whole function returns.",
     "Supply observed provider/model, usage and approved billing profile only when known. Omit unknowns rather than inventing counts or prices. Never emit prompts, responses, images, customer identifiers, secrets, status messages or arbitrary payloads.",
@@ -227,7 +227,7 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
         "required_attributes": REQUIRED_KEYS,
         "optional_attributes": OPTIONAL_KEYS,
         "agent_instructions": INSTRUCTIONS,
-        "limitations": "Go structural hints; other languages use lexical or opt-in Tree-sitter invocation hints (no marker, retry, attribute or block analysis). No type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or proof of missing instrumentation. Only Go supports source correlation. Review scope and marker uniqueness. No writes, no model calls, no network.",
+        "limitations": "Go structural hints; other languages use lexical or opt-in Tree-sitter invocation hints (no retry, attribute or block analysis). No type resolution, alias resolution, control/data flow, span binding, runtime validation, complete provider discovery, or proof of missing instrumentation. Only Go supports retry-policy correlation. The opt-in marked source-cost report can connect explicit non-Go markers to runtime without policy attribution. Review scope and marker uniqueness. No writes, no model calls, no network.",
     });
     if head(&root)? != revision {
         return Err("HEAD changed during instrumentation preview; retry".into());

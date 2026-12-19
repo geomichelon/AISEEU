@@ -33,9 +33,13 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Marked multilingual source-cost report (experimental)
+
+`aiseeu report source-cost` joins a unique reviewed marker in a committed source file with exact-revision telemetry, latency and catalog estimates, without claiming the retry policy or savings. See [Multilingual Source Cost](docs/development/MULTILINGUAL_SOURCE_COST.md).
+
 ### Multilingual structural preview (development increment)
 
-Opt into native syntax inspection with `aiseeu instrument --preview --syntax tree-sitter --language python`. Non-Go candidates are still review-only; Go remains the sole retry-cost correlation rule. See [Structural Instrumentation](docs/development/STRUCTURAL_INSTRUMENTATION.md).
+Opt into native syntax inspection with `aiseeu instrument --preview --syntax tree-sitter --language python`. Unmarked non-Go candidates are review-only; the separate marked source-cost report connects location to runtime, and Go remains the sole retry-policy correlation rule. See [Structural Instrumentation](docs/development/STRUCTURAL_INSTRUMENTATION.md).
 
 ### Multilingual assisted instrumentation (development increment)
 
