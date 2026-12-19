@@ -24,3 +24,5 @@ aiseeu-domain.workspace = true
 
 aiseeu-report.workspace = true
 aiseeu-mcp.workspace = true
+
+serde_json.workspace = true

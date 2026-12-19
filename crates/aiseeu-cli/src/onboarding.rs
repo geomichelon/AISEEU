@@ -33,7 +33,7 @@ fn fail(message: &str) -> String {
     message.to_owned()
 }
 
-fn git(root: &Path, args: &[&str], limit: usize) -> Result<String, String> {
+pub(super) fn git(root: &Path, args: &[&str], limit: usize) -> Result<String, String> {
     let mut cmd = Command::new("git");
     for (key, _) in std::env::vars_os().filter(|(key, _)| key.to_string_lossy().starts_with("GIT_"))
     {
@@ -75,7 +75,7 @@ fn git(root: &Path, args: &[&str], limit: usize) -> Result<String, String> {
     String::from_utf8(data).map_err(|_| fail("Git output is not UTF-8"))
 }
 
-fn repo_root(path: &Path) -> Result<PathBuf, String> {
+pub(super) fn repo_root(path: &Path) -> Result<PathBuf, String> {
     let root = git(path, &["rev-parse", "--show-toplevel"], 4096)?;
     let root = root
         .strip_suffix('\n')
@@ -86,7 +86,7 @@ fn repo_root(path: &Path) -> Result<PathBuf, String> {
     fs::canonicalize(root).map_err(|_| fail("repository unavailable"))
 }
 
-fn head(root: &Path) -> Result<String, String> {
+pub(super) fn head(root: &Path) -> Result<String, String> {
     let revision = git(root, &["rev-parse", "--verify", "HEAD^{commit}"], 128)?;
     let revision = revision.trim_end();
     if !full_oid(revision) {
@@ -349,9 +349,12 @@ fn discover(root: &Path, revision: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn init(cwd: &Path, supplied: Option<&str>) -> Result<(), String> {
+fn init(cwd: &Path, supplied: Option<&str>, expected: Option<&str>) -> Result<(), String> {
     let root = repo_root(cwd)?;
     let revision = head(&root)?;
+    if expected.is_some_and(|sha| sha != revision) {
+        return Err(fail("HEAD changed since discovery; no workspace created"));
+    }
     let name = supplied
         .or_else(|| root.file_name()?.to_str())
         .filter(|s| valid_identifier(s))
@@ -577,13 +580,60 @@ fn integration(project: &Project, client: &str, apply: bool) -> Result<(), Strin
     Ok(())
 }
 
+fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
+    let plan = super::discovery::inspect(cwd)?;
+    let project = name
+        .or_else(|| plan.root.file_name()?.to_str())
+        .filter(|id| valid_identifier(id))
+        .ok_or_else(|| fail("use aiseeu onboard --project ID with a valid identifier"))?;
+    plan.render("text");
+    println!("Proposed project: {project}");
+    if !apply {
+        println!("Dry run only; review the plan before using --apply.");
+        return Ok(());
+    }
+    init(&plan.root, Some(project), Some(&plan.revision))?;
+    if let Some((callsite, file)) = plan.selection {
+        let project = Project::load(&plan.root)?;
+        if project.scope.revision != plan.revision {
+            return Err(fail("workspace revision changed; review before configuration"));
+        }
+        configure(&plan.root, &callsite, &["--file".into(), file])?;
+    } else {
+        println!("Workspace initialized; source selection requires owner review.");
+    }
+    println!("Pricing and runtime evidence still require owner setup. Run aiseeu doctor.");
+    Ok(())
+}
+
 pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
     let cwd = || std::env::current_dir().map_err(|_| fail("working directory unavailable"));
     let current = || cwd().and_then(|p| Project::load(&p));
     match args {
-        [a] if a == "init" => Some(cwd().and_then(|p| init(&p, None))),
+        [a] if a == "discover" => Some(cwd().and_then(|p| {
+            super::discovery::inspect(&p).map(|d| d.render("text"))
+        })),
+        [a, flag, format]
+            if a == "discover" && flag == "--format"
+                && matches!(format.as_str(), "text" | "json") =>
+        {
+            Some(cwd().and_then(|p| super::discovery::inspect(&p).map(|d| d.render(format))))
+        }
+        [a] if a == "onboard" => Some(cwd().and_then(|p| onboard(&p, None, false))),
+        [a, flag] if a == "onboard" && flag == "--apply" => {
+            Some(cwd().and_then(|p| onboard(&p, None, true)))
+        }
+        [a, flag, name] if a == "onboard" && flag == "--project" => {
+            Some(cwd().and_then(|p| onboard(&p, Some(name), false)))
+        }
+        [a, flag, name, apply]
+            if a == "onboard" && flag == "--project" && apply == "--apply" =>
+        {
+            Some(cwd().and_then(|p| onboard(&p, Some(name), true)))
+        }
+        [a] if a == "init" => Some(cwd().and_then(|p| init(&p, None, None))),
         [a, flag, name] if a == "init" && flag == "--project" => {
-            Some(cwd().and_then(|p| init(&p, Some(name))))
+            Some(cwd().and_then(|p| init(&p, Some(name), None)))
         }
         [a, flag, callsite, files @ ..] if a == "configure" && flag == "--callsite" => {
             Some(cwd().and_then(|p| configure(&p, callsite, files)))

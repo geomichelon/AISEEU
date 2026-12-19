@@ -29,6 +29,7 @@ dependencies = [
  "aiseeu-mcp",
  "aiseeu-otlp",
  "aiseeu-report",
+ "serde_json",
 ]
 
 [[package]]

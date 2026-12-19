@@ -2,6 +2,11 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Existing-project adoption increment
+
+- [ ] Validate the new read-only discovery and dry-run/apply onboarding path on CI, including strict coverage, provider dependency hints, safe source selection and no overwrite. See [Discovery & Onboarding](docs/development/DISCOVERY_ONBOARDING.md).
+- [ ] Validate real Archmazing staging compatibility and expand rules based on observed gaps rather than inferring runtime instrumentation.
+
 ## Strategy: one complete finding; standalone and interoperable
 
 Each increment must demonstrate an end-to-end engineering decision: collect evidence, attribute cost/behavior, connect to the correct source revision, explain a finding and validate the impact. An additional isolated engine is not sufficient for release. Focus first on Archmazing's Go-based workload and existing OpenTelemetry instrumentation, after verifying availability and authorization.

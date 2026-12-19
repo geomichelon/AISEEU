@@ -16,6 +16,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
+mod discovery;
 mod onboarding;
 
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
@@ -27,6 +28,7 @@ code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go .
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+Discovery: discover [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
