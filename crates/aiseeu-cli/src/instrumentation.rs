@@ -1,9 +1,12 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Revision-pinned local instrumentation plan. No writes or client invocation.
 
-use super::{onboarding::{git, head, repo_root}, source_adapters::SourceAdapters};
-use aiseeu_application::{
-    instrumentation::{InstrumentationSource, MAX_FILES, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS, review},
+use super::{
+    onboarding::{git, head, repo_root},
+    source_adapters::SourceAdapters,
+};
+use aiseeu_application::instrumentation::{
+    InstrumentationSource, MAX_FILES, MAX_SITES, OPTIONAL_KEYS, REQUIRED_KEYS, review,
 };
 use aiseeu_domain::{Scope, SourceLanguage, valid_relative_path};
 use serde_json::{Value, json};
@@ -25,16 +28,32 @@ const INSTRUCTIONS: &[&str] = &[
 
 fn language_guidance(language: SourceLanguage) -> &'static str {
     match language {
-        SourceLanguage::Go => "Review the existing context and attempt-local span lifecycle; only the supported Go marker rule can correlate with source.",
-        SourceLanguage::Python => "Reuse the existing OpenTelemetry tracer and context manager; preserve sync/async behavior and close spans per attempt.",
-        SourceLanguage::TypeScript | SourceLanguage::JavaScript => "Reuse the existing Node/browser telemetry context as appropriate; preserve await and ensure spans end in the attempt's error/finally path.",
-        SourceLanguage::Java => "Reuse the existing tracer and context scope; close scopes and spans on every attempt outcome without altering exception propagation.",
-        SourceLanguage::Swift => "Reuse the existing tracing integration, preserve async task context and cancellation, and end the span at the attempt boundary.",
-        SourceLanguage::CSharp => "Reuse the existing ActivitySource or tracer; preserve async context and cancellation, and dispose/end the attempt activity on all paths.",
+        SourceLanguage::Go => {
+            "Review the existing context and attempt-local span lifecycle; only the supported Go marker rule can correlate with source."
+        }
+        SourceLanguage::Python => {
+            "Reuse the existing OpenTelemetry tracer and context manager; preserve sync/async behavior and close spans per attempt."
+        }
+        SourceLanguage::TypeScript | SourceLanguage::JavaScript => {
+            "Reuse the existing Node/browser telemetry context as appropriate; preserve await and ensure spans end in the attempt's error/finally path."
+        }
+        SourceLanguage::Java => {
+            "Reuse the existing tracer and context scope; close scopes and spans on every attempt outcome without altering exception propagation."
+        }
+        SourceLanguage::Swift => {
+            "Reuse the existing tracing integration, preserve async task context and cancellation, and end the span at the attempt boundary."
+        }
+        SourceLanguage::CSharp => {
+            "Reuse the existing ActivitySource or tracer; preserve async context and cancellation, and dispose/end the attempt activity on all paths."
+        }
     }
 }
 
-fn paths(root: &Path, revision: &str, filter: Option<SourceLanguage>) -> Result<(Vec<String>, usize), String> {
+fn paths(
+    root: &Path,
+    revision: &str,
+    filter: Option<SourceLanguage>,
+) -> Result<(Vec<String>, usize), String> {
     let tree = git(root, &["ls-tree", "-r", "-z", revision], MAX_TREE)?;
     let mut files = Vec::new();
     let mut skipped = 0;
@@ -44,7 +63,8 @@ fn paths(root: &Path, revision: &str, filter: Option<SourceLanguage>) -> Result<
             // JSX/TSX are recognized but unsupported; include them in
             // partial coverage for the corresponding language.
             if (path.ends_with(".tsx") && filter.is_none_or(|l| l == SourceLanguage::TypeScript))
-                || (path.ends_with(".jsx") && filter.is_none_or(|l| l == SourceLanguage::JavaScript))
+                || (path.ends_with(".jsx")
+                    && filter.is_none_or(|l| l == SourceLanguage::JavaScript))
             {
                 skipped += 1;
             }
@@ -88,7 +108,8 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
                 format = Some(value.as_str());
             }
             [flag, value] if flag == "--language" && language_filter.is_none() => {
-                language_filter = Some(SourceLanguage::from_label(value).ok_or("unsupported language")?);
+                language_filter =
+                    Some(SourceLanguage::from_label(value).ok_or("unsupported language")?);
             }
             [flag, value] if flag == "--file" => requested.push(value.clone()),
             _ => return Err("invalid instrumentation preview options".into()),
@@ -96,9 +117,11 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
     }
     if requested.len() > MAX_FILES
         || requested.iter().collect::<BTreeSet<_>>().len() != requested.len()
-        || requested
-            .iter()
-            .any(|file| !valid_relative_path(file) || SourceLanguage::from_path(file).is_none_or(|language| language_filter.is_some_and(|filter| filter != language)))
+        || requested.iter().any(|file| {
+            !valid_relative_path(file)
+                || SourceLanguage::from_path(file)
+                    .is_none_or(|language| language_filter.is_some_and(|filter| filter != language))
+        })
     {
         return Err("select up to 16 unique supported committed relative paths matching the language filter".into());
     }
@@ -221,7 +244,10 @@ fn render(report: &Value) {
             "## {}:{} — {}",
             site["file"], site["line"], site["selector"]
         );
-        println!("- Language: {}; inspection: {}", site["language"], site["inspection_mode"]);
+        println!(
+            "- Language: {}; inspection: {}",
+            site["language"], site["inspection_mode"]
+        );
         println!("- Blob: {}", site["blob"]);
         println!("- Action: {}", site["action"]);
         println!(
@@ -237,7 +263,10 @@ fn render(report: &Value) {
             "- Required attribute hints not seen: {}",
             site["required_key_hints_not_seen"]
         );
-        println!("- Language guidance: {}", site["language_guidance"].as_str().unwrap_or("")); 
+        println!(
+            "- Language guidance: {}",
+            site["language_guidance"].as_str().unwrap_or("")
+        );
         println!("- Runtime instrumentation: unknown.");
     }
     println!();

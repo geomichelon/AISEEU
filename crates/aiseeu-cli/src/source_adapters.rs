@@ -33,8 +33,8 @@ impl InstrumentationSource for SourceAdapters<'_> {
         if language == SourceLanguage::Go {
             return GitGoSource::new(self.root).invocation_hints(scope, file);
         }
-        let commit_type = git(self.root, &["cat-file", "-t", &scope.revision], 32)
-            .map_err(|_| unavailable())?;
+        let commit_type =
+            git(self.root, &["cat-file", "-t", &scope.revision], 32).map_err(|_| unavailable())?;
         if commit_type != "commit\n" {
             return Err(unavailable());
         }

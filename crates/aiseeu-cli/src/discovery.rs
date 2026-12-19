@@ -245,7 +245,10 @@ impl Discovery {
         println!("AISeeU — committed project discovery (read-only)");
         println!("Revision: {}", self.revision);
         println!("Languages: {}", self.report["languages"]);
-        println!("Instrumentation language candidates: {}", self.report["instrumentation_languages"]);
+        println!(
+            "Instrumentation language candidates: {}",
+            self.report["instrumentation_languages"]
+        );
         for hint in self.report["integrations"].as_array().into_iter().flatten() {
             println!(
                 "Dependency hint: {} / {} ({})",

@@ -11,30 +11,66 @@ const MAX_TOKENS: usize = 100_000;
 type Rule = (&'static str, &'static [&'static str]);
 
 const PYTHON: &[Rule] = &[
-    ("chat.completions.create", &[".", "chat", ".", "completions", ".", "create", "("]),
+    (
+        "chat.completions.create",
+        &[".", "chat", ".", "completions", ".", "create", "("],
+    ),
     ("responses.create", &[".", "responses", ".", "create", "("]),
     ("messages.create", &[".", "messages", ".", "create", "("]),
     ("images.generate", &[".", "images", ".", "generate", "("]),
     ("generate_content", &[".", "generate_content", "("]),
-    ("generate_content_async", &[".", "generate_content_async", "("]),
+    (
+        "generate_content_async",
+        &[".", "generate_content_async", "("],
+    ),
     ("generate_images", &[".", "generate_images", "("]),
     ("replicate.run", &["replicate", ".", "run", "("]),
-    ("predictions.create", &[".", "predictions", ".", "create", "("]),
+    (
+        "predictions.create",
+        &[".", "predictions", ".", "create", "("],
+    ),
 ];
 const SCRIPT: &[Rule] = &[
-    ("chat.completions.create", &[".", "chat", ".", "completions", ".", "create", "("]),
+    (
+        "chat.completions.create",
+        &[".", "chat", ".", "completions", ".", "create", "("],
+    ),
     ("responses.create", &[".", "responses", ".", "create", "("]),
     ("messages.create", &[".", "messages", ".", "create", "("]),
     ("images.generate", &[".", "images", ".", "generate", "("]),
     ("generateContent", &[".", "generateContent", "("]),
     ("generateImages", &[".", "generateImages", "("]),
     ("replicate.run", &["replicate", ".", "run", "("]),
-    ("predictions.create", &[".", "predictions", ".", "create", "("]),
+    (
+        "predictions.create",
+        &[".", "predictions", ".", "create", "("],
+    ),
 ];
 const JAVA: &[Rule] = &[
-    ("chat().completions().create", &[".", "chat", "(", ")", ".", "completions", "(", ")", ".", "create", "("]),
-    ("responses().create", &[".", "responses", "(", ")", ".", "create", "("]),
-    ("messages().create", &[".", "messages", "(", ")", ".", "create", "("]),
+    (
+        "chat().completions().create",
+        &[
+            ".",
+            "chat",
+            "(",
+            ")",
+            ".",
+            "completions",
+            "(",
+            ")",
+            ".",
+            "create",
+            "(",
+        ],
+    ),
+    (
+        "responses().create",
+        &[".", "responses", "(", ")", ".", "create", "("],
+    ),
+    (
+        "messages().create",
+        &[".", "messages", "(", ")", ".", "create", "("],
+    ),
     ("generateContent", &[".", "generateContent", "("]),
     ("generateContentAsync", &[".", "generateContentAsync", "("]),
     ("generateImages", &[".", "generateImages", "("]),
@@ -44,19 +80,31 @@ const SWIFT: &[Rule] = &[
     ("generateContent", &[".", "generateContent", "("]),
     ("generateImages", &[".", "generateImages", "("]),
     ("createChatCompletion", &[".", "createChatCompletion", "("]),
-    ("chat.completions.create", &[".", "chat", ".", "completions", ".", "create", "("]),
+    (
+        "chat.completions.create",
+        &[".", "chat", ".", "completions", ".", "create", "("],
+    ),
     ("responses.create", &[".", "responses", ".", "create", "("]),
 ];
 const CSHARP: &[Rule] = &[
     ("CompleteChat", &[".", "CompleteChat", "("]),
     ("CompleteChatAsync", &[".", "CompleteChatAsync", "("]),
-    ("CompleteChatStreaming", &[".", "CompleteChatStreaming", "("]),
-    ("CompleteChatStreamingAsync", &[".", "CompleteChatStreamingAsync", "("]),
+    (
+        "CompleteChatStreaming",
+        &[".", "CompleteChatStreaming", "("],
+    ),
+    (
+        "CompleteChatStreamingAsync",
+        &[".", "CompleteChatStreamingAsync", "("],
+    ),
     ("GenerateContent", &[".", "GenerateContent", "("]),
     ("GenerateContentAsync", &[".", "GenerateContentAsync", "("]),
     ("GenerateImage", &[".", "GenerateImage", "("]),
     ("GenerateImageAsync", &[".", "GenerateImageAsync", "("]),
-    ("Messages.CreateAsync", &[".", "Messages", ".", "CreateAsync", "("]),
+    (
+        "Messages.CreateAsync",
+        &[".", "Messages", ".", "CreateAsync", "("],
+    ),
 ];
 
 #[derive(Clone, Copy)]
@@ -70,7 +118,10 @@ fn invalid() -> EvidenceError {
 }
 
 fn script(language: SourceLanguage) -> bool {
-    matches!(language, SourceLanguage::TypeScript | SourceLanguage::JavaScript)
+    matches!(
+        language,
+        SourceLanguage::TypeScript | SourceLanguage::JavaScript
+    )
 }
 
 fn identifier_byte(byte: u8) -> bool {
@@ -91,7 +142,15 @@ fn quoted(
     if triple && language == SourceLanguage::CSharp {
         return Err(invalid());
     }
-    let width = if triple && matches!(language, SourceLanguage::Python | SourceLanguage::Java | SourceLanguage::Swift) { 3 } else { 1 };
+    let width = if triple
+        && matches!(
+            language,
+            SourceLanguage::Python | SourceLanguage::Java | SourceLanguage::Swift
+        ) {
+        3
+    } else {
+        1
+    };
     let mut i = start + width;
     while i < bytes.len() {
         let byte = bytes[i];
@@ -186,9 +245,7 @@ fn tokens(code: &str, language: SourceLanguage) -> Result<Vec<Token<'_>>, Eviden
         if language == SourceLanguage::Java && ch == b'\\' && next == Some(b'u') {
             return Err(invalid());
         }
-        if language == SourceLanguage::Swift && ch == b'#'
-            && matches!(next, Some(b'#' | b'"'))
-        {
+        if language == SourceLanguage::Swift && ch == b'#' && matches!(next, Some(b'#' | b'"')) {
             return Err(invalid());
         }
         if language == SourceLanguage::CSharp
@@ -209,8 +266,17 @@ fn tokens(code: &str, language: SourceLanguage) -> Result<Vec<Token<'_>>, Eviden
                     return Err(invalid());
                 }
             }
-            i = quoted(bytes, i + if verbatim { 1 } else { 0 }, &mut line, language, verbatim)?;
-            out.push(Token { value: "", line: original });
+            i = quoted(
+                bytes,
+                i + if verbatim { 1 } else { 0 },
+                &mut line,
+                language,
+                verbatim,
+            )?;
+            out.push(Token {
+                value: "",
+                line: original,
+            });
             continue;
         }
         if identifier_byte(ch) {
@@ -219,7 +285,10 @@ fn tokens(code: &str, language: SourceLanguage) -> Result<Vec<Token<'_>>, Eviden
             while i < bytes.len() && identifier_byte(bytes[i]) {
                 i += 1;
             }
-            out.push(Token { value: &code[start..i], line });
+            out.push(Token {
+                value: &code[start..i],
+                line,
+            });
             continue;
         }
         let value = match ch {
@@ -309,12 +378,36 @@ mod tests {
     #[test]
     fn finds_supported_selectors_in_each_language() {
         for (path, code, expected) in [
-            ("gateway.py", "client.chat.completions.create(model=x)", "chat.completions.create"),
-            ("gateway.ts", "await client.responses.create({model})", "responses.create"),
-            ("gateway.js", "await client.messages.create({model})", "messages.create"),
-            ("gateway.java", "client.chat().completions().create(params);", "chat().completions().create"),
-            ("gateway.swift", "try await model.generateContent(input)", "generateContent"),
-            ("gateway.cs", "await client.CompleteChatAsync(messages);", "CompleteChatAsync"),
+            (
+                "gateway.py",
+                "client.chat.completions.create(model=x)",
+                "chat.completions.create",
+            ),
+            (
+                "gateway.ts",
+                "await client.responses.create({model})",
+                "responses.create",
+            ),
+            (
+                "gateway.js",
+                "await client.messages.create({model})",
+                "messages.create",
+            ),
+            (
+                "gateway.java",
+                "client.chat().completions().create(params);",
+                "chat().completions().create",
+            ),
+            (
+                "gateway.swift",
+                "try await model.generateContent(input)",
+                "generateContent",
+            ),
+            (
+                "gateway.cs",
+                "await client.CompleteChatAsync(messages);",
+                "CompleteChatAsync",
+            ),
         ] {
             let language = SourceLanguage::from_path(path).unwrap();
             let rows = inspect(language, path, BLOB, code).unwrap();
@@ -329,14 +422,32 @@ mod tests {
     #[test]
     fn excludes_strings_comments_and_generic_create() {
         for (path, code) in [
-            ("a.py", "# client.responses.create(x)\ns = '''client.responses.create(x)'''\nobj.create(x)"),
-            ("a.ts", "// client.responses.create(x)\nconst s = `client.responses.create(x)`; obj.create(x)"),
-            ("a.java", "/* client.generateContent(x) */ String s = \"client.generateContent(x)\";"),
-            ("a.swift", "/* /* nested */ model.generateContent(x) */ let s = \"model.generateContent(x)\""),
-            ("a.cs", "/* client.CompleteChat(x) */ var s = @\"client.CompleteChat(x)\";"),
+            (
+                "a.py",
+                "# client.responses.create(x)\ns = '''client.responses.create(x)'''\nobj.create(x)",
+            ),
+            (
+                "a.ts",
+                "// client.responses.create(x)\nconst s = `client.responses.create(x)`; obj.create(x)",
+            ),
+            (
+                "a.java",
+                "/* client.generateContent(x) */ String s = \"client.generateContent(x)\";",
+            ),
+            (
+                "a.swift",
+                "/* /* nested */ model.generateContent(x) */ let s = \"model.generateContent(x)\"",
+            ),
+            (
+                "a.cs",
+                "/* client.CompleteChat(x) */ var s = @\"client.CompleteChat(x)\";",
+            ),
         ] {
             let language = SourceLanguage::from_path(path).unwrap();
-            assert!(inspect(language, path, BLOB, code).unwrap().is_empty(), "{path}");
+            assert!(
+                inspect(language, path, BLOB, code).unwrap().is_empty(),
+                "{path}"
+            );
         }
     }
 
@@ -350,7 +461,10 @@ mod tests {
             ("a.cs", "$\"{client.CompleteChat(x)}\""),
             ("a.java", "\"missing end"),
         ] {
-            assert!(inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, code).is_err(), "{path}");
+            assert!(
+                inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, code).is_err(),
+                "{path}"
+            );
         }
     }
 }
