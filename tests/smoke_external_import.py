@@ -1,4 +1,4 @@
-"""Synthetic tests for both read-only adapters; no network or API credentials."""
+"""Synthetic tests for read-only vendor and framework adapters; no credentials."""
 import json
 from pathlib import Path
 import subprocess
@@ -10,6 +10,7 @@ import os
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from export_observability import collect
+from normalize_framework_export import collect as collect_local
 
 REV = "a" * 40
 BASE = {"project": "pilot", "revision": REV, "environment": "staging", "start": "2026-01-01T00:00:00Z", "end": "2026-01-01T01:00:00Z"}
@@ -48,6 +49,38 @@ def main():
             else:
                 # No mixed-source append to a Datadog database.
                 run("--apply", ok=False)
+        # Each source is isolated; local exports must attest individual attempts.
+        for source in ("langsmith", "litellm"):
+            meta = dict(META, **{"aiseeu.record_kind": "provider_attempt", "aiseeu.environment": "staging"})
+            if source == "langsmith":
+                valid = {"id": "external-id", "run_type": "llm", "extra": {"metadata": meta},
+                         "start_time": START, "end_time": END, "inputs": {"prompt": "do-not-retain"}}
+                logical = dict(valid, run_type="chain")
+            else:
+                valid = {"request_id": "external-id", "metadata": meta, "startTime": START, "endTime": END,
+                         "spend": 1.23, "response": "do-not-retain"}
+                logical = dict(valid, metadata=dict(meta, **{"aiseeu.record_kind": "logical_request"}))
+            foreign_meta = dict(meta, **{"aiseeu.environment": "production"})
+            foreign = (dict(valid, extra={"metadata": foreign_meta}) if source == "langsmith"
+                       else dict(valid, metadata=foreign_meta))
+            raw = root / (source + ".json")
+            raw.write_text(json.dumps([valid, logical, foreign, {"invalid": True}]))
+            normalized = collect_local(SimpleNamespace(source=source, file=raw, **BASE))
+            assert normalized["source"] == source and normalized["skipped_rows"] == 3
+            assert normalized["complete_query"] is False
+            assert len(normalized["attempts"]) == 1
+            assert "do-not-retain" not in json.dumps(normalized)
+            assert "spend" not in json.dumps(normalized)
+            export.write_text(json.dumps(normalized))
+            run("--apply", ok=False)  # mixed source rejected
+            db = root / (source + ".sqlite")
+            assert json.loads(run())["db_written"] is False and not db.exists()
+            assert json.loads(run("--apply"))["inserted"] == 1
+            assert json.loads(run("--apply"))["duplicates"] == 1
+            # Invalid metadata does not fabricate a run.
+            raw.write_text(json.dumps([logical, foreign]))
+            assert collect_local(SimpleNamespace(source=source, file=raw, **BASE))["attempts"] == []
+            db = root / "db.sqlite"
         print("External telemetry adapter and import smoke passed")
 
 
