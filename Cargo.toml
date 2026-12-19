@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/aiseeu-domain",
+    "crates/aiseeu-application",
+    "crates/aiseeu-infrastructure",
+    "crates/aiseeu-cli",
+    "crates/aiseeu-otlp",
+    "crates/aiseeu-go",
+    "crates/aiseeu-report",
+    "crates/aiseeu-mcp",
+]
+
+[workspace.package]
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+repository = "https://github.com/geomichelon/AISEEU"
+
+[workspace.dependencies]
+aiseeu-domain = { path = "crates/aiseeu-domain", version = "=0.1.0-alpha.1" }
+aiseeu-application = { path = "crates/aiseeu-application", version = "=0.1.0-alpha.1" }
+aiseeu-infrastructure = { path = "crates/aiseeu-infrastructure", version = "=0.1.0-alpha.1" }
+
+aiseeu-otlp = { path = "crates/aiseeu-otlp", version = "=0.1.0-alpha.1" }
+
+aiseeu-go = { path = "crates/aiseeu-go", version = "=0.1.0-alpha.1" }
+
+aiseeu-report = { path = "crates/aiseeu-report", version = "=0.1.0-alpha.1" }
+aiseeu-mcp = { path = "crates/aiseeu-mcp", version = "=0.1.0-alpha.1" }
+serde_json = "=1.0.157"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

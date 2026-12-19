@@ -12,9 +12,65 @@ Understand how your AI applications perform, what they cost, where they fail, an
 
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
-> **Project status: design and early development.** The architecture and roadmap are proposed. The v0.1 executable, OTLP receiver, scanner, MCP server and SDK are not yet released. Examples below describe the target experience, not implemented features.
+> **Project status: v0.1 foundation in development.** An offline synthetic Rust demo, an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence, a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, production MCP server or SDK. The integration examples farther below remain target experiences.
+
+### Try the foundation (synthetic only)
+
+```sh
+cargo run --locked -p aiseeu-cli -- demo
+cargo test --workspace --locked
+```
+
+See [Foundation development notes](docs/development/FOUNDATION.md) for the scope, expected fixture result and verification commands. No customer data, API credentials or provider calls are required for the demo.
+
+### Distribution candidates (development only)
+
+CI builds unsigned native candidates for Ubuntu 22.04 x86-64 and macOS 15 Apple Silicon, with a local Homebrew installation test on macOS. These are review artifacts, not published releases. See [candidate packaging and proposed Homebrew installation](docs/development/DISTRIBUTION.md) for the workflow, checksums, platform limits and approval gates.
+
+### Alpha acceptance (development only)
+
+Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [blank acceptance record](docs/development/ALPHA_ACCEPTANCE_RECORD.md) to evaluate an exact candidate. The persistent synthetic fixture helper prepares a private SQLite/Go/pricing snapshot, golden reports and copyable MCP registration commands without contacting model providers. Authenticated Codex and Claude Code sessions and the approved Archmazing staging pilot remain separate gates.
+
+### Security and supply chain (development only)
+
+See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
+
+### Existing-project onboarding (development only)
+
+Initialize a private per-repository workspace with `aiseeu init`, inspect readiness with `aiseeu doctor`, and select a supported committed callsite with `aiseeu configure`. Use `aiseeu integrate claude` or `aiseeu integrate codex` to preview registration; `--apply` explicitly invokes the local official client. Approved pricing, staging telemetry and source mapping remain required. See [Existing-project onboarding](docs/development/ONBOARDING.md). No application code is modified.
+
+### Experimental receiver (development only)
+
+```sh
+mkdir -p .aiseeu
+cargo run --locked -p aiseeu-cli -- ingest serve --project pilot --revision rev-1 --listen 127.0.0.1:4318 --db .aiseeu/pilot.sqlite
+```
+
+See [OTLP receiver contract](docs/development/OTLP_RECEIVER.md) for the required explicit attempt attributes, protocol limits, and storage semantics. Omit `--db` for volatile memory; see [SQLite storage](docs/development/SQLITE_STORAGE.md) for scope and privacy limits. Do not route production telemetry into this alpha.
 
 [Reference Architecture](docs/architecture/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [License](LICENSE)
+
+### Estimate costs locally (development only)
+
+```sh
+cargo run --locked -p aiseeu-cli -- cost estimate --project pilot --revision rev-1 --db .aiseeu/pilot.sqlite --catalog examples/pricing/synthetic.catalog
+```
+
+The example price file contains **invented fixture rates**, not live Gemini prices. The command reads SQLite without mutating it, and reports estimate coverage, unknowns, failed-attempt and retry subtotals, grouped by explicit provider/model/profile/resolution. See [Pricing Engine](docs/development/PRICING.md) for real catalog setup.
+
+### Go code intelligence (development only)
+
+```sh
+REV=$(git -C /path/to/repo rev-parse HEAD)
+cargo run --locked -p aiseeu-cli -- code scan --project pilot --revision "$REV" --repo /path/to/repo --file internal/gateway.go
+cargo run --locked -p aiseeu-cli -- analyze retry-cost --project pilot --revision "$REV" --repo /path/to/repo --callsite generate --db .aiseeu/pilot.sqlite --catalog examples/pricing/synthetic.catalog --file internal/gateway.go
+```
+
+The narrow Go syntax rule requires an explicit callsite marker and exact committed revision; it reports candidates and only correlates supported, unambiguous markers with scoped runtime data. See [Go scanner contract](docs/development/GO_SCANNER.md). Real project and price validation remain pending.
+
+### Structured reports and read-only local MCP (development only)
+
+The `report retry-cost --format json|markdown` and `mcp serve` commands expose the same fixed, explicitly configured source/runtime/price snapshot. See [Reports and MCP](docs/development/REPORTS_MCP.md) for arguments and configuration examples for Codex and Claude Code. Synthetic protocol smoke tests do not establish real client-session compatibility. The [official CLI acceptance suite](docs/development/OFFICIAL_MCP_ACCEPTANCE.md) tests credential-free client transport separately; inspect CI results for actual outcomes. Authenticated model-driven sessions remain a release gate. The [release plan](docs/development/RELEASE_PLAN.md) is approval-gated.
 
 ## One end-to-end finding first
 
@@ -148,6 +204,15 @@ The agent will use the same Evidence Correlation Engine rather than inventing fa
 | AI consumption | Customer's provider or local hardware | BYOK | Customer-controlled integration |
 
 The open Community core does not require a cloud account, licensing service or AISeeU-owned model subscription. Pro and [Okovia](https://okovia.com/) remain separate future offerings and are not prerequisites.
+
+## Distribution evidence (development candidates)
+
+Native candidate CI prepares a CycloneDX 1.5 SBOM, third-party notice bundle,
+binary/lockfile hashes and linkage evidence per supported target. These are
+review artifacts, not a public release or an independent compliance guarantee.
+A separate, approval-gated main-branch workflow path is prepared for keyless
+artifact attestations; it is not executed for PR builds. See the
+[provenance and verification guide](docs/development/PROVENANCE.md).
 
 ## Privacy and trust
 

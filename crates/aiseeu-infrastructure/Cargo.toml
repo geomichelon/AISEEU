@@ -1,0 +1,17 @@
+[package]
+name = "aiseeu-infrastructure"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aiseeu-domain.workspace = true
+aiseeu-application.workspace = true
+
+rusqlite = { version = "=0.41.0", features = ["bundled"] }

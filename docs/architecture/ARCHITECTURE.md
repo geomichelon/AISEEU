@@ -8,6 +8,10 @@ Scope: AISeeU Community v0.1 through v1.0, with separate future AISeeU Pro and O
 
 > This is a target architecture, not a claim about implemented or audited software. The v0.1 release proves one end-to-end finding rather than shipping a broad collection of partially built modules. Commands, data contracts, tools, budgets, and SLOs in this RFC are proposed and must be validated. Preserve existing external SDK contracts during any future migration.
 
+### Implementation checkpoint (development branch)
+
+The eight-crate Rust workspace now implements a bounded local OTLP receiver, optional SQLite v2, configurable token/image price estimates, and a narrow revision-checked Go syntax adapter (`aiseeu-go`) with a local `analyze retry-cost` use case. A synthetic golden case connects an explicitly annotated source candidate, a timeout-linked retry and a known estimated cost subtotal. This is a development checkpoint, not the v0.1 release gate: real Archmazing validation, live Codex/Claude Code interoperability, semantic source coverage and baseline/candidate verification remain pending. The local report and MCP adapters share a scoped immutable startup snapshot; see [Reports and MCP](../development/REPORTS_MCP.md). See [Go scanner contract](../development/GO_SCANNER.md), [pricing contract](../development/PRICING.md), [receiver contract](../development/OTLP_RECEIVER.md) and the roadmap.
+
 ## 1. Vision and goals
 
 AISeeU connects runtime model behavior, economic impact, and software structure so engineers can understand what to change and verify the result. The primary technical asset is the **Evidence Correlation Engine**, not a standalone dashboard, scanner, model gateway, or LLM-generated advice.

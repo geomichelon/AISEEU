@@ -1,0 +1,41 @@
+name: Rust foundation CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check pinned Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+      - name: Compile
+        run: cargo check --workspace --all-targets --locked
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Demonstrate offline fixture
+        run: cargo run --locked -p aiseeu-cli -- demo
+      - name: Loopback receiver smoke test
+        run: python3 tests/smoke_otlp.py
+      - name: Golden Go correlation, reports and MCP smoke test
+        run: python3 tests/smoke_code.py
+      - name: Existing-project onboarding smoke
+        run: python3 tests/smoke_onboarding.py
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Formatting
+        if: always()
+        run: cargo fmt --all -- --check

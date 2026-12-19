@@ -1,6 +1,6 @@
 # AISeeU Roadmap
 
-Status: planning; no listed software delivery is marked complete. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
+Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
 ## Strategy: one complete finding; standalone and interoperable
 
@@ -16,7 +16,7 @@ Each increment must demonstrate an end-to-end engineering decision: collect evid
 | Community 1.0 | Harden and distribute | F01–F17 acceptance matrix, supported connector contracts, compatibility, security, docs and releases |
 | Future Agent | Evidence-driven specialist | Separately gated read-only pilot, then approval-gated validation if demand and security justify |
 
-These are proposed milestones, not delivered capabilities. AISeeU is an evidence integration layer, not an inference gateway: production requests remain direct or use the customer's existing gateway. Optional adapters reuse existing telemetry under customer-owned observability accounts (BYOO); external subscriptions and model accounts (BYOK) remain customer-funded. No external tool subscription or LLM is required for deterministic local analysis. No fixed date is promised; v0.1 can be split into alpha iterations, and later milestones can be adjusted based on evidence. A billing connector is not mandatory for v0.1. Python bindings, Node, Swift and native wrappers are not prerequisites for the first finding.
+These are proposed milestones, not complete releases. Development branches contain a tested foundation and an experimental OTLP/HTTP receiver with optional SQLite persistence and local configurable price estimates; see [foundation](docs/development/FOUNDATION.md) and [receiver contract](docs/development/OTLP_RECEIVER.md). AISeeU is an evidence integration layer, not an inference gateway: production requests remain direct or use the customer's existing gateway. Optional adapters reuse existing telemetry under customer-owned observability accounts (BYOO); external subscriptions and model accounts (BYOK) remain customer-funded. No external tool subscription or LLM is required for deterministic local analysis. No fixed date is promised; v0.1 can be split into alpha iterations, and later milestones can be adjusted based on evidence. A billing connector is not mandatory for v0.1. Python bindings, Node, Swift and native wrappers are not prerequisites for the first finding.
 
 ## v0.1 — Retry & Cost Intelligence
 
@@ -29,29 +29,41 @@ These are proposed milestones, not delivered capabilities. AISeeU is an evidence
 ### Phase B: telemetry and economics
 - [ ] Local OTLP/HTTP traces receiver, configurable loopback, bounded input, redaction and explicit project scope.
 - [ ] Normalize operation/attempt, trace context, duration, timeout/error, cost usage, feature, model, deployment revision and callsite metadata.
-- [ ] Store observations idempotently in SQLite, including missing-field reasons and coverage.
-- [ ] Implement versioned Gemini pilot price catalog and exact decimal estimates; distinguish unknown cost from zero.
+- [x] Implement bounded, single-project/revision SQLite storage, atomic replay deduplication, restart recovery and normalized runtime snapshot port (development increment).
+- [ ] Add missing-field reasons, sampling/coverage, retention policy and production storage hardening.
+- [x] Implement configurable versioned price catalog, checked micro-USD token/image estimation, explicit coverage and read-only CLI (synthetic development verification).
+- [ ] Verify real Gemini billing profile, resolution, usage and date-specific rates against authorized Archmazing staging evidence; additional providers and invoice reconciliation remain gated.
 - [ ] Aggregate observed attempts, retries, timeout-related retries, costs and p50/p95 where supported.
 
 ### Phase C: source analysis and correlation
-- [ ] Go tree-sitter scanner for one supported invocation and retry/timeout pattern, authorized source roots, exact revision and rule versions.
-- [ ] Correlate runtime operation/attempt with source callsite and policy evidence; support unknown/ambiguous matches.
+- [x] Implement narrow Go tree-sitter rule v1 over explicitly selected committed blobs, explicit callsite marker, loop and timeout syntax candidates; reject ambiguity and stale revision (synthetic increment).
+- [ ] Validate real Go provider invocation/wrapper/fallback patterns with authorized pilot source; expand rule coverage based on evidence.
+- [x] Implement initial scoped source/runtime/price correlation CLI and synthetic golden case; no finding for missing/ambiguous/incomplete source links.
+- [ ] Verify source mapping and actual retry semantics on authorized staging workload.
 - [ ] Implement retry-cost finding with stable evidence refs, cost source, coverage, confidence reasons and limitations.
 - [ ] Provide conservative candidate action and baseline/candidate validation plan; do not claim savings when not measured.
 
 ### Phase D: CLI, reports and MCP
-- [ ] Proposed CLI init/doctor/receive/scan/analyze/report workflow.
-- [ ] Deterministic Markdown and JSON from same snapshot.
-- [ ] Local read-only STDIO MCP tools list_findings, get_finding, get_evidence, get_project_health and get_report.
+- [ ] Verify the new [existing-project onboarding](docs/development/ONBOARDING.md): private scoped initialization, bounded manifest discovery, doctor, explicit callsite configuration, configured reports/MCP and opt-in client registration in native CI.
+- [ ] Measure time to first useful finding on an authorized existing project; broaden discovery, safe multi-revision workspace management and exporter setup based on real evidence.
+- [x] Schema-versioned JSON and human-readable Markdown from one read-only snapshot (alpha).
+- [x] Local read-only STDIO MCP tools list_findings, get_finding, list_evidence, get_evidence, get_project_health and get_report (synthetic protocol smoke).
+- [x] Add pinned official CLI transport acceptance workflow (synthetic fixture; check CI for outcomes).
+- [x] Verify official Codex tool discovery and direct report call, and Claude Code stdio connection (credential-free Linux CI, run 50135487290).
+- [ ] Verify the persistent synthetic acceptance fixture, post-session integrity and tamper rejection on each distribution target (see CI).
+- [ ] Execute the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and complete the private acceptance record; authenticated Codex and Claude Code model-driven sessions, platform compatibility and broader security review remain open.
 - [ ] Smoke-test Codex and Claude Code, clean stdout, project authorization, payload limits, cancellation and no source mutations or paid operations.
-- [ ] Document explicit setup, privacy and actual support matrix; package a verified binary for the declared initial target.
+- [x] Implement CI-only native candidate packaging, checksum, extracted-binary smoke and local Homebrew installation workflow (check CI for outcomes).
+- [ ] Document actual support matrix and approve public binary distribution. See [release plan](docs/development/RELEASE_PLAN.md).
 
 ### Phase E: prove the loop
-- [ ] Reproduce the synthetic golden finding from normalized OTLP + price catalog + Go fixture; test no-findings, missing price, unknown mapping, stale revision, duplicate events and sensitive payloads.
+- [x] Reproduce the synthetic golden retry-cost finding via actual loopback OTLP, SQLite, catalog and committed Go fixture; test stale revision, replay and dirty checkout isolation.
+- [ ] Expand the golden matrix for additional policy patterns and pilot-specific negative cases before release.
 - [ ] Validate the same rule on an approved Archmazing staging workload; reconcile comparison against existing margin report at available granularity, explain discrepancies and disclose missing coverage.
 - [ ] Retrieve the finding in **both** Codex and Claude Code; review before implementing any code change.
 - [ ] Run equivalent baseline/candidate workload under approved budget and quality criteria, record measured deltas. If no improvement is found, report it honestly. A refuted recommendation is a valid validation result.
-- [ ] Review security, resource bounds and privacy; publish release notes and known limitations.
+- [x] Add automated dependency/advisory/license/source checks, inventory and security-policy review; harden SQLite permission checks (inspect CI for results).
+- [ ] Complete independent security review, dependency notice and native linkage review, signing/provenance, privacy and release notes.
 
 ### v0.1 release gate
 
@@ -74,6 +86,12 @@ All required above capabilities tested for the supported workload. A fixture ret
 - [ ] Demonstrate an evidence-based model or fallback choice; validate quality against baseline.
 - [ ] Add optional LangChain instrumentation/mapping if needed by adopters; verify chain, model, tool/retrieval relationships and avoid duplicate spans; no mandatory LangSmith.
 - [ ] Add Python binding/instrumentation only if needed by actual adopters or pilot; otherwise continue OTLP-first.
+
+## Distribution evidence gate (alpha)
+
+- [ ] Verify both native CycloneDX SBOMs, target-specific notices, embedded SQLite notice, native linkage and binary/lockfile hashes in Distribution CI.
+- [ ] Independently review third-party obligations, toolchain/native dependencies and remaining risks.
+- [ ] After maintainer approval on main, manually attest archive provenance and binary SBOM, and verify the attestations before any publication. This is not macOS notarization.
 
 ## v0.4 — Architecture Intelligence
 

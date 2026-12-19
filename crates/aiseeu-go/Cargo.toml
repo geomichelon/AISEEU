@@ -1,0 +1,17 @@
+[package]
+name = "aiseeu-go"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aiseeu-domain.workspace = true
+aiseeu-application.workspace = true
+tree-sitter = "=0.24.7"
+tree-sitter-go = "=0.23.4"
