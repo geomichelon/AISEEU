@@ -274,10 +274,21 @@ impl RuntimeSink for SqliteStore {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(unavailable)?;
         let mut total = count(&tx)?;
-        let mut source: Option<String> = tx.query_row("SELECT source FROM attempts LIMIT 1", [], |row| row.get(0)).optional().map_err(unavailable)?;
+        let mut source: Option<String> = tx
+            .query_row("SELECT source FROM attempts LIMIT 1", [], |row| row.get(0))
+            .optional()
+            .map_err(unavailable)?;
         if let Some(ref existing) = source {
-            let mixed: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM attempts WHERE source != ?1)", [existing], |row| row.get(0)).map_err(unavailable)?;
-            if mixed { return Err(IngestError::Conflict); }
+            let mixed: bool = tx
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM attempts WHERE source != ?1)",
+                    [existing],
+                    |row| row.get(0),
+                )
+                .map_err(unavailable)?;
+            if mixed {
+                return Err(IngestError::Conflict);
+            }
         }
         let mut summary = AppendSummary::default();
         for event in events {

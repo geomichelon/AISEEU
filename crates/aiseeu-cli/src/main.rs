@@ -17,8 +17,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 mod discovery;
-mod instrumentation;
 mod external_import;
+mod instrumentation;
 mod onboarding;
 mod source_adapters;
 
