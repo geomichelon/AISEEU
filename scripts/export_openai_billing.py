@@ -12,51 +12,14 @@ import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import (Request, build_opener, HTTPRedirectHandler, ProxyHandler)
+from urllib.request import (Request, build_opener, ProxyHandler)
 
-DAY = 86400
-MAX_BYTES = 8 * 1024 * 1024
-MAX_PAGES = 32
-MAX_ROWS = 10000
-MAX_I64 = 2**63 - 1
+from billing_export_common import (
+    DAY, MAX_BYTES, MAX_PAGES, MAX_ROWS, MAX_I64,
+    require, integer, label, decode, load, NoRedirect,
+)
+
 METRICS = ("num_model_requests", "input_tokens", "output_tokens", "input_cached_tokens")
-
-
-def require(condition, message):
-    if not condition:
-        raise ValueError(message)
-
-
-def integer(v):
-    require(type(v) is int and 0 <= v <= MAX_I64, "invalid integer")
-    return v
-
-
-def label(v):
-    require(v is None or (isinstance(v, str) and 0 < len(v) <= 256
-                          and all(32 <= ord(c) <= 126 for c in v)), "invalid group label")
-    return v
-
-
-def decode(data):
-    require(len(data) <= MAX_BYTES, "input exceeds byte limit")
-
-    def pairs(items):
-        out = {}
-        for key, value in items:
-            require(key not in out, "duplicate JSON field")
-            out[key] = value
-        return out
-
-    def nonfinite(_):
-        raise ValueError("nonfinite JSON")
-
-    return json.loads(data, parse_float=Decimal, parse_constant=nonfinite, object_pairs_hook=pairs)
-
-
-def load(path):
-    with Path(path).open("rb") as f:
-        return decode(f.read(MAX_BYTES + 1))
 
 
 def check_scope(project, start, end, snapshot):
@@ -150,11 +113,6 @@ def normalize(project, start, end, snapshot, costs, usage):
     return {"schema": "aiseeu-openai-billing-v1", "openai_project": project, "currency": currencies.pop(),
             "start_ms": start * 1000, "end_ms": end * 1000, "snapshot_ms": snapshot * 1000,
             "costs": cost_rows, "completions_usage": usage_rows}
-
-
-class NoRedirect(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
 
 
 def fetch_pages(endpoint, group, project, start, end, key, opener):

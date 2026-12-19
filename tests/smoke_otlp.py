@@ -39,7 +39,7 @@ def int_attribute(key, number):
     return field(9, field(1, key.encode()) + field(2, varint(3 << 3) + varint(number)))
 
 
-def synthetic_span(revision, n, retry_pair, provider="google"):
+def synthetic_span(revision, n, retry_pair, provider="google", start_seconds=0):
     # Official Span fields: trace_id=1, span_id=2, name=5,
     # start_time_unix_nano=7, end_time_unix_nano=8, attributes=9.
     extra = {}
@@ -51,8 +51,8 @@ def synthetic_span(revision, n, retry_pair, provider="google"):
         field(1, bytes([1]) * 16)
         + field(2, bytes([n]) * 8)
         + field(5, b"synthetic-attempt")
-        + fixed64(7, n * 1_000_000_000)
-        + fixed64(8, n * 1_000_000_000 + 20_000_000)
+        + fixed64(7, (start_seconds + n) * 1_000_000_000)
+        + fixed64(8, (start_seconds + n) * 1_000_000_000 + 20_000_000)
         + b"".join(
             attribute(key, text)
             for key, text in {
@@ -75,16 +75,16 @@ def synthetic_span(revision, n, retry_pair, provider="google"):
     )
 
 
-def synthetic_export(revision="rev-1", retry_pair=False, provider="google"):
-    spans = [synthetic_span(revision, 1, retry_pair, provider)]
+def synthetic_export(revision="rev-1", retry_pair=False, provider="google", start_seconds=0):
+    spans = [synthetic_span(revision, 1, retry_pair, provider, start_seconds)]
     if retry_pair:
-        spans.append(synthetic_span(revision, 2, retry_pair, provider))
+        spans.append(synthetic_span(revision, 2, retry_pair, provider, start_seconds))
     # ExportTraceServiceRequest.resource_spans=1;
     # ResourceSpans.scope_spans=2; ScopeSpans.spans=2.
     return field(1, field(2, b''.join(field(2, span) for span in spans)))
 
 
-def run_receiver(db=None, initial=0, revision="rev-1", retry_pair=False, provider="google"):
+def run_receiver(db=None, initial=0, revision="rev-1", retry_pair=False, provider="google", start_seconds=0):
     args = [] if db is None else ["--db", str(db)]
     mode = "volatile" if db is None else "sqlite"
     with subprocess.Popen(
@@ -117,7 +117,7 @@ def run_receiver(db=None, initial=0, revision="rev-1", retry_pair=False, provide
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open(base + "/health", timeout=3) as response:
                 assert response.read() == f"mode={mode}\nunique_attempts={initial}\n".encode()
-            payload = synthetic_export(revision, retry_pair, provider)
+            payload = synthetic_export(revision, retry_pair, provider, start_seconds)
             for _ in range(2):
                 request = urllib.request.Request(
                     base + "/v1/traces",

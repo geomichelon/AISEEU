@@ -28,6 +28,10 @@ The review-only `aiseeu billing reconcile` command reads a customer-provided, pr
 
 Project-scoped OpenAI Costs and Completions Usage pages can be normalized offline or through explicitly authorized read-only extraction, then analyzed with `aiseeu billing reconcile-openai`. The Rust report keeps provider-reported line-item costs and model usage separate from local estimates and attempts. See [OpenAI Billing](docs/development/OPENAI_BILLING.md) for private setup, credentials and scope restrictions. Authenticated staging validation and MCP exposure remain open.
 
+### Anthropic Usage and Cost Analytics (experimental beta)
+
+A named-workspace projection supports offline imports or explicitly authorized bounded read-only extraction using the new Analytics beta API. `aiseeu billing reconcile-anthropic` reports aggregate model/type/token costs, usage and cache counters, data freshness and local estimate coverage, without claiming invoice finality. See [Anthropic Billing](docs/development/ANTHROPIC_BILLING.md); authenticated staging and MCP exposure remain gated.
+
 ### Try the foundation (synthetic only)
 
 ```sh
