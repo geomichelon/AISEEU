@@ -13,5 +13,5 @@ workspace = true
 [dependencies]
 aiseeu-domain.workspace = true
 aiseeu-application.workspace = true
-tree-sitter = "=0.24.7"
+tree-sitter = "=0.25.10"
 tree-sitter-go = "=0.23.4"

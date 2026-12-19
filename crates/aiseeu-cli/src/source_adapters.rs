@@ -15,7 +15,10 @@ pub(super) struct SourceAdapters<'a> {
 
 impl<'a> SourceAdapters<'a> {
     pub fn new(root: &'a Path) -> Self {
-        Self { root, structural: false }
+        Self {
+            root,
+            structural: false,
+        }
     }
 
     pub fn with_structural(mut self, enabled: bool) -> Self {

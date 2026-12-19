@@ -108,7 +108,11 @@ pub(super) fn dispatch(cwd: &Path, args: &[String]) -> Result<(), String> {
             {
                 format = Some(value.as_str());
             }
-            [flag, value] if flag == "--syntax" && syntax.is_none() && matches!(value.as_str(), "lexical" | "tree-sitter") => {
+            [flag, value]
+                if flag == "--syntax"
+                    && syntax.is_none()
+                    && matches!(value.as_str(), "lexical" | "tree-sitter") =>
+            {
                 syntax = Some(value.as_str());
             }
             [flag, value] if flag == "--language" && language_filter.is_none() => {
