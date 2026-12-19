@@ -9,6 +9,8 @@ Status: alpha implementation in development; checked items identify verified dev
 
 ## Assisted instrumentation increment
 
+- [ ] Verify the owner-approved agent patch workflow, including preview, revision/blob scope, exact-digest approval and refusal of unrelated paths; see [Owner-approved patch](docs/development/APPROVED_INSTRUMENTATION_PATCH.md).
+
 - [ ] Validate the Go Instrumentation Advisor: committed marked/unmarked invocation locations, bounded file selection, lexical telemetry hints, required attribute checklist, source/revision scope, no-write review plan and agent handoff. See [Instrumentation Advisor](docs/development/INSTRUMENTATION_ADVISOR.md).
 - [ ] Validate a real reviewed Archmazing staging instrumentation change and equivalent behavior with fake/approved workloads.
 - [ ] Design separately approval-gated patch generation, rollback, and validated exporter setup; no automatic edits or vendor imports in this increment.

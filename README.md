@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### Owner-approved instrumentation patch (experimental)
+
+An optional [review helper](docs/development/APPROVED_INSTRUMENTATION_PATCH.md) checks an agent-written patch against the plan's committed source and requires explicit digest approval before applying unstaged edits. It does not generate or semantically validate code.
+
 ### Multilingual assisted instrumentation (development increment)
 
 Use `aiseeu instrument --preview --language python` (or go, typescript, javascript, java, swift, csharp). The Go Tree-sitter parser remains the only source-correlation adapter; new lexical adapters supply committed invocation-location review hints and language-specific agent instructions, not runtime or structural verification. See [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
