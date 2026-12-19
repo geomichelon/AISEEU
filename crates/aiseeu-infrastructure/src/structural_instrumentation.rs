@@ -97,13 +97,12 @@ fn invocation<'a>(node: Node<'a>) -> Option<Node<'a>> {
         return None;
     }
     let mut cursor = node.walk();
-    let result = node.named_children(&mut cursor).find(|child| {
+    node.named_children(&mut cursor).find(|child| {
         matches!(
             child.kind(),
             "arguments" | "argument_list" | "call_suffix" | "value_arguments"
         )
-    });
-    result
+    })
 }
 
 pub fn inspect(
@@ -123,8 +122,16 @@ pub fn inspect(
     parser
         .set_language(&grammar(language)?)
         .map_err(|_| EvidenceError::Invalid("grammar ABI"))?;
+    let started = std::time::Instant::now();
+    let mut expired = |_: &tree_sitter::ParseState| {
+        started.elapsed() >= std::time::Duration::from_secs(2)
+    };
     let tree = parser
-        .parse(code, None)
+        .parse_with_options(
+            &mut |offset, _| code.as_bytes().get(offset..).unwrap_or_default(),
+            None,
+            Some(tree_sitter::ParseOptions::new().progress_callback(&mut expired)),
+        )
         .ok_or(EvidenceError::Invalid("syntax parse"))?;
     let root = tree.root_node();
     if root.has_error() {
@@ -217,8 +224,8 @@ mod tests {
                 "CompleteChat",
             ),
         ] {
-            let sites =
-                inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, source).unwrap_or_else(|e| panic!("{path}: {e}"));
+            let sites = inspect(SourceLanguage::from_path(path).unwrap(), path, BLOB, source)
+                .unwrap_or_else(|e| panic!("{path}: {e}"));
             assert_eq!(sites.len(), 1, "{path}");
             assert_eq!(sites[0].method, method);
             assert!(sites[0].callsite.is_none());
