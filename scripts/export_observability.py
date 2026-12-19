@@ -62,11 +62,17 @@ def normalize(source, row, project, revision, start, end):
         outer = row["attributes"]
         attributes = outer["attributes"]
         began, finished = outer["start_timestamp"], outer["end_timestamp"]
-    else:
+    elif source == "langfuse":
         if row.get("type") != "GENERATION":
             return None
         attributes = row["metadata"]
         began, finished = row["startTime"], row["endTime"]
+    else:
+        raise ValueError("unsupported cloud source")
+    return normalize_attempt(source, row["id"], attributes, began, finished, project, revision, start, end)
+
+
+def normalize_attempt(source, original, attributes, began, finished, project, revision, start, end):
     if not isinstance(attributes, dict):
         return None
     if attribute(attributes, "aiseeu.project_id") != project or attribute(attributes, "aiseeu.revision") != revision:
@@ -74,7 +80,6 @@ def normalize(source, row, project, revision, start, end):
     a, b = instant(began), instant(finished)
     if not start <= a <= end or b < a or millis(a) <= 0:
         raise ValueError("invalid attempt interval")
-    original = row["id"]
     if not isinstance(original, str) or not 1 <= len(original) <= 512:
         raise ValueError("invalid external event")
     result = {"project": project, "revision": revision,

@@ -2,6 +2,14 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 19, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## High-priority integrations (parallel review increment)
+
+- [ ] Verify offline LangSmith and LiteLLM projected-record adapters, explicit per-attempt scope, privacy, replay and mixed-source rejection.
+- [ ] Validate LangChain/LangGraph direct OpenTelemetry setup in a real staging workload without requiring LangSmith.
+- [ ] Add authenticated read-only LangSmith and LiteLLM API connectors against reviewed current contracts.
+- [ ] Design billing evidence adapters: Google Cloud Billing BigQuery first (Archmazing), then OpenAI usage/cost and AWS CUR; keep billed aggregates separate from estimated per-attempt attribution.
+- [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
+
 ## Integrated alpha.2 candidate
 
 - [x] Consolidate candidate source, multilingual analysis, external telemetry import and approval-gated instrumentation workflow in one review branch.

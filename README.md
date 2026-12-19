@@ -16,6 +16,10 @@ AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standal
 
 This branch consolidates the multilingual preview, marked source-cost report, optional Datadog/Langfuse imports, and owner-approved instrumentation patch workflow. See the [Community demonstration](docs/development/COMMUNITY_DEMO.md), [Observability connectors](docs/development/OBSERVABILITY_CONNECTORS.md), and [Approved instrumentation patch](docs/development/APPROVED_INSTRUMENTATION_PATCH.md). Combined CI, authenticated sessions, real staging evidence and public distribution are independent gates.
 
+### Framework and gateway integrations (experimental)
+
+LangChain/LangGraph use the existing OpenTelemetry path; owner-reviewed LangSmith and LiteLLM projected JSON exports can be normalized offline and imported into separate stores. See [framework connectors](docs/development/FRAMEWORK_CONNECTORS.md). This is a review increment, not a live API connector or release. Explicit individual provider-attempt metadata remains required.
+
 ### Try the foundation (synthetic only)
 
 ```sh
