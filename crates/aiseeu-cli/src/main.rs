@@ -20,6 +20,7 @@ mod discovery;
 mod instrumentation;
 mod onboarding;
 mod source_adapters;
+mod source_cost;
 
 const HELP: &str = "AISeeU foundation and experimental OTLP receiver\n\
 Usage: aiseeu <demo|ingest serve --project ID --revision ID [--listen ADDR] [--db PATH]|cost estimate --project ID --revision ID --db PATH --catalog PATH|--help|--version>\n\
@@ -312,6 +313,17 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "report")
+        && args.get(1).is_some_and(|arg| arg == "source-cost")
+    {
+        return match source_cost::dispatch(&args[2..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("source-cost failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Some(result) = onboarding::dispatch(&args) {
         return match result {
             Ok(()) => ExitCode::SUCCESS,
