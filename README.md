@@ -8,6 +8,8 @@
 
 Understand how your AI applications perform, what they cost, where they fail, and what to change — supported by evidence from your runtime and source code.
 
+**[User tutorial: existing projects and new AI applications](docs/USAGE_TUTORIAL.md)** — install the reviewed Developer Preview when available, configure one project, collect staging evidence and use Claude Code or Codex via MCP. The tutorial separates working alpha commands from planned features.
+
 AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standalone by default, interoperable by design.** The goal is an independent evidence integration and engineering intelligence layer, not an inference gateway or mandatory replacement for existing observability. It aims to connect AI observability, economics and software architecture so developers can validate improvements directly in their existing coding workflow.
 
 > **Project status: design and early development.** The architecture and roadmap are proposed. The v0.1 executable, OTLP receiver, scanner, MCP server and SDK are not yet released. Examples below describe the target experience, not implemented features.
