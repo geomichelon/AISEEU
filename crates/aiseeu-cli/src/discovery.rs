@@ -157,10 +157,8 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
             Err(_) => go_failures += 1,
         }
     }
-    let go_complete = go_count <= MAX_GO_FILES
-        && go_skipped == 0
-        && go_failures == 0
-        && !marker_overflow;
+    let go_complete =
+        go_count <= MAX_GO_FILES && go_skipped == 0 && go_failures == 0 && !marker_overflow;
     let selection = automatic_selection(&scan, go_complete);
     let candidates: Vec<_> = scan
         .candidates

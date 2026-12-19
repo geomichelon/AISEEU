@@ -33,7 +33,11 @@ const REGISTRY: &[(&str, &str, &[&str])] = &[
             "datadog",
         ],
     ),
-    ("observability", "langfuse", &["langfuse", "@langfuse/tracing", "@langfuse/otel"]),
+    (
+        "observability",
+        "langfuse",
+        &["langfuse", "@langfuse/tracing", "@langfuse/otel"],
+    ),
     (
         "framework",
         "langchain",
@@ -76,7 +80,11 @@ const REGISTRY: &[(&str, &str, &[&str])] = &[
             "@anthropic-ai/sdk",
         ],
     ),
-    ("provider", "replicate", &["github.com/replicate/replicate-go", "replicate"]),
+    (
+        "provider",
+        "replicate",
+        &["github.com/replicate/replicate-go", "replicate"],
+    ),
 ];
 
 pub fn dependency_hints<'a>(

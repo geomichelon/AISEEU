@@ -596,7 +596,9 @@ fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
     if let Some((callsite, file)) = plan.selection {
         let project = Project::load(&plan.root)?;
         if project.scope.revision != plan.revision {
-            return Err(fail("workspace revision changed; review before configuration"));
+            return Err(fail(
+                "workspace revision changed; review before configuration",
+            ));
         }
         configure(&plan.root, &callsite, &["--file".into(), file])?;
     } else {
@@ -610,11 +612,12 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
     let cwd = || std::env::current_dir().map_err(|_| fail("working directory unavailable"));
     let current = || cwd().and_then(|p| Project::load(&p));
     match args {
-        [a] if a == "discover" => Some(cwd().and_then(|p| {
-            super::discovery::inspect(&p).map(|d| d.render("text"))
-        })),
+        [a] if a == "discover" => {
+            Some(cwd().and_then(|p| super::discovery::inspect(&p).map(|d| d.render("text"))))
+        }
         [a, flag, format]
-            if a == "discover" && flag == "--format"
+            if a == "discover"
+                && flag == "--format"
                 && matches!(format.as_str(), "text" | "json") =>
         {
             Some(cwd().and_then(|p| super::discovery::inspect(&p).map(|d| d.render(format))))
@@ -626,9 +629,7 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         [a, flag, name] if a == "onboard" && flag == "--project" => {
             Some(cwd().and_then(|p| onboard(&p, Some(name), false)))
         }
-        [a, flag, name, apply]
-            if a == "onboard" && flag == "--project" && apply == "--apply" =>
-        {
+        [a, flag, name, apply] if a == "onboard" && flag == "--project" && apply == "--apply" => {
             Some(cwd().and_then(|p| onboard(&p, Some(name), true)))
         }
         [a] if a == "init" => Some(cwd().and_then(|p| init(&p, None, None))),
