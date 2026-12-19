@@ -2,6 +2,11 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## External observability connectors increment
+
+- [ ] Verify bounded, read-only Datadog and Langfuse API adapters, local scoped import, single-source enforcement and replay/conflict tests; see [Observability connectors](docs/development/OBSERVABILITY_CONNECTORS.md).
+- [ ] Validate real authenticated staging responses, vendor permissions, telemetry metadata and coverage before claiming supported integration. No cross-source aggregation.
+
 ## Multilingual instrumentation increment
 
 - [ ] Validate the language-neutral adapter registry and conservative Python, TypeScript/JavaScript, Java, Swift and C# lexical preview adapters; see [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).

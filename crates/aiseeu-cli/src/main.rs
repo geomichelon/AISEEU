@@ -17,6 +17,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 mod discovery;
+mod external_import;
 mod instrumentation;
 mod onboarding;
 mod source_adapters;
@@ -34,6 +35,7 @@ Discovery: discover [--format text|json]; onboard [--project ID] [--apply] (dry-
 Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
+External telemetry: import telemetry --project ID --revision SHA --db PATH --file PATH [--apply]\n\\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
@@ -312,6 +314,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "import") {
+        return match external_import::dispatch(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("import failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Some(result) = onboarding::dispatch(&args) {
         return match result {
             Ok(()) => ExitCode::SUCCESS,

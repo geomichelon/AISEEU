@@ -33,6 +33,10 @@ Use the [alpha acceptance protocol](docs/development/ALPHA_ACCEPTANCE.md) and [b
 
 See the [alpha security review](docs/development/SECURITY_REVIEW.md) and [security reporting policy](SECURITY.md). CI checks the locked dependency graph and creates a notice review inventory; no production approval or license clearance is implied.
 
+### External observability connectors (experimental)
+
+Optional read-only Datadog and Langfuse cloud export helpers supply explicitly scoped normalized attempts to the local Rust importer. A dedicated database prevents mixing overlapping sources. See [Observability connectors](docs/development/OBSERVABILITY_CONNECTORS.md). Existing OTLP users need no vendor account.
+
 ### Multilingual assisted instrumentation (development increment)
 
 Use `aiseeu instrument --preview --language python` (or go, typescript, javascript, java, swift, csharp). The Go Tree-sitter parser remains the only source-correlation adapter; new lexical adapters supply committed invocation-location review hints and language-specific agent instructions, not runtime or structural verification. See [Multilingual Instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
