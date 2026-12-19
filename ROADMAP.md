@@ -7,7 +7,9 @@ Status: alpha implementation in development; checked items identify verified dev
 - [x] Consolidate candidate source, multilingual analysis, external telemetry import and approval-gated instrumentation workflow in one review branch.
 - [x] Verify combined CI and native distribution on candidate `23d32ca0874f600f9f40bb4e595e1138feafebeb` ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50459870684)); temporary Homebrew tap tested on macOS ARM64.
 - [x] Document prebuilt Homebrew review installation and public tap handoff (no public release yet).
-- [ ] Create `geomichelon/homebrew-tap`, publish approved release/formula and validate the public install on a clean Mac.
+- [x] Create [geomichelon/homebrew-tap](https://github.com/geomichelon/homebrew-tap), stage an exact review-only formula and prepare the manual release-validation workflow (tap commit `c1ddbf64342347a64d774932c1572e2be5159a2b`).
+- [x] Verify the refreshed candidate `f5ab6233a41627e9dbb96a6e0e91956cef6a28e6` across all four CI workflows ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50461172239)).
+- [ ] Publish approved release/formula and validate public install on a clean Mac.
 - [ ] Validate authenticated Datadog and Langfuse contracts against approved staging data; validate real Claude Code and Codex model turns.
 - [ ] Complete a real before/after pilot and owner release approval; publish checksummed GitHub assets and Homebrew formula only after release gates.
 

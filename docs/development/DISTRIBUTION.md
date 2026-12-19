@@ -61,10 +61,7 @@ For a supported Apple Silicon Mac, follow the [Homebrew candidate and release ha
    and the real pilot. Build on the approved release commit, re-run all checks.
 2. Create the approved tag `v0.1.0-alpha.2` and GitHub pre-release with exact
    native archives, checksums, complete license notices, provenance and release notes.
-3. Create a dedicated tap repository, proposed `geomichelon/homebrew-tap`,
-   place the verified formula at `Formula/aiseeu.rb`, and test installation from
-   the actual release URL on a clean supported Mac. The name has not been
-   reserved or verified for availability.
+3. Use the dedicated [geomichelon/homebrew-tap](https://github.com/geomichelon/homebrew-tap) repository (created, with a review-only formula). Run its manual release validation workflow to test the actual approved release archive and stage the formula. Publish a reviewed `Formula/aiseeu.rb`, then verify public installation on a clean supported Mac.
 4. After approval, the expected install experience is:
 
 ```sh

@@ -27,7 +27,7 @@ See [Foundation development notes](docs/development/FOUNDATION.md) for the scope
 
 ### Homebrew installation
 
-The planned public install is `brew install geomichelon/tap/aiseeu` (not yet available). For macOS 15+ Apple Silicon, the [Homebrew review candidate walkthrough](docs/development/HOMEBREW.md) installs the prebuilt, checksum-verified CI archive via a temporary local tap, with no Rust compilation. The public formula and release remain approval-gated.
+The planned public install is `brew install geomichelon/tap/aiseeu` (not yet available). For macOS 15+ Apple Silicon, the [Homebrew review candidate walkthrough](docs/development/HOMEBREW.md) installs the prebuilt, checksum-verified CI archive via a temporary local tap, with no Rust compilation. The [official Homebrew tap](https://github.com/geomichelon/homebrew-tap) now exists, with a review-only formula and a manual validation workflow. The installable formula and release remain approval-gated.
 
 ### Distribution candidates (development only)
 
