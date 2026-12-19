@@ -20,7 +20,10 @@ fn reported_cost(costs: &[Value]) -> Result<i64, String> {
     let mut seen = BTreeSet::new();
     let mut total = 0i128;
     for row in costs {
-        fields(row, &["model", "cost_type", "token_type", "reported_micros"])?;
+        fields(
+            row,
+            &["model", "cost_type", "token_type", "reported_micros"],
+        )?;
         if !seen.insert((
             label(row, "model")?,
             label(row, "cost_type")?,
@@ -118,7 +121,8 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("Anthropic export exceeds byte limit".into());
     }
-    let input: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid Anthropic export JSON")?;
+    let input: Value =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid Anthropic export JSON")?;
     fields(
         &input,
         &[
