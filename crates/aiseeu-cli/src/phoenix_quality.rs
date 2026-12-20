@@ -68,7 +68,8 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     if bytes.len() > 1024 * 1024 {
         return Err("Phoenix quality exceeds limit".into());
     }
-    let value: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid Phoenix quality JSON")?;
+    let value: Value =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid Phoenix quality JSON")?;
     fields(
         &value,
         &[
