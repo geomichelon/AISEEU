@@ -2,6 +2,25 @@
 
 Status: planning; no listed software delivery is marked complete. Updated December 17, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Immediate priority: a unified Community experience
+
+Pause expansion of native provider count until the first user journey works:
+install via Homebrew, initialize one Git project, connect, sync, analyze and view
+one local dashboard. See the [review increment](https://github.com/geomichelon/AISEEU/pull/21).
+
+Acceptance gates (not yet a public release):
+
+- Native Datadog and Google setup; no user-written import scripts or SQL.
+- Single synchronization command and clear progress/failure messages.
+- Source-separated project overview, local read-only browser view, unknown values
+  preserved; no overlapping source totals.
+- Independent acceptance against real approved provider data and Homebrew install.
+- Unified MCP view, packaged demo variants, native credential convenience and
+  additional providers follow after the first experience is validated.
+
+Community serves one selected project at a time in its local dashboard. Pro and
+Okovia Cloud remain later product tracks; do not require either to use Community.
+
 ## Strategy: one complete finding; standalone and interoperable
 
 Each increment must demonstrate an end-to-end engineering decision: collect evidence, attribute cost/behavior, connect to the correct source revision, explain a finding and validate the impact. An additional isolated engine is not sufficient for release. Focus first on Archmazing's Go-based workload and existing OpenTelemetry instrumentation, after verifying availability and authorization.
