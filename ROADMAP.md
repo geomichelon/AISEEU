@@ -11,6 +11,7 @@ one local dashboard. See the [review increment](https://github.com/geomichelon/A
 Acceptance gates (not yet a public release):
 
 - Native Datadog and Google setup; no user-written import scripts or SQL.
+- [Native LangSmith Cloud workflow run view](https://github.com/geomichelon/AISEEU/pull/23) under review, through the same local dashboard and connection flow.
 - [Native Langfuse Cloud generation view](https://github.com/geomichelon/AISEEU/pull/22) under review, using the same connection and dashboard path.
 - Single synchronization command and clear progress/failure messages.
 - Source-separated project overview, local read-only browser view, unknown values

@@ -22,7 +22,7 @@ aiseeu init
 aiseeu connect
 ```
 
-Choose Datadog, Google Cloud or Langfuse Cloud from the menu in the corresponding review candidate. Repeat to add another source.
+Choose Datadog, Google Cloud, Langfuse Cloud or LangSmith Cloud from the menu in the corresponding review candidate. Repeat to add another source.
 The wizard asks for the provider's approved scope. It does not store credentials.
 Use your own authorized credentials via your existing credential manager or shell
 environment:
@@ -31,6 +31,7 @@ environment:
 | --- | --- | --- |
 | Datadog | `DD_API_KEY`, `DD_APP_KEY` | Approved region and staging environment with explicit AISeeU attempt metadata |
 | Langfuse Cloud ([review increment](https://github.com/geomichelon/AISEEU/pull/22)) | `LANGFUSE_SECRET_KEY` | Authorized Cloud region, project ID and environment; existing generation data |
+| LangSmith Cloud ([review increment](https://github.com/geomichelon/AISEEU/pull/23)) | `LANGSMITH_API_KEY` | Authorized US/EU region, workspace UUID and tracing project UUID |
 | Google Cloud billing | `AISEEU_GOOGLE_ACCESS_TOKEN` | Short-lived OAuth token and approved BigQuery billing view, service and query byte cap |
 
 If you already use the Google Cloud CLI, you can obtain an authorized short-lived
@@ -52,6 +53,8 @@ HTML snapshot for the selected project; on macOS it opens in your browser.
 Elsewhere, open the path printed by the command. Rerun to refresh.
 
 Langfuse Cloud supplies observed generation counts, latency, reported token and positive cost coverage. No additional code instrumentation is needed to read existing generations; no individual code attribution or retry count is inferred.
+
+LangSmith Cloud shows existing LangChain/LangGraph run counts, reported status, latency, and LLM-only token/cost coverage. Parent workflow costs are excluded from cost totals; no new application instrumentation is required to read existing traces.
 
 AISeeU reports the observed evidence, including gaps. Runtime estimates require
 a reviewed price catalog; code-linked findings also require approved runtime

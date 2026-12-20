@@ -39,7 +39,7 @@ evidence without provider credentials or costs.
 
 The current unified candidate covers local runtime evidence, Datadog and Google
 Cloud billing. The [Langfuse Cloud increment](https://github.com/geomichelon/AISEEU/pull/22)
-adds generation metrics to the same view and is under review. AISeeU is not an inference gateway: it does not replace your model
+adds generation metrics, and the [LangSmith Cloud increment](https://github.com/geomichelon/AISEEU/pull/23) adds workflow/LLM run metrics to the same view. Both are under review. AISeeU is not an inference gateway: it does not replace your model
 providers or observability tools. Customer-owned credentials stay local; external
 services may charge for their own usage. No automatic code changes.
 
