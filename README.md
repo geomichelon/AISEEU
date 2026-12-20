@@ -32,6 +32,10 @@ Project-scoped OpenAI Costs and Completions Usage pages can be normalized offlin
 
 A named-workspace projection supports offline imports or explicitly authorized bounded read-only extraction using the new Analytics beta API. `aiseeu billing reconcile-anthropic` reports aggregate model/type/token costs, usage and cache counters, data freshness and local estimate coverage, without claiming invoice finality. See [Anthropic Billing](docs/development/ANTHROPIC_BILLING.md); authenticated staging and MCP exposure remain gated.
 
+### Azure / Microsoft Foundry billing (experimental)
+
+Normalize a reviewed MCA ActualCost CSV offline and reconcile one Cognitive Services resource against stored Azure OpenAI or Azure AI Inference OTel estimates with `aiseeu billing reconcile-azure`. Signed charge groups remain separate from guarded Usage-only variance; no live Azure access, deployment-level allocation or final invoice is implied. See [Azure MCA billing](docs/development/AZURE_MCA_BILLING.md).
+
 ### AWS CUR 2.0 / Bedrock billing (experimental)
 
 Owner-run Athena exports can be normalized offline and reconciled with stored Bedrock OTel cost estimates using `aiseeu billing reconcile-aws`. Signed unblended charge groups stay distinct from Usage-only variance; no final invoice, model allocation or live AWS connection. See [AWS CUR 2.0 billing](docs/development/AWS_CUR2_BILLING.md).

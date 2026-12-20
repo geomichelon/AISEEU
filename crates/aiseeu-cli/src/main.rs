@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 mod anthropic_billing;
 mod aws_billing;
+mod azure_billing;
 mod billing;
 mod billing_projection;
 mod discovery;
@@ -46,6 +47,7 @@ External telemetry: import telemetry --project ID --revision SHA --db PATH --fil
 Billing: billing reconcile --file PATH --project ID --revision SHA --db PATH --catalog PATH --provider ID --cloud-project ID --service ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-openai --file PATH --project ID --revision SHA --db PATH --catalog PATH --openai-project ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-anthropic --file PATH --project ID --revision SHA --db PATH --catalog PATH --workspace ID [--confirm-comparable-scope]\n\
+Billing: billing reconcile-azure --file PATH --project ID --revision SHA --db PATH --catalog PATH --resource ARM_ID --provider ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-aws --file PATH --project ID --revision SHA --db PATH --catalog PATH --account ID [--confirm-comparable-scope]\n\
 Billing: billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
