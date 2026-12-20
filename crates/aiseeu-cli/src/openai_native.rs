@@ -1,8 +1,8 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Read-only, scoped OpenAI administration aggregates. No inference requests.
 use super::connector::{config, field, latest_window_snapshot, load_json};
-use super::overview::Section;
 use super::native_billing::{days, get_json, money, now};
+use super::overview::Section;
 use aiseeu_domain::Scope;
 use serde_json::{Value, json};
 use std::{
@@ -251,7 +251,7 @@ fn request(
     auth: &[(&str, String)],
     limit: u64,
 ) -> Result<(Value, u64), String> {
-    get_json(endpoint.url(),query,auth,limit)
+    get_json(endpoint.url(), query, auth, limit)
 }
 
 pub(super) fn sync(

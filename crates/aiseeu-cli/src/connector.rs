@@ -14,7 +14,14 @@ use std::{
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const SOURCES: [&str; 6] = ["datadog", "google", "langfuse", "langsmith", "openai", "anthropic"];
+const SOURCES: [&str; 6] = [
+    "datadog",
+    "google",
+    "langfuse",
+    "langsmith",
+    "openai",
+    "anthropic",
+];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
     "schema",
@@ -55,7 +62,11 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
-        "anthropic" => Ok(vec![("x-api-key",token("ANTHROPIC_ANALYTICS_KEY")?),("anthropic-version",super::anthropic_native::VERSION.into()),("anthropic-beta",super::anthropic_native::BETA.into())]),
+        "anthropic" => Ok(vec![
+            ("x-api-key", token("ANTHROPIC_ANALYTICS_KEY")?),
+            ("anthropic-version", super::anthropic_native::VERSION.into()),
+            ("anthropic-beta", super::anthropic_native::BETA.into()),
+        ]),
         "openai" => Ok(vec![(
             "Authorization",
             format!("Bearer {}", token("OPENAI_ADMIN_KEY")?),
@@ -123,7 +134,11 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
         return Err("connector scope or schema mismatch".into());
     }
     let expected = match source {
-        "anthropic" => {super::anthropic_native::validate_id(field(v,"workspace")?)?;super::native_billing::days(v)?;6}
+        "anthropic" => {
+            super::anthropic_native::validate_id(field(v, "workspace")?)?;
+            super::native_billing::days(v)?;
+            6
+        }
         "openai" => {
             super::openai_native::validate_id(field(v, "remote_project")?)?;
             super::native_billing::days(v)?;
@@ -236,7 +251,17 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     );
     let mut v = json!({"schema":"aiseeu-connector-v1","project":scope.project,"revision":scope.revision,"source":source});
     match source {
-        "anthropic" => {v["workspace"]=json!(prompt("Authorized Anthropic workspace ID (wrkspc_...)", "")?);v["days"]=json!(prompt("Closed UTC days (1–31; one day reporting lag)","7")?.parse::<u64>().map_err(|_|"invalid days")?);}
+        "anthropic" => {
+            v["workspace"] = json!(prompt(
+                "Authorized Anthropic workspace ID (wrkspc_...)",
+                ""
+            )?);
+            v["days"] = json!(
+                prompt("Closed UTC days (1–31; one day reporting lag)", "7")?
+                    .parse::<u64>()
+                    .map_err(|_| "invalid days")?
+            );
+        }
         "openai" => {
             v["remote_project"] = json!(prompt("Authorized OpenAI project ID (proj_...)", "")?);
             v["days"] = json!(
@@ -593,7 +618,9 @@ fn google_report(rows: &[Value]) -> Result<(), String> {
 fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
-    if source == "anthropic" {return super::anthropic_native::sync(root,scope,&cfg,&auth);}
+    if source == "anthropic" {
+        return super::anthropic_native::sync(root, scope, &cfg, &auth);
+    }
     if source == "openai" {
         return super::openai_native::sync(root, scope, &cfg, &auth);
     }
@@ -747,7 +774,11 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
             }
         }
         [source] => source.clone(),
-        _ => return Err("use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic]".into()),
+        _ => {
+            return Err(
+                "use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic]".into(),
+            );
+        }
     };
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
@@ -804,7 +835,9 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
-    if source == "anthropic" {return super::anthropic_native::print_report(root,scope);}
+    if source == "anthropic" {
+        return super::anthropic_native::print_report(root, scope);
+    }
     if source == "openai" {
         return super::openai_native::print_report(root, scope);
     }

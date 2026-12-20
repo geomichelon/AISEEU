@@ -77,7 +77,10 @@ fn validate_usage(usage: &[Value]) -> Result<Option<u64>, String> {
     Ok(if usage.is_empty() { None } else { requests })
 }
 
-pub(super) fn validate_projection(input: &Value, workspace: &str) -> Result<(i64,Option<u64>),String> {
+pub(super) fn validate_projection(
+    input: &Value,
+    workspace: &str,
+) -> Result<(i64, Option<u64>), String> {
     fields(
         input,
         &[
