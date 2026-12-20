@@ -1,0 +1,270 @@
+//! SPDX-License-Identifier: Apache-2.0
+//! Bounded committed-tree adapter for project discovery, no workspace writes.
+
+use super::onboarding::{git, head, repo_root};
+use aiseeu_application::{
+    code::CodeSource,
+    discovery::{MAX_GO_FILES, MAX_MANIFESTS, automatic_selection, dependency_hints},
+};
+use aiseeu_domain::{CodeScan, Scope, SourceLanguage, valid_relative_path};
+use aiseeu_go::GitGoSource;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+
+const MAX_TREE: usize = 2 * 1024 * 1024;
+const MAX_MANIFEST_BYTES: usize = 64 * 1024;
+
+pub(super) struct Discovery {
+    pub root: PathBuf,
+    pub revision: String,
+    pub selection: Option<(String, String)>,
+    report: Value,
+}
+
+fn manifest_kind(path: &str) -> Option<&'static str> {
+    match path.rsplit('/').next()? {
+        "go.mod" => Some("go"),
+        "requirements.txt" | "pyproject.toml" => Some("python"),
+        "package.json" => Some("node"),
+        "Cargo.toml" => Some("rust"),
+        _ => None,
+    }
+}
+
+fn manifest_identifiers(kind: &str, text: &str) -> Result<Vec<String>, String> {
+    if kind == "node" {
+        let parsed: Value =
+            serde_json::from_str(text).map_err(|_| "invalid package.json".to_owned())?;
+        let mut identifiers = Vec::new();
+        for section in [
+            "dependencies",
+            "devDependencies",
+            "optionalDependencies",
+            "peerDependencies",
+        ] {
+            if let Some(entries) = parsed[section].as_object() {
+                identifiers.extend(entries.keys().cloned());
+            }
+        }
+        return Ok(identifiers);
+    }
+    // Bounded lexical hints for Go/Python/Rust, not dependency resolution.
+    // Comments and version operators are excluded. Never return source snippets.
+    Ok(text
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or(""))
+        .map(|line| line.split(" //").next().unwrap_or(""))
+        .flat_map(|line| {
+            line.split(|c: char| {
+                !(c.is_ascii_alphanumeric() || matches!(c, '/' | '.' | '-' | '_' | '@'))
+            })
+        })
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
+    let root = repo_root(path)?;
+    let revision = head(&root)?;
+    // Tree entries, not working tree files; never follow symlinks or submodules.
+    let tree = git(&root, &["ls-tree", "-r", "-z", &revision], MAX_TREE)?;
+    let mut manifests = Vec::new();
+    let mut instrumentation_languages = std::collections::BTreeSet::new();
+    let mut go_files = Vec::new();
+    let mut skipped = 0;
+    let mut go_skipped = 0;
+    for record in tree.split_terminator('\0') {
+        let (header, path) = record.split_once('\t').ok_or("invalid Git tree entry")?;
+        if let Some(language) = SourceLanguage::from_path(path)
+            && valid_relative_path(path)
+            && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
+        {
+            instrumentation_languages.insert(language.label());
+        }
+        let kind = manifest_kind(path);
+        let go = path.ends_with(".go");
+        if kind.is_none() && !go {
+            continue;
+        }
+        if !valid_relative_path(path)
+            || !(header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
+        {
+            skipped += 1;
+            if go {
+                go_skipped += 1;
+            }
+            continue;
+        }
+        if let Some(kind) = kind {
+            manifests.push((path, kind));
+        }
+        if go {
+            go_files.push(path);
+        }
+    }
+    // Prefer obvious gateway/retry paths within the scan budget, then lexical order.
+    go_files.sort_by_key(|path| {
+        let lower = path.to_ascii_lowercase();
+        let priority = ["gateway", "retry", "llm", "provider", "generat"]
+            .iter()
+            .any(|needle| lower.contains(*needle));
+        (!priority, *path)
+    });
+    let manifest_count = manifests.len();
+    let go_count = go_files.len();
+    let mut hints = Vec::new();
+    let mut languages = std::collections::BTreeSet::new();
+    let mut manifest_failures = 0;
+    if go_count > 0 {
+        languages.insert("go");
+    }
+    for &(_, kind) in &manifests {
+        languages.insert(kind);
+    }
+    for &(path, kind) in manifests.iter().take(MAX_MANIFESTS) {
+        let object = format!("{revision}:{path}");
+        match git(&root, &["cat-file", "blob", &object], MAX_MANIFEST_BYTES)
+            .and_then(|text| manifest_identifiers(kind, &text))
+        {
+            Ok(ids) => {
+                for (category, integration) in dependency_hints(ids.iter().map(String::as_str)) {
+                    hints.push(json!({
+                        "category": category, "integration": integration,
+                        "manifest": path, "status": "dependency_hint",
+                    }));
+                }
+            }
+            Err(_) => manifest_failures += 1,
+        }
+    }
+    let scope = Scope {
+        project: "discovery".into(),
+        revision: revision.clone(),
+    };
+    let mut scan = CodeScan {
+        scope: scope.clone(),
+        files: Vec::new(),
+        candidates: Vec::new(),
+        unmarked_invocations: 0,
+    };
+    let mut go_failures = 0;
+    let mut marker_overflow = false;
+    for path in go_files.iter().take(MAX_GO_FILES) {
+        match GitGoSource::new(&root).scan(&scope, &[(*path).to_owned()]) {
+            Ok(mut result) => {
+                if scan.candidates.len() + result.candidates.len() > 1024 {
+                    marker_overflow = true;
+                    break;
+                }
+                scan.files.append(&mut result.files);
+                scan.candidates.append(&mut result.candidates);
+                scan.unmarked_invocations += result.unmarked_invocations;
+            }
+            Err(_) => go_failures += 1,
+        }
+    }
+    let go_complete =
+        go_count <= MAX_GO_FILES && go_skipped == 0 && go_failures == 0 && !marker_overflow;
+    let selection = automatic_selection(&scan, go_complete);
+    let candidates: Vec<_> = scan
+        .candidates
+        .iter()
+        .take(32)
+        .map(|c| {
+            json!({
+                "file": c.relative_path, "marker_line": c.marker_line,
+                "callsite": c.callsite, "selector": c.method,
+                "invocation_line": c.invocation_line, "timeout_line": c.timeout_line,
+                "status": "syntax_candidate",
+            })
+        })
+        .collect();
+    let commands = selection.as_ref().map(|(callsite, file)| {
+        vec![
+            "aiseeu".to_owned(),
+            "configure".into(),
+            "--callsite".into(),
+            callsite.clone(),
+            "--file".into(),
+            file.clone(),
+        ]
+    });
+    let workspace_exists = match std::fs::symlink_metadata(root.join(".aiseeu")) {
+        Ok(_) => true,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+        Err(_) => return Err("workspace state unavailable".into()),
+    };
+    let report = json!({
+        "schema": "aiseeu.discovery.v1",
+        "revision": revision,
+        "languages": languages,
+        "instrumentation_languages": instrumentation_languages,
+        "integrations": hints,
+        "coverage": {
+            "eligible_manifests": manifest_count,
+            "manifest_attempts": manifest_count.min(MAX_MANIFESTS),
+            "manifest_failures": manifest_failures,
+            "eligible_go_files": go_count,
+            "go_scanned": scan.files.len(),
+            "go_failures": go_failures,
+            "skipped_unsupported_entries": skipped,
+            "go_complete": go_complete,
+            "partial": skipped > 0 || manifest_count > MAX_MANIFESTS || manifest_failures > 0 || !go_complete,
+        },
+        "go_candidates": candidates,
+        "marker_count": scan.candidates.len(),
+        "unmarked_invocations": scan.unmarked_invocations,
+        "workspace_exists": workspace_exists,
+        "configure_command": commands,
+        "next_steps": [
+            if workspace_exists { "Review existing workspace with aiseeu doctor; never overwrite it." } else { "Use aiseeu onboard --apply to create a private workspace." },
+            "Use aiseeu instrument --preview to review committed Go callsites and telemetry hints before configuration.",
+            "Supply reviewed pricing.catalog; configure a minimized staging OTLP exporter.",
+            "Run doctor; then review integrate claude and integrate codex before applying."
+        ],
+        "limitations": "Dependency and syntax hints only. No actual provider usage, exporter configuration, charges, history or credentials inferred. No network or application changes.",
+    });
+    if head(&root)? != revision {
+        return Err("HEAD changed during discovery; retry".into());
+    }
+    Ok(Discovery {
+        root,
+        revision,
+        selection,
+        report,
+    })
+}
+
+impl Discovery {
+    pub fn render(&self, format: &str) {
+        if format == "json" {
+            println!("{}", self.report);
+            return;
+        }
+        println!("AISeeU — committed project discovery (read-only)");
+        println!("Revision: {}", self.revision);
+        println!("Languages: {}", self.report["languages"]);
+        println!(
+            "Instrumentation language candidates: {}",
+            self.report["instrumentation_languages"]
+        );
+        for hint in self.report["integrations"].as_array().into_iter().flatten() {
+            println!(
+                "Dependency hint: {} / {} ({})",
+                hint["category"], hint["integration"], hint["manifest"]
+            );
+        }
+        println!("Coverage: {}", self.report["coverage"]);
+        println!("Go candidates: {}", self.report["go_candidates"]);
+        if let Some((callsite, file)) = &self.selection {
+            println!("Suggested: aiseeu configure --callsite {callsite} --file {file}");
+        } else {
+            println!("No automatic source selection; review candidates and scan coverage.");
+        }
+        for step in self.report["next_steps"].as_array().into_iter().flatten() {
+            println!("- {}", step.as_str().unwrap_or(""));
+        }
+        println!("{}", self.report["limitations"].as_str().unwrap_or(""));
+    }
+}

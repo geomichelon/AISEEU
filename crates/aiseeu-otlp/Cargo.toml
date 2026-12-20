@@ -1,0 +1,23 @@
+[package]
+name = "aiseeu-otlp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aiseeu-domain.workspace = true
+aiseeu-application.workspace = true
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
+opentelemetry-proto = { version = "=0.32.0", default-features = false, features = ["gen-tonic-messages", "trace"] }
+prost = "=0.14.1"
+tokio = { version = "=1.51.6", features = ["rt-multi-thread", "net", "time", "signal", "sync", "macros"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+aiseeu-infrastructure.workspace = true
