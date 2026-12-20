@@ -44,6 +44,8 @@ jobs:
         run: python3 tests/smoke_openai_billing.py
       - name: Anthropic Analytics billing projection and reconciliation smoke
         run: python3 tests/smoke_anthropic_billing.py
+      - name: Replicate prediction projection and pricing smoke
+        run: python3 tests/smoke_replicate.py
       - name: Owner-approved patch smoke
         run: python3 tests/smoke_approved_patch.py
       - name: Lint

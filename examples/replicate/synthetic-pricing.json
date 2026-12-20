@@ -1,0 +1,12 @@
+{
+  "schema": "aiseeu-replicate-pricing-v1",
+  "version": "fictional-fixture-v1",
+  "provenance": "Synthetic example only; not Replicate prices",
+  "currency": "USD",
+  "from_ms": 0,
+  "until_ms": 20000,
+  "rates": [
+    {"model": "fixture/image", "version": "fixture-v1", "basis": "output", "usd_micros_per_unit": 20000},
+    {"model": "fixture/video", "version": "fixture-v1", "basis": "compute_second", "usd_micros_per_unit": 10000}
+  ]
+}

@@ -32,6 +32,10 @@ Project-scoped OpenAI Costs and Completions Usage pages can be normalized offlin
 
 A named-workspace projection supports offline imports or explicitly authorized bounded read-only extraction using the new Analytics beta API. `aiseeu billing reconcile-anthropic` reports aggregate model/type/token costs, usage and cache counters, data freshness and local estimate coverage, without claiming invoice finality. See [Anthropic Billing](docs/development/ANTHROPIC_BILLING.md); authenticated staging and MCP exposure remain gated.
 
+### Replicate prediction intelligence (experimental)
+
+An explicit owner-selected prediction allowlist can be normalized offline or through bounded GET-only extraction. `aiseeu billing estimate-replicate` reports lifecycle, model/version timing, estimate coverage and reviewed public on-demand pricing, not actual charges. Private/deployment and failed/canceled/pending runs remain unpriced; no per-attempt correlation, invoice reconciliation or MCP exposure. See [Replicate Predictions](docs/development/REPLICATE_PREDICTIONS.md).
+
 ### Try the foundation (synthetic only)
 
 ```sh
