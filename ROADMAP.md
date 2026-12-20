@@ -6,6 +6,8 @@ Status: alpha implementation in development; checked items identify verified dev
 
 - [x] Publish [v0.1.0-alpha.2](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) from source `24ed8588e41a71f42edf5cbdc6939b99392a8af3`, native archives and checksum sidecars; [distribution and attestation CI](https://github.com/geomichelon/AISEEU/actions/runs/50692616810) passed.
 - [x] Verify public release URL, tag, checksum, archive attestation and Homebrew install/test ([tap CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50693758101)); publish the [formula](https://github.com/geomichelon/homebrew-tap/blob/main/Formula/aiseeu.rb).
+- [x] Publish the [binary-only Homebrew Cask](https://github.com/geomichelon/homebrew-tap/blob/main/Casks/aiseeu.rb) and pass [Cask acceptance CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) (release verification, installation, version, offline demo, examples, uninstall).
+- [ ] Confirm installation on a Mac with no current Xcode; the standard CI runner has developer tools installed.
 - [ ] Confirm public tap installation on a clean end-user Mac and complete live provider, authenticated agent, real staging pilot and independent review gates. Experimental alpha publication is a maintainer decision, not proof of completed acceptance or a stable release.
 
 ## Immediate release priority: unified Community experience
