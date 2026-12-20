@@ -2,6 +2,12 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 20, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Public experimental alpha.2 distribution
+
+- [x] Publish [v0.1.0-alpha.2](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) from source `24ed8588e41a71f42edf5cbdc6939b99392a8af3`, native archives and checksum sidecars; [distribution and attestation CI](https://github.com/geomichelon/AISEEU/actions/runs/50692616810) passed.
+- [x] Verify public release URL, tag, checksum, archive attestation and Homebrew install/test ([tap CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50693758101)); publish the [formula](https://github.com/geomichelon/homebrew-tap/blob/main/Formula/aiseeu.rb).
+- [ ] Confirm public tap installation on a clean end-user Mac and complete live provider, authenticated agent, real staging pilot and independent review gates. Experimental alpha publication is a maintainer decision, not proof of completed acceptance or a stable release.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project
@@ -13,7 +19,7 @@ The candidate `1fe175ed1fc5e9beb8b47b74ef7e0e17ab613237` passed foundation, secu
 and distribution CI ([distribution run](https://github.com/geomichelon/AISEEU/actions/runs/50655549872)).
 A consolidated main-targeted revision must pass its own checks. Live provider
 authorization, authenticated model turns, approved staging and release provenance
-remain separate acceptance gates. Public Homebrew availability is not yet established.
+remain separate acceptance gates. Public Homebrew availability is established through the experimental alpha release and tested tap formula; end-user verification is still pending.
 
 ## Developer experience release gate
 
