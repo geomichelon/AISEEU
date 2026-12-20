@@ -22,14 +22,12 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Format native review increment and emit review patch
+      - name: Format new integration test for review
         run: |
           cargo fmt --all
-          for file in connector onboarding main; do
-            echo "AISEEU_FORMAT_BEGIN_$file"
-            base64 -w 120 "crates/aiseeu-cli/src/$file.rs"
-            echo "AISEEU_FORMAT_END_$file"
-          done
+          echo AISEEU_TEST_FORMAT_BEGIN
+          base64 -w 120 crates/aiseeu-cli/tests/native_connector.rs
+          echo AISEEU_TEST_FORMAT_END
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test

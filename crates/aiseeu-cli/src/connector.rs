@@ -17,8 +17,17 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 const SOURCES: [&str; 2] = ["datadog", "google"];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
-    "schema", "cloud_project", "service", "currency", "sku", "start_ms", "end_ms",
-    "snapshot_ms", "before_credits_micros", "credits_micros", "source_rows",
+    "schema",
+    "cloud_project",
+    "service",
+    "currency",
+    "sku",
+    "start_ms",
+    "end_ms",
+    "snapshot_ms",
+    "before_credits_micros",
+    "credits_micros",
+    "source_rows",
 ];
 
 fn region_host(region: &str) -> Result<&'static str, String> {
@@ -42,9 +51,14 @@ fn token(name: &str) -> Result<String, String> {
 
 fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
     match source {
-        "datadog" => Ok(vec![("DD-API-KEY", token("DD_API_KEY")?),
-                             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?)]),
-        "google" => Ok(vec![("Authorization", format!("Bearer {}", token("AISEEU_GOOGLE_ACCESS_TOKEN")?))]),
+        "datadog" => Ok(vec![
+            ("DD-API-KEY", token("DD_API_KEY")?),
+            ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
+        ]),
+        "google" => Ok(vec![(
+            "Authorization",
+            format!("Bearer {}", token("AISEEU_GOOGLE_ACCESS_TOKEN")?),
+        )]),
         _ => Err("unsupported native connector".into()),
     }
 }
@@ -57,7 +71,9 @@ fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
 }
 
 fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str, String> {
-    v.get(key).and_then(Value::as_str).ok_or_else(|| format!("missing {key}"))
+    v.get(key)
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("missing {key}"))
 }
 
 fn identifier(v: &Value, key: &str) -> Result<(), String> {
@@ -68,19 +84,29 @@ fn identifier(v: &Value, key: &str) -> Result<(), String> {
 }
 
 fn gcp_id(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 128 && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    !s.is_empty()
+        && s.len() <= 128
+        && s.bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn bq_view(s: &str) -> bool {
     let parts: Vec<_> = s.split('.').collect();
-    parts.len() == 3 && gcp_id(parts[0]) && parts[1..].iter().all(|p| {
-        !p.is_empty() && p.len() <= 128 && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-    })
+    parts.len() == 3
+        && gcp_id(parts[0])
+        && parts[1..].iter().all(|p| {
+            !p.is_empty()
+                && p.len() <= 128
+                && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
 }
 
 fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String> {
-    if v["source"] != source || v["project"] != scope.project || v["revision"] != scope.revision
-        || v["schema"] != "aiseeu-connector-v1" {
+    if v["source"] != source
+        || v["project"] != scope.project
+        || v["revision"] != scope.revision
+        || v["schema"] != "aiseeu-connector-v1"
+    {
         return Err("connector scope or schema mismatch".into());
     }
     let expected = match source {
@@ -100,7 +126,9 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
             }
             identifier(v, "location")?;
             identifier(v, "service")?;
-            let limit = v["maximum_bytes_billed"].as_u64().ok_or("missing maximum bytes billed")?;
+            let limit = v["maximum_bytes_billed"]
+                .as_u64()
+                .ok_or("missing maximum bytes billed")?;
             if limit == 0 || limit > 1_000_000_000_000 {
                 return Err("maximum bytes billed must be 1..1 TB".into());
             }
@@ -117,8 +145,11 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
 fn load_json(path: &Path) -> Result<Value, String> {
     super::onboarding::regular(path)?;
     let mut bytes = Vec::new();
-    std::fs::File::open(path).map_err(|_| "file unavailable")?
-        .take(MAX_BODY + 1).read_to_end(&mut bytes).map_err(|_| "file read failed")?;
+    std::fs::File::open(path)
+        .map_err(|_| "file unavailable")?
+        .take(MAX_BODY + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "file read failed")?;
     if bytes.len() as u64 > MAX_BODY {
         return Err("file exceeds limit".into());
     }
@@ -127,23 +158,40 @@ fn load_json(path: &Path) -> Result<Value, String> {
 
 fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
     let path = config_path(root, source)?;
-    let v = load_json(&path).map_err(|_| format!("connector not configured or invalid; run aiseeu connector add {source}"))?;
+    let v = load_json(&path).map_err(|_| {
+        format!("connector not configured or invalid; run aiseeu connector add {source}")
+    })?;
     validate_config(&v, source, scope)?;
     Ok(v)
 }
 
 fn prompt(label: &str, default: &str) -> Result<String, String> {
-    print!("{label} [{}]: ", if default.is_empty() { "required" } else { default });
+    print!(
+        "{label} [{}]: ",
+        if default.is_empty() {
+            "required"
+        } else {
+            default
+        }
+    );
     io::stdout().flush().map_err(|_| "prompt unavailable")?;
     let mut line = String::new();
-    if io::stdin().read_line(&mut line).map_err(|_| "input unavailable")? == 0 {
+    if io::stdin()
+        .read_line(&mut line)
+        .map_err(|_| "input unavailable")?
+        == 0
+    {
         return Err("configuration cancelled".into());
     }
     let value = line.trim();
     if value.len() > 512 {
         return Err("configuration input too long".into());
     }
-    Ok(if value.is_empty() { default.into() } else { value.into() })
+    Ok(if value.is_empty() {
+        default.into()
+    } else {
+        value.into()
+    })
 }
 
 fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
@@ -151,7 +199,10 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     if std::fs::symlink_metadata(&path).is_ok() {
         return Err("connector already configured; no overwrite".into());
     }
-    println!("Configure {source} for project {} (no network or secrets stored).", scope.project);
+    println!(
+        "Configure {source} for project {} (no network or secrets stored).",
+        scope.project
+    );
     let mut v = json!({"schema":"aiseeu-connector-v1","project":scope.project,"revision":scope.revision,"source":source});
     match source {
         "datadog" => {
@@ -160,33 +211,62 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
         }
         "google" => {
             v["query_project"] = json!(prompt("Google query job project ID", "")?);
-            v["cloud_project"] = json!(prompt("Billed project ID", v["query_project"].as_str().unwrap_or(""))?);
-            v["view"] = json!(prompt("Approved standard billing view (project.dataset.view)", "")?);
+            v["cloud_project"] = json!(prompt(
+                "Billed project ID",
+                v["query_project"].as_str().unwrap_or("")
+            )?);
+            v["view"] = json!(prompt(
+                "Approved standard billing view (project.dataset.view)",
+                ""
+            )?);
             v["location"] = json!(prompt("BigQuery dataset location", "US")?);
             v["service"] = json!(prompt("Billing service ID", "")?);
-            v["maximum_bytes_billed"] = json!(prompt("Maximum query bytes billed", "100000000")?.parse::<u64>().map_err(|_| "invalid byte limit")?);
+            v["maximum_bytes_billed"] = json!(
+                prompt("Maximum query bytes billed", "100000000")?
+                    .parse::<u64>()
+                    .map_err(|_| "invalid byte limit")?
+            );
         }
         _ => return Err("unsupported native connector".into()),
     }
     validate_config(&v, source, scope)?;
     super::onboarding::write_new(&path, &v.to_string())?;
-    println!("Saved local configuration. Run aiseeu connector test {source}, then aiseeu sync {source}.");
+    println!(
+        "Saved local configuration. Run aiseeu connector test {source}, then aiseeu sync {source}."
+    );
     Ok(())
 }
 
-fn request(host: &str, path: &str, headers: &[(&str, String)], body: &Value) -> Result<Value, String> {
-    let agent = ureq::AgentBuilder::new().redirects(0).timeout(Duration::from_secs(30)).build();
+fn request(
+    host: &str,
+    path: &str,
+    headers: &[(&str, String)],
+    body: &Value,
+) -> Result<Value, String> {
+    let agent = ureq::AgentBuilder::new()
+        .redirects(0)
+        .timeout(Duration::from_secs(30))
+        .build();
     let url = format!("https://{host}{path}");
-    let mut req = agent.post(&url).set("Content-Type", "application/json").set("Accept", "application/json");
+    let mut req = agent
+        .post(&url)
+        .set("Content-Type", "application/json")
+        .set("Accept", "application/json");
     for (key, val) in headers {
         req = req.set(key, val);
     }
-    let response = req.send_string(&body.to_string()).map_err(|_| "provider request failed; verify authorization and scope")?;
+    let response = req
+        .send_string(&body.to_string())
+        .map_err(|_| "provider request failed; verify authorization and scope")?;
     if response.status() != 200 {
         return Err("unexpected provider status".into());
     }
     let mut bytes = Vec::new();
-    response.into_reader().take(MAX_BODY + 1).read_to_end(&mut bytes).map_err(|_| "provider response unreadable")?;
+    response
+        .into_reader()
+        .take(MAX_BODY + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "provider response unreadable")?;
     if bytes.len() as u64 > MAX_BODY {
         return Err("provider response exceeds limit".into());
     }
@@ -194,26 +274,43 @@ fn request(host: &str, path: &str, headers: &[(&str, String)], body: &Value) -> 
 }
 
 fn ms(value: &str) -> Result<u64, String> {
-    let instant = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid provider timestamp")?;
-    u64::try_from(instant.unix_timestamp_nanos() / 1_000_000).map_err(|_| "timestamp out of range".into())
+    let instant =
+        OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid provider timestamp")?;
+    u64::try_from(instant.unix_timestamp_nanos() / 1_000_000)
+        .map_err(|_| "timestamp out of range".into())
 }
 
 fn iso(value: u64) -> Result<String, String> {
-    OffsetDateTime::from_unix_timestamp((value / 1000).try_into().map_err(|_| "timestamp overflow")?)
-        .map_err(|_| "timestamp overflow")?.format(&Rfc3339).map_err(|_| "timestamp format".into())
+    OffsetDateTime::from_unix_timestamp(
+        (value / 1000)
+            .try_into()
+            .map_err(|_| "timestamp overflow")?,
+    )
+    .map_err(|_| "timestamp overflow")?
+    .format(&Rfc3339)
+    .map_err(|_| "timestamp format".into())
 }
 
 fn current_window(hours: u64) -> Result<(u64, u64), String> {
     if !(1..=24).contains(&hours) {
         return Err("choose 1 to 24 hours".into());
     }
-    let end = u64::try_from(OffsetDateTime::now_utc().unix_timestamp()).map_err(|_| "invalid local clock")? * 1000;
-    Ok((end.checked_sub(hours * 3_600_000).ok_or("invalid time window")?, end))
+    let end = u64::try_from(OffsetDateTime::now_utc().unix_timestamp())
+        .map_err(|_| "invalid local clock")?
+        * 1000;
+    Ok((
+        end.checked_sub(hours * 3_600_000)
+            .ok_or("invalid time window")?,
+        end,
+    ))
 }
 
 fn attribute<'a>(obj: &'a Value, key: &str) -> Result<Option<&'a Value>, String> {
     let flat = obj.get(key).filter(|v| !v.is_null());
-    let nested = key.split('.').try_fold(obj, |node, part| node.get(part)).filter(|v| !v.is_null());
+    let nested = key
+        .split('.')
+        .try_fold(obj, |node, part| node.get(part))
+        .filter(|v| !v.is_null());
     if flat.is_some() && nested.is_some() && flat != nested {
         return Err("ambiguous attribute".into());
     }
@@ -223,7 +320,10 @@ fn attribute<'a>(obj: &'a Value, key: &str) -> Result<Option<&'a Value>, String>
 fn dd_row(row: &Value, scope: &Scope, start: u64, end: u64) -> Result<Value, String> {
     let outer = &row["attributes"];
     let attr = &outer["attributes"];
-    for (key, expected) in [("aiseeu.project_id", scope.project.as_str()), ("aiseeu.revision", scope.revision.as_str())] {
+    for (key, expected) in [
+        ("aiseeu.project_id", scope.project.as_str()),
+        ("aiseeu.revision", scope.revision.as_str()),
+    ] {
         if attribute(attr, key)?.and_then(Value::as_str) != Some(expected) {
             return Err("foreign scope".into());
         }
@@ -241,59 +341,93 @@ fn dd_row(row: &Value, scope: &Scope, start: u64, end: u64) -> Result<Value, Str
         "event_id":format!("{:x}", Sha256::digest(format!("datadog:{id}"))),
         "started_ms":began,"duration_ms":finished-began,"outcome":"unknown"});
     for (key, dest, required) in [
-        ("aiseeu.operation_id","operation_id",true),("aiseeu.attempt_id","attempt_id",true),
-        ("aiseeu.callsite","callsite",true),("aiseeu.retry_of_attempt_id","retry_of",false),
-        ("gen_ai.provider.name","provider",false),("gen_ai.request.model","requested_model",false),
-        ("aiseeu.pricing_profile","pricing_profile",false),("aiseeu.usage.image_resolution","image_resolution",false),
+        ("aiseeu.operation_id", "operation_id", true),
+        ("aiseeu.attempt_id", "attempt_id", true),
+        ("aiseeu.callsite", "callsite", true),
+        ("aiseeu.retry_of_attempt_id", "retry_of", false),
+        ("gen_ai.provider.name", "provider", false),
+        ("gen_ai.request.model", "requested_model", false),
+        ("aiseeu.pricing_profile", "pricing_profile", false),
+        ("aiseeu.usage.image_resolution", "image_resolution", false),
     ] {
         match attribute(attr, key)? {
             Some(v) if v.as_str().is_some_and(valid_identifier) => projected[dest] = v.clone(),
-            None if !required => {},
+            None if !required => {}
             _ => return Err("invalid attempt identifier".into()),
         }
     }
-    if let Some(outcome) = attribute(attr,"aiseeu.outcome")? {
-        if !matches!(outcome.as_str(), Some("success"|"timeout"|"error"|"unknown")) {
+    if let Some(outcome) = attribute(attr, "aiseeu.outcome")? {
+        if !matches!(
+            outcome.as_str(),
+            Some("success" | "timeout" | "error" | "unknown")
+        ) {
             return Err("invalid outcome".into());
         }
         projected["outcome"] = outcome.clone();
     }
     for (key, dest) in [
-        ("gen_ai.usage.input_tokens","input_tokens"),("gen_ai.usage.output_tokens","output_tokens"),
-        ("aiseeu.usage.output_images","output_images"),("aiseeu.usage.output_text_tokens","output_text_tokens"),
+        ("gen_ai.usage.input_tokens", "input_tokens"),
+        ("gen_ai.usage.output_tokens", "output_tokens"),
+        ("aiseeu.usage.output_images", "output_images"),
+        ("aiseeu.usage.output_text_tokens", "output_text_tokens"),
     ] {
-        if let Some(v) = attribute(attr,key)? {
-            if v.as_u64().is_none() { return Err("invalid usage".into()); }
+        if let Some(v) = attribute(attr, key)? {
+            if v.as_u64().is_none() {
+                return Err("invalid usage".into());
+            }
             projected[dest] = v.clone();
         }
     }
     Ok(projected)
 }
 
-fn dd_collect<F>(cfg: &Value, scope: &Scope, start: u64, end: u64, mut fetch: F) -> Result<Value, String>
-where F: FnMut(&Value) -> Result<Value, String> {
+fn dd_collect<F>(
+    cfg: &Value,
+    scope: &Scope,
+    start: u64,
+    end: u64,
+    mut fetch: F,
+) -> Result<Value, String>
+where
+    F: FnMut(&Value) -> Result<Value, String>,
+{
     let mut rows = Vec::new();
     let mut skipped = 0;
     let mut cursor = None::<String>;
     let mut seen = BTreeSet::new();
     for _ in 0..10 {
         let mut body = json!({"filter":{"query":format!("env:\"{}\" @aiseeu.project_id:\"{}\" @aiseeu.revision:\"{}\"",field(cfg,"environment")?,scope.project,scope.revision),"from":iso(start)?,"to":iso(end)?},"sort":"timestamp","page":{"limit":100}});
-        if let Some(c) = &cursor { body["page"]["cursor"] = json!(c); }
+        if let Some(c) = &cursor {
+            body["page"]["cursor"] = json!(c);
+        }
         let page = fetch(&body)?;
         if !page["errors"].is_null() && page["errors"].as_array().is_none_or(|a| !a.is_empty()) {
             return Err("partial Datadog response".into());
         }
-        let data = page["data"].as_array().filter(|a| a.len() <= 100).ok_or("invalid Datadog page")?;
+        let data = page["data"]
+            .as_array()
+            .filter(|a| a.len() <= 100)
+            .ok_or("invalid Datadog page")?;
         for row in data {
-            match dd_row(row,scope,start,end) {
+            match dd_row(row, scope, start, end) {
                 Ok(attempt) => rows.push(attempt),
                 Err(_) => skipped += 1,
             }
         }
         match &page["meta"]["page"]["after"] {
-            Value::Null => return Ok(json!({"schema":"aiseeu.external-attempts.v1","source":"datadog","project":scope.project,"revision":scope.revision,"attempts":rows,"skipped_rows":skipped,"complete_query":true})),
-            Value::String(s) if s.is_empty() => return Ok(json!({"schema":"aiseeu.external-attempts.v1","source":"datadog","project":scope.project,"revision":scope.revision,"attempts":rows,"skipped_rows":skipped,"complete_query":true})),
-            Value::String(s) if s.len() <= 4096 && seen.insert(s.clone()) => cursor = Some(s.clone()),
+            Value::Null => {
+                return Ok(
+                    json!({"schema":"aiseeu.external-attempts.v1","source":"datadog","project":scope.project,"revision":scope.revision,"attempts":rows,"skipped_rows":skipped,"complete_query":true}),
+                );
+            }
+            Value::String(s) if s.is_empty() => {
+                return Ok(
+                    json!({"schema":"aiseeu.external-attempts.v1","source":"datadog","project":scope.project,"revision":scope.revision,"attempts":rows,"skipped_rows":skipped,"complete_query":true}),
+                );
+            }
+            Value::String(s) if s.len() <= 4096 && seen.insert(s.clone()) => {
+                cursor = Some(s.clone())
+            }
             _ => return Err("invalid Datadog pagination".into()),
         }
     }
@@ -301,85 +435,152 @@ where F: FnMut(&Value) -> Result<Value, String> {
 }
 
 fn google_query(cfg: &Value, start: u64, end: u64) -> Result<Value, String> {
-    let view = field(cfg,"view")?;
-    if !bq_view(view) { return Err("invalid approved view".into()); }
-    let sql = include_str!("../../../examples/billing/bigquery_standard.sql").replace("YOUR_PROJECT.YOUR_DATASET.YOUR_APPROVED_VIEW",view);
+    let view = field(cfg, "view")?;
+    if !bq_view(view) {
+        return Err("invalid approved view".into());
+    }
+    let sql = include_str!("../../../examples/billing/bigquery_standard.sql")
+        .replace("YOUR_PROJECT.YOUR_DATASET.YOUR_APPROVED_VIEW", view);
     let param = |name: &str, kind: &str, value: String| json!({"name":name,"parameterType":{"type":kind},"parameterValue":{"value":value}});
-    Ok(json!({"query":sql,"useLegacySql":false,"parameterMode":"NAMED",
+    Ok(
+        json!({"query":sql,"useLegacySql":false,"parameterMode":"NAMED",
         "queryParameters":[param("cloud_project","STRING",field(cfg,"cloud_project")?.into()),param("service","STRING",field(cfg,"service")?.into()),param("start_ms","INT64",start.to_string()),param("end_ms","INT64",end.to_string())],
-        "location":field(cfg,"location")?,"maximumBytesBilled":cfg["maximum_bytes_billed"].as_u64().ok_or("missing byte cap")?.to_string(),"timeoutMs":10000,"maxResults":10000}))
+        "location":field(cfg,"location")?,"maximumBytesBilled":cfg["maximum_bytes_billed"].as_u64().ok_or("missing byte cap")?.to_string(),"timeoutMs":10000,"maxResults":10000}),
+    )
 }
 
 fn google_rows(response: &Value, cfg: &Value, start: u64, end: u64) -> Result<Vec<Value>, String> {
-    if response["jobComplete"] != true || !response["pageToken"].is_null()
-        || (!response["errors"].is_null() && response["errors"].as_array().is_none_or(|a| !a.is_empty())) {
+    if response["jobComplete"] != true
+        || !response["pageToken"].is_null()
+        || (!response["errors"].is_null()
+            && response["errors"].as_array().is_none_or(|a| !a.is_empty()))
+    {
         return Err("Google query incomplete or paginated; no report saved; check query job before retrying".into());
     }
-    let schema = response["schema"]["fields"].as_array().ok_or("missing Google schema")?;
-    if schema.len() != BQ_FIELDS.len() || !schema.iter().zip(BQ_FIELDS).all(|(f,name)| f["name"]==name && f["type"]=="STRING") {
+    let schema = response["schema"]["fields"]
+        .as_array()
+        .ok_or("missing Google schema")?;
+    if schema.len() != BQ_FIELDS.len()
+        || !schema
+            .iter()
+            .zip(BQ_FIELDS)
+            .all(|(f, name)| f["name"] == name && f["type"] == "STRING")
+    {
         return Err("unexpected Google export schema".into());
     }
-    let rows = response["rows"].as_array().filter(|a| !a.is_empty() && a.len()<=10000).ok_or("no or too many Google rows; cost unknown")?;
-    if response["totalRows"].as_str().and_then(|s| s.parse::<usize>().ok()) != Some(rows.len()) {
+    let rows = response["rows"]
+        .as_array()
+        .filter(|a| !a.is_empty() && a.len() <= 10000)
+        .ok_or("no or too many Google rows; cost unknown")?;
+    if response["totalRows"]
+        .as_str()
+        .and_then(|s| s.parse::<usize>().ok())
+        != Some(rows.len())
+    {
         return Err("Google row coverage incomplete".into());
     }
     let mut result = Vec::new();
     for row in rows {
-        let cells = row["f"].as_array().filter(|a| a.len()==BQ_FIELDS.len()).ok_or("invalid Google row")?;
+        let cells = row["f"]
+            .as_array()
+            .filter(|a| a.len() == BQ_FIELDS.len())
+            .ok_or("invalid Google row")?;
         let mut m = serde_json::Map::new();
-        for (cell,name) in cells.iter().zip(BQ_FIELDS) {
-            m.insert(name.into(),json!(field(cell,"v")?));
+        for (cell, name) in cells.iter().zip(BQ_FIELDS) {
+            m.insert(name.into(), json!(field(cell, "v")?));
         }
         let item = Value::Object(m);
-        if item["cloud_project"] != cfg["cloud_project"] || item["service"] != cfg["service"] ||
-            item["start_ms"] != start.to_string() || item["end_ms"] != end.to_string() {
+        if item["cloud_project"] != cfg["cloud_project"]
+            || item["service"] != cfg["service"]
+            || field(&item, "start_ms")?.parse::<u64>().ok() != Some(start)
+            || field(&item, "end_ms")?.parse::<u64>().ok() != Some(end)
+        {
             return Err("Google result scope mismatch".into());
         }
         super::billing::parse_row(&item)?;
         result.push(item);
     }
-    let decoded = result.iter().map(super::billing::parse_row).collect::<Result<Vec<_>,_>>()?;
+    let decoded = result
+        .iter()
+        .map(super::billing::parse_row)
+        .collect::<Result<Vec<_>, _>>()?;
     aggregate(&decoded).map_err(|e| e.to_string())?;
     Ok(result)
 }
 
 fn google_report(rows: &[Value]) -> Result<(), String> {
-    let decoded = rows.iter().map(super::billing::parse_row).collect::<Result<Vec<_>,_>>()?;
+    let decoded = rows
+        .iter()
+        .map(super::billing::parse_row)
+        .collect::<Result<Vec<_>, _>>()?;
     let bill = aggregate(&decoded).map_err(|e| e.to_string())?;
     println!("Google Cloud regular usage projection (not final invoice):");
-    let amount = |n: i64| { let abs = n.unsigned_abs(); format!("{}{}.{:06}",if n<0 {"-"} else {""},abs/1_000_000,abs%1_000_000) };
-    println!("Currency: {}; before credits: {}; credits: {}; net: {}",bill.scope.currency,amount(bill.before_credits),amount(bill.credits),amount(bill.net));
-    println!("SKU rows: {}; no per-attempt allocation or verified savings.",rows.len());
+    let amount = |n: i64| {
+        let abs = n.unsigned_abs();
+        format!(
+            "{}{}.{:06}",
+            if n < 0 { "-" } else { "" },
+            abs / 1_000_000,
+            abs % 1_000_000
+        )
+    };
+    println!(
+        "Currency: {}; before credits: {}; credits: {}; net: {}",
+        bill.scope.currency,
+        amount(bill.before_credits),
+        amount(bill.credits),
+        amount(bill.net)
+    );
+    println!(
+        "SKU rows: {}; no per-attempt allocation or verified savings.",
+        rows.len()
+    );
     Ok(())
 }
 
 fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
-    let cfg = config(root,scope,source)?;
+    let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
-    let (start,end) = current_window(hours)?;
+    let (start, end) = current_window(hours)?;
     match source {
         "datadog" => {
-            let host = region_host(field(&cfg,"region")?)?;
-            let value = dd_collect(&cfg,scope,start,end,|b| request(host,"/api/v2/spans/events/search",&auth,b))?;
+            let host = region_host(field(&cfg, "region")?)?;
+            let value = dd_collect(&cfg, scope, start, end, |b| {
+                request(host, "/api/v2/spans/events/search", &auth, b)
+            })?;
             if value["attempts"].as_array().is_some_and(Vec::is_empty) {
-                println!("No eligible attempts; skipped {}. No data saved.",value["skipped_rows"]);
+                println!(
+                    "No eligible attempts; skipped {}. No data saved.",
+                    value["skipped_rows"]
+                );
                 return Ok(());
             }
-            let events = super::external_import::decode(&value,scope)?;
+            let events = super::external_import::decode(&value, scope)?;
             let db = root.join("connector-datadog.sqlite");
-            if std::fs::symlink_metadata(&db).is_ok() { super::onboarding::regular(&db)?; }
-            let store = SqliteStore::open(&db,scope.clone(),10000).map_err(|_| "connector database rejected")?;
-            let summary = store.append(events).map_err(|_| "connector append rejected")?;
-            println!("Datadog: inserted {}, replay duplicates {}, skipped {}. Separate source store.",summary.inserted,summary.duplicates,value["skipped_rows"]);
+            if std::fs::symlink_metadata(&db).is_ok() {
+                super::onboarding::regular(&db)?;
+            }
+            let store = SqliteStore::open(&db, scope.clone(), 10000)
+                .map_err(|_| "connector database rejected")?;
+            let summary = store
+                .append(events)
+                .map_err(|_| "connector append rejected")?;
+            println!(
+                "Datadog: inserted {}, replay duplicates {}, skipped {}. Separate source store.",
+                summary.inserted, summary.duplicates, value["skipped_rows"]
+            );
         }
         "google" => {
-            let body = google_query(&cfg,start,end)?;
-            let path = format!("/bigquery/v2/projects/{}/queries",field(&cfg,"query_project")?);
+            let body = google_query(&cfg, start, end)?;
+            let path = format!(
+                "/bigquery/v2/projects/{}/queries",
+                field(&cfg, "query_project")?
+            );
             println!("Executing authorized BigQuery job with configured maximum bytes billed.");
-            let result = request("bigquery.googleapis.com",&path,&auth,&body)?;
-            let rows = google_rows(&result,&cfg,start,end)?;
+            let result = request("bigquery.googleapis.com", &path, &auth, &body)?;
+            let rows = google_rows(&result, &cfg, start, end)?;
             let out = root.join(format!("google-billing-{start:020}-{end:020}.json"));
-            super::onboarding::write_new(&out,&json!(rows).to_string())?;
+            super::onboarding::write_new(&out, &json!(rows).to_string())?;
             google_report(&rows)?;
         }
         _ => return Err("unsupported native connector".into()),
@@ -388,36 +589,71 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
 }
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
-    let cfg = config(root,scope,source)?;
+    let cfg = config(root, scope, source)?;
     if source == "datadog" {
         let db = root.join("connector-datadog.sqlite");
         super::onboarding::regular(&db)?;
-        let store = SqliteStore::open_read_only(&db,scope.clone(),10000).map_err(|_| "connector database unavailable")?;
-        let events = store.load_runtime(scope).map_err(|_| "connector snapshot rejected")?;
-        println!("Datadog observed attempts: {} (not proof of complete telemetry)",events.len());
+        let store = SqliteStore::open_read_only(&db, scope.clone(), 10000)
+            .map_err(|_| "connector database unavailable")?;
+        let events = store
+            .load_runtime(scope)
+            .map_err(|_| "connector snapshot rejected")?;
+        println!(
+            "Datadog observed attempts: {} (not proof of complete telemetry)",
+            events.len()
+        );
         let catalog = root.join("pricing.catalog");
         if catalog.is_file() {
             super::onboarding::regular(&catalog)?;
-            super::estimate(&scope.project,&scope.revision,db.to_str().ok_or("invalid path")?,catalog.to_str().ok_or("invalid path")?)?;
+            super::estimate(
+                &scope.project,
+                &scope.revision,
+                db.to_str().ok_or("invalid path")?,
+                catalog.to_str().ok_or("invalid path")?,
+            )?;
         } else {
             println!("Cost estimates unknown; supply a reviewed price catalog when available.");
         }
         return Ok(());
     }
     let mut latest = None::<PathBuf>;
-    for (index, entry) in std::fs::read_dir(root).map_err(|_| "workspace unavailable")?.enumerate() {
-        if index >= 10000 { return Err("workspace entry limit reached; archive old snapshots".into()); }
+    for (index, entry) in std::fs::read_dir(root)
+        .map_err(|_| "workspace unavailable")?
+        .enumerate()
+    {
+        if index >= 10000 {
+            return Err("workspace entry limit reached; archive old snapshots".into());
+        }
         let e = entry.map_err(|_| "workspace unreadable")?;
         let name = e.file_name();
-        let Some(name) = name.to_str() else { continue; };
-        if name.strip_prefix("google-billing-").and_then(|n| n.strip_suffix(".json")).is_some_and(|n| n.split_once('-').is_some_and(|(a,b)| a.len()==20 && b.len()==20 && a.bytes().all(|c|c.is_ascii_digit()) && b.bytes().all(|c|c.is_ascii_digit()))) && latest.as_ref().is_none_or(|p| e.path().as_path()>p.as_path()) {
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if name
+            .strip_prefix("google-billing-")
+            .and_then(|n| n.strip_suffix(".json"))
+            .is_some_and(|n| {
+                n.split_once('-').is_some_and(|(a, b)| {
+                    a.len() == 20
+                        && b.len() == 20
+                        && a.bytes().all(|c| c.is_ascii_digit())
+                        && b.bytes().all(|c| c.is_ascii_digit())
+                })
+            })
+            && latest
+                .as_ref()
+                .is_none_or(|p| e.path().as_path() > p.as_path())
+        {
             latest = Some(e.path());
         }
     }
     let snapshot = latest.ok_or("no Google snapshot; run aiseeu sync google")?;
     let value = load_json(&snapshot)?;
     let rows = value.as_array().ok_or("invalid billing snapshot")?;
-    if rows.iter().any(|row| row["cloud_project"] != cfg["cloud_project"] || row["service"] != cfg["service"]) {
+    if rows
+        .iter()
+        .any(|row| row["cloud_project"] != cfg["cloud_project"] || row["service"] != cfg["service"])
+    {
         return Err("billing snapshot scope mismatch".into());
     }
     google_report(rows)?;
@@ -427,25 +663,40 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
         super::onboarding::regular(&catalog)?;
         super::onboarding::regular(&runtime)?;
         super::billing::dispatch(&[
-            "reconcile".into(), "--file".into(), snapshot.to_str().ok_or("invalid path")?.into(),
-            "--project".into(), scope.project.clone(), "--revision".into(), scope.revision.clone(),
-            "--db".into(), runtime.to_str().ok_or("invalid path")?.into(),
-            "--catalog".into(), catalog.to_str().ok_or("invalid path")?.into(),
-            "--provider".into(), "google".into(), "--cloud-project".into(), field(&cfg,"cloud_project")?.into(),
-            "--service".into(), field(&cfg,"service")?.into(),
+            "reconcile".into(),
+            "--file".into(),
+            snapshot.to_str().ok_or("invalid path")?.into(),
+            "--project".into(),
+            scope.project.clone(),
+            "--revision".into(),
+            scope.revision.clone(),
+            "--db".into(),
+            runtime.to_str().ok_or("invalid path")?.into(),
+            "--catalog".into(),
+            catalog.to_str().ok_or("invalid path")?.into(),
+            "--provider".into(),
+            "google".into(),
+            "--cloud-project".into(),
+            field(&cfg, "cloud_project")?.into(),
+            "--service".into(),
+            field(&cfg, "service")?.into(),
         ])?;
     } else {
-        println!("Runtime cost comparison unavailable until a reviewed local catalog and telemetry exist.");
+        println!(
+            "Runtime cost comparison unavailable until a reviewed local catalog and telemetry exist."
+        );
     }
     Ok(())
 }
 
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
-        println!("Native: datadog (attempt telemetry), google (BigQuery billing). Other adapters remain legacy/experimental.");
+        println!(
+            "Native: datadog (attempt telemetry), google (BigQuery billing). Other adapters remain legacy/experimental."
+        );
         return Ok(());
     }
-    let (root,scope) = super::onboarding::connector_workspace()?;
+    let (root, scope) = super::onboarding::connector_workspace()?;
     match args {
         [a] if a == "status" => {
             for source in SOURCES {
@@ -477,7 +728,10 @@ mod tests {
     use super::*;
 
     fn scope() -> Scope {
-        Scope { project: "northstar".into(), revision: "a".repeat(40) }
+        Scope {
+            project: "northstar".into(),
+            revision: "a".repeat(40),
+        }
     }
 
     #[test]
@@ -488,38 +742,78 @@ mod tests {
         let end = start + 3_600_000;
         let row = json!({"id":"private-id","attributes":{"start_timestamp":"2026-01-01T00:00:01Z","end_timestamp":"2026-01-01T00:00:02Z","attributes":{"aiseeu.project_id":s.project,"aiseeu.revision":s.revision,"aiseeu.operation_id":"op","aiseeu.attempt_id":"a1","aiseeu.callsite":"generate","aiseeu.outcome":"timeout","prompt":"private-text"}}});
         let mut calls = 0;
-        let result = dd_collect(&cfg,&s,start,end,|query| {
+        let result = dd_collect(&cfg, &s, start, end, |query| {
             calls += 1;
-            assert!(query["filter"]["query"].as_str().unwrap().contains("northstar"));
-            if calls==1 { Ok(json!({"data":[row],"meta":{"page":{"after":"cursor"}}})) }
-            else { assert_eq!(query["page"]["cursor"],"cursor"); Ok(json!({"data":[],"meta":{}})) }
-        }).unwrap();
-        assert_eq!(calls,2);
+            assert!(
+                query["filter"]["query"]
+                    .as_str()
+                    .unwrap()
+                    .contains("northstar")
+            );
+            if calls == 1 {
+                Ok(json!({"data":[row],"meta":{"page":{"after":"cursor"}}}))
+            } else {
+                assert_eq!(query["page"]["cursor"], "cursor");
+                Ok(json!({"data":[],"meta":{}}))
+            }
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
         assert!(!result.to_string().contains("private"));
-        assert_eq!(super::super::external_import::decode(&result,&s).unwrap().len(),1);
-        let invalid = dd_collect(&cfg,&s,start,end,|_| Ok(json!({"data":[],"meta":{"page":{"after":"repeat"}}})));
+        assert_eq!(
+            super::super::external_import::decode(&result, &s)
+                .unwrap()
+                .len(),
+            1
+        );
+        let invalid = dd_collect(&cfg, &s, start, end, |_| {
+            Ok(json!({"data":[],"meta":{"page":{"after":"repeat"}}}))
+        });
         assert!(invalid.is_err());
         let mut foreign = row.clone();
         foreign["attributes"]["attributes"]["aiseeu.revision"] = json!("other");
-        assert!(dd_row(&foreign,&s,start,end).is_err());
+        assert!(dd_row(&foreign, &s, start, end).is_err());
     }
 
     #[test]
     fn google_query_is_parameterized_and_checked() {
         let cfg = json!({"view":"example.dataset.approved","cloud_project":"example","service":"service","location":"US","maximum_bytes_billed":100000000});
-        let body = google_query(&cfg,100,200).unwrap();
-        assert!(body["query"].as_str().unwrap().contains("`example.dataset.approved`"));
-        assert_eq!(body["maximumBytesBilled"],"100000000");
-        assert_eq!(body["queryParameters"][2]["parameterValue"]["value"],"100");
-        let cells: Vec<_> = ["aiseeu-bigquery-billing-v1","example","service","USD","sku","100","200","300","2000000","-500000","1"].into_iter().map(|v|json!({"v":v})).collect();
-        let schema: Vec<_> = BQ_FIELDS.into_iter().map(|name|json!({"name":name,"type":"STRING"})).collect();
+        let body = google_query(&cfg, 100, 200).unwrap();
+        assert!(
+            body["query"]
+                .as_str()
+                .unwrap()
+                .contains("`example.dataset.approved`")
+        );
+        assert_eq!(body["maximumBytesBilled"], "100000000");
+        assert_eq!(body["queryParameters"][2]["parameterValue"]["value"], "100");
+        let cells: Vec<_> = [
+            "aiseeu-bigquery-billing-v1",
+            "example",
+            "service",
+            "USD",
+            "sku",
+            "100",
+            "200",
+            "300",
+            "2000000",
+            "-500000",
+            "1",
+        ]
+        .into_iter()
+        .map(|v| json!({"v":v}))
+        .collect();
+        let schema: Vec<_> = BQ_FIELDS
+            .into_iter()
+            .map(|name| json!({"name":name,"type":"STRING"}))
+            .collect();
         let response = json!({"jobComplete":true,"totalRows":"1","schema":{"fields":schema},"rows":[{"f":cells}]});
-        let rows = google_rows(&response,&cfg,100,200).unwrap();
-        assert_eq!(rows[0]["credits_micros"],"-500000");
+        let rows = google_rows(&response, &cfg, 100, 200).unwrap();
+        assert_eq!(rows[0]["credits_micros"], "-500000");
         let mut invalid = response.clone();
         invalid["pageToken"] = json!("next");
-        assert!(google_rows(&invalid,&cfg,100,200).is_err());
-        assert!(google_rows(&response,&cfg,100,201).is_err());
+        assert!(google_rows(&invalid, &cfg, 100, 200).is_err());
+        assert!(google_rows(&response, &cfg, 100, 201).is_err());
         assert!(!bq_view("example.dataset.view` UNION SELECT *"));
     }
 
@@ -527,8 +821,8 @@ mod tests {
     fn configuration_rejects_injected_fields() {
         let s = scope();
         let mut cfg = json!({"schema":"aiseeu-connector-v1","source":"datadog","project":s.project,"revision":s.revision,"region":"us","environment":"staging"});
-        validate_config(&cfg,"datadog",&s).unwrap();
+        validate_config(&cfg, "datadog", &s).unwrap();
         cfg["secret"] = json!("not allowed");
-        assert!(validate_config(&cfg,"datadog",&s).is_err());
+        assert!(validate_config(&cfg, "datadog", &s).is_err());
     }
 }

@@ -611,7 +611,9 @@ fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
 }
 
 pub(super) fn connector_workspace() -> Result<(PathBuf, Scope), String> {
-    let project = Project::load(&std::env::current_dir().map_err(|_| fail("working directory unavailable"))?)?;
+    let project = Project::load(
+        &std::env::current_dir().map_err(|_| fail("working directory unavailable"))?,
+    )?;
     let workspace = project.workspace();
     Ok((workspace, project.scope))
 }

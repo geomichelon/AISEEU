@@ -336,7 +336,10 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|arg| arg == "connector" || arg == "sync") {
+    if args
+        .first()
+        .is_some_and(|arg| arg == "connector" || arg == "sync")
+    {
         let result = if args[0] == "sync" {
             connector::dispatch(&args)
         } else {
