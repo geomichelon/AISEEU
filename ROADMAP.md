@@ -16,7 +16,7 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Verify offline Promptfoo v3 quality-result projection, independent Rust reporting and paired equivalent-test outcomes ([contract](docs/development/PROMPTFOO_EVALUATION.md)); validate real evaluations, cross-run regression, quality gates and MCP exposure separately.
 - [ ] Verify offline Phoenix/OpenInference trace and annotation projection, same-span quality coverage and replay/source isolation ([contract](docs/development/PHOENIX_OPENINFERENCE.md)); validate real Phoenix export and stored evidence linkage separately.
-- [ ] Add AWS CloudWatch and Azure Monitor operational metrics adapters as separate aggregate evidence (no per-attempt inference).
+- [ ] Verify offline AWS CloudWatch / Azure Monitor operational metrics snapshots as separate aggregate evidence ([contract](docs/development/CLOUD_OPERATIONAL_METRICS.md)); validate real query exports and workload identity before MCP exposure. No per-attempt inference.
 - [ ] Design scoped read-only MCP billing and quality evidence exposure after connector contracts are validated.
 
 ## Integrated alpha.2 candidate
@@ -191,3 +191,4 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
+

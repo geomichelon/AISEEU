@@ -32,6 +32,10 @@ Project-scoped OpenAI Costs and Completions Usage pages can be normalized offlin
 
 A named-workspace projection supports offline imports or explicitly authorized bounded read-only extraction using the new Analytics beta API. `aiseeu billing reconcile-anthropic` reports aggregate model/type/token costs, usage and cache counters, data freshness and local estimate coverage, without claiming invoice finality. See [Anthropic Billing](docs/development/ANTHROPIC_BILLING.md); authenticated staging and MCP exposure remain gated.
 
+### AWS CloudWatch / Azure Monitor operational metrics (experimental)
+
+Read owner-reviewed aggregate snapshots offline using `aiseeu metrics cloud`. Bedrock model invocations, errors, throttles, tokens and maximum latency; Azure OpenAI deployment requests, tokens and maximum time to last token. Reports preserve unknown buckets and explicit zeros separately, and do not infer per-attempt attribution, retries, global p95 or costs. See [cloud operational metrics](docs/development/CLOUD_OPERATIONAL_METRICS.md). Live queries and MCP exposure remain gated.
+
 ### Phoenix / OpenInference (experimental)
 
 Normalize a reviewed Phoenix span export offline, then use the existing preview/apply telemetry import into a dedicated store. Explicit individual provider-attempt boundaries, scoped identity, safe OpenInference usage mapping and replay protection are required. Optional selected span annotation scores are reported separately with `aiseeu eval phoenix`, including coverage by callsite. No live API query or automatic cross-source deduplication; see [Phoenix / OpenInference](docs/development/PHOENIX_OPENINFERENCE.md).
@@ -192,6 +196,7 @@ AISeeU will run independently using OpenTelemetry and local SQLite, or reuse the
 | LangChain | Optional instrumentation of chains, tools, retrieval and model attempts | v0.3+ |
 | Datadog / Langfuse | Read-only import of authorized telemetry | v0.4+ candidate adapters |
 | Promptfoo | Evaluation outcomes, score, latency and estimate coverage | Offline v3 review candidate |
+| AWS CloudWatch / Azure Monitor | Model/deployment operational aggregate evidence | Offline review candidate |
 | Phoenix / OpenInference | Reviewed runtime span and annotation evidence | Offline review candidate |
 | Sentry, LangSmith | Additional sources | Demand-driven, verified per integration |
 | Git / GitHub | Source revision and optional CI context | Local first; remote later |
@@ -297,3 +302,4 @@ AISeeU Community is licensed under the [Apache License 2.0](LICENSE) (SPDX: `Apa
 ---
 
 **Observe. Correlate. Improve. Verify.**
+

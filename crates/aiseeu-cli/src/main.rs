@@ -21,6 +21,7 @@ mod aws_billing;
 mod azure_billing;
 mod billing;
 mod billing_projection;
+mod cloud_metrics;
 mod discovery;
 mod external_import;
 mod instrumentation;
@@ -52,6 +53,7 @@ Billing: billing reconcile-anthropic --file PATH --project ID --revision SHA --d
 Billing: billing reconcile-azure --file PATH --project ID --revision SHA --db PATH --catalog PATH --resource ARM_ID --provider ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-aws --file PATH --project ID --revision SHA --db PATH --catalog PATH --account ID [--confirm-comparable-scope]\n\
 Billing: billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\n\
+Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
@@ -332,6 +334,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "metrics") {
+        return match cloud_metrics::dispatch(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("cloud metrics failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "eval") {
         let result = if args.get(1).is_some_and(|arg| arg == "phoenix") {
             phoenix_quality::dispatch(&args[1..])

@@ -54,6 +54,8 @@ jobs:
         run: python3 tests/smoke_promptfoo.py
       - name: Phoenix OpenInference trace and annotation evidence smoke
         run: python3 tests/smoke_phoenix.py
+      - name: AWS and Azure operational metrics smoke
+        run: python3 tests/smoke_cloud_metrics.py
       - name: Owner-approved patch smoke
         run: python3 tests/smoke_approved_patch.py
       - name: Lint
@@ -61,3 +63,4 @@ jobs:
       - name: Formatting
         if: always()
         run: cargo fmt --all -- --check
+

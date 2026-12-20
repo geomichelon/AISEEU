@@ -1,0 +1,10 @@
+{
+  "schema": "aiseeu-cloud-metrics-manifest-v1",
+  "project": "pilot",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:02:00Z",
+  "source": "azure",
+  "resource": "/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/resourcegroups/fixture/providers/microsoft.cognitiveservices/accounts/fixture",
+  "target": "fixture-deployment"
+}
