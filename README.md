@@ -38,8 +38,8 @@ evidence without provider credentials or costs.
 - A private browser dashboard for the selected project.
 
 The current unified candidate covers local runtime evidence, Datadog and Google
-Cloud billing. More native connectors will follow after the basic experience is
-validated. AISeeU is not an inference gateway: it does not replace your model
+Cloud billing. The [Langfuse Cloud increment](https://github.com/geomichelon/AISEEU/pull/22)
+adds generation metrics to the same view and is under review. AISeeU is not an inference gateway: it does not replace your model
 providers or observability tools. Customer-owned credentials stay local; external
 services may charge for their own usage. No automatic code changes.
 

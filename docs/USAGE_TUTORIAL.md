@@ -22,7 +22,7 @@ aiseeu init
 aiseeu connect
 ```
 
-Choose Datadog or Google Cloud from the menu. Repeat to add another source.
+Choose Datadog, Google Cloud or Langfuse Cloud from the menu in the corresponding review candidate. Repeat to add another source.
 The wizard asks for the provider's approved scope. It does not store credentials.
 Use your own authorized credentials via your existing credential manager or shell
 environment:
@@ -30,6 +30,7 @@ environment:
 | Source | Credential names | Provider setup |
 | --- | --- | --- |
 | Datadog | `DD_API_KEY`, `DD_APP_KEY` | Approved region and staging environment with explicit AISeeU attempt metadata |
+| Langfuse Cloud ([review increment](https://github.com/geomichelon/AISEEU/pull/22)) | `LANGFUSE_SECRET_KEY` | Authorized Cloud region, project ID and environment; existing generation data |
 | Google Cloud billing | `AISEEU_GOOGLE_ACCESS_TOKEN` | Short-lived OAuth token and approved BigQuery billing view, service and query byte cap |
 
 If you already use the Google Cloud CLI, you can obtain an authorized short-lived
@@ -49,6 +50,8 @@ Sync imports the preceding hour from configured native sources. Google billing
 queries may incur costs and require confirmation. The dashboard is a private
 HTML snapshot for the selected project; on macOS it opens in your browser.
 Elsewhere, open the path printed by the command. Rerun to refresh.
+
+Langfuse Cloud supplies observed generation counts, latency, reported token and positive cost coverage. No additional code instrumentation is needed to read existing generations; no individual code attribution or retry count is inferred.
 
 AISeeU reports the observed evidence, including gaps. Runtime estimates require
 a reviewed price catalog; code-linked findings also require approved runtime
