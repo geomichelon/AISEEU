@@ -55,7 +55,10 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
-        "openai" => Ok(vec![("Authorization", format!("Bearer {}", token("OPENAI_ADMIN_KEY")?))]),
+        "openai" => Ok(vec![(
+            "Authorization",
+            format!("Bearer {}", token("OPENAI_ADMIN_KEY")?),
+        )]),
         "langsmith" => Ok(vec![("x-api-key", token("LANGSMITH_API_KEY")?)]),
         "langfuse" => Ok(vec![(
             "Authorization",
@@ -72,7 +75,8 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
         return Err(
-            "native connectors currently support datadog, google, langfuse, langsmith and openai".into(),
+            "native connectors currently support datadog, google, langfuse, langsmith and openai"
+                .into(),
         );
     }
     Ok(root.join(format!("connector-{source}.json")))
@@ -119,7 +123,7 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
     }
     let expected = match source {
         "openai" => {
-            super::openai_native::validate_id(field(v,"remote_project")?)?;
+            super::openai_native::validate_id(field(v, "remote_project")?)?;
             super::openai_native::days(v)?;
             6
         }
@@ -232,7 +236,11 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     match source {
         "openai" => {
             v["remote_project"] = json!(prompt("Authorized OpenAI project ID (proj_...)", "")?);
-            v["days"] = json!(prompt("Previous closed UTC days (1–31)", "7")?.parse::<u64>().map_err(|_|"invalid days")?);
+            v["days"] = json!(
+                prompt("Previous closed UTC days (1–31)", "7")?
+                    .parse::<u64>()
+                    .map_err(|_| "invalid days")?
+            );
         }
         "datadog" => {
             v["region"] = json!(prompt("Datadog region", "us")?);
@@ -583,7 +591,7 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
     if source == "openai" {
-        return super::openai_native::sync(root,scope,&cfg,&auth);
+        return super::openai_native::sync(root, scope, &cfg, &auth);
     }
     let (start, end) = current_window(hours)?;
     match source {
@@ -765,7 +773,10 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
     if configured.is_empty() {
         return Err("no sources configured; run aiseeu connect".into());
     }
-    println!("Sync configured sources: {}. Runtime sources use previous hour; OpenAI uses configured closed UTC days.", configured.join(", "));
+    println!(
+        "Sync configured sources: {}. Runtime sources use previous hour; OpenAI uses configured closed UTC days.",
+        configured.join(", ")
+    );
     if configured.contains(&"google")
         && !yes
         && prompt("Authorize the Google billing query? Type yes", "no")? != "yes"
@@ -789,7 +800,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
     if source == "openai" {
-        return super::openai_native::print_report(root,scope);
+        return super::openai_native::print_report(root, scope);
     }
     if source == "langfuse" {
         return super::langfuse::print_report(root, scope);

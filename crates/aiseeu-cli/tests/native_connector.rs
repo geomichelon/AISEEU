@@ -165,35 +165,65 @@ fn wizard_is_private_local_and_revision_pinned() {
     .unwrap();
     let openai = cli(&root.0, &["connect"], "5\nproj_fixture\n1\n");
     assert!(openai.status.success());
-    let cfg: serde_json::Value = serde_json::from_str(&fs::read_to_string(root.0.join(".aiseeu/connector-openai.json")).unwrap()).unwrap();
-    assert!(!cfg.to_string().contains("synthetic-openai-administration-key"));
-    assert!(cli(&root.0,&["connector","test","openai"],"").status.success());
-    assert!(!cli(&root.0,&["sync","openai","--hours","1"],"").status.success());
-    let snapshot=serde_json::json!({"schema":"aiseeu.native-openai.v1","project":cfg["project"],"revision":cfg["revision"],"export":{
+    let cfg: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root.0.join(".aiseeu/connector-openai.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(
+        !cfg.to_string()
+            .contains("synthetic-openai-administration-key")
+    );
+    assert!(
+        cli(&root.0, &["connector", "test", "openai"], "")
+            .status
+            .success()
+    );
+    assert!(
+        !cli(&root.0, &["sync", "openai", "--hours", "1"], "")
+            .status
+            .success()
+    );
+    let snapshot = serde_json::json!({"schema":"aiseeu.native-openai.v1","project":cfg["project"],"revision":cfg["revision"],"export":{
         "schema":"aiseeu-openai-billing-v1","openai_project":"proj_fixture","currency":"USD","start_ms":86400000,"end_ms":172800000,"snapshot_ms":172800000,
         "costs":[{"line_item":"fixture cost","reported_micros":"250000"}],
         "completions_usage":[{"model":"fixture-model","num_model_requests":4,"input_tokens":100,"output_tokens":50,"input_cached_tokens":null}]
     }});
-    fs::write(root.0.join(".aiseeu/openai-00000000000172800000-00000000000172800000.json"),snapshot.to_string()).unwrap();
-    let report=cli(&root.0,&["connector","report","openai"],"");
+    fs::write(
+        root.0
+            .join(".aiseeu/openai-00000000000172800000-00000000000172800000.json"),
+        snapshot.to_string(),
+    )
+    .unwrap();
+    let report = cli(&root.0, &["connector", "report", "openai"], "");
     assert!(report.status.success());
     assert!(String::from_utf8_lossy(&report.stdout).contains("0.250000"));
-    let messages=[
+    let messages = [
         serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
         serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
         serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_costs","arguments":{"source":"openai"}}}),
         serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"compare_models","arguments":{"source":"openai-usage"}}}),
         serde_json::json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_performance","arguments":{"source":"openai-usage"}}}),
     ];
-    let input=messages.iter().map(|v|format!("{v}\n")).collect::<String>();
-    let mcp=cli(&root.0,&["mcp","serve"],&input);
+    let input = messages
+        .iter()
+        .map(|v| format!("{v}\n"))
+        .collect::<String>();
+    let mcp = cli(&root.0, &["mcp", "serve"], &input);
     assert!(mcp.status.success());
-    let raw=String::from_utf8_lossy(&mcp.stdout);
-    let replies:Vec<serde_json::Value>=raw.lines().map(|line|serde_json::from_str(line).unwrap()).collect();
-    let data=|i:usize|serde_json::from_str::<serde_json::Value>(replies[i]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
-    assert_eq!(data(1)["rows"][0][2],"0.250000");
-    assert_eq!(data(2)["rows"][0][0],"fixture-model");
-    assert_eq!(data(3)["view_status"],"not_available");
+    let raw = String::from_utf8_lossy(&mcp.stdout);
+    let replies: Vec<serde_json::Value> = raw
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let data = |i: usize| {
+        serde_json::from_str::<serde_json::Value>(
+            replies[i]["result"]["content"][0]["text"].as_str().unwrap(),
+        )
+        .unwrap()
+    };
+    assert_eq!(data(1)["rows"][0][2], "0.250000");
+    assert_eq!(data(2)["rows"][0][0], "fixture-model");
+    assert_eq!(data(3)["view_status"], "not_available");
     assert!(!raw.contains("synthetic-openai-administration-key"));
     let analysis = cli(&root.0, &["analyze"], "");
     assert!(analysis.status.success());
