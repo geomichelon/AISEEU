@@ -58,7 +58,31 @@ def main():
         run("onboard", "--project", "other", "--apply", ok=False)
         assert (ws / "config.toml").read_bytes() == initial
         run("doctor", ok=False)
-        run("mcp", "serve", ok=False)
+        def mcp_calls(calls):
+            requests = [
+                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                    "protocolVersion": "2025-11-25", "capabilities": {},
+                    "clientInfo": {"name": "fixture", "version": "1"}}},
+                {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+            ]
+            for i, (name, args) in enumerate(calls, 3):
+                requests.append({"jsonrpc": "2.0", "id": i, "method": "tools/call",
+                                 "params": {"name": name, "arguments": args}})
+            out = run("mcp", "serve", input="".join(json.dumps(x) + "\n" for x in requests))
+            return {r["id"]: r for r in map(json.loads, out.stdout.splitlines())}
+
+        def payload(replies, i):
+            return json.loads(replies[i]["result"]["content"][0]["text"])
+
+        empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
+                           ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
+        assert len(empty[2]["result"]["tools"]) == 15
+        assert payload(empty, 3)["code_analysis_status"] == "unavailable"
+        assert payload(empty, 4)["status"] == "unavailable"
+        assert empty[5]["result"]["isError"]
+        assert empty[6]["error"]["code"] == -32602
+        assert "Dry run only" in run("integrate", "claude").stdout
         run("configure", "--callsite", "generate", "--file", "../retry.go", ok=False)
         assert (ws / "config.toml").read_bytes() == initial
         run("configure", "--callsite", "generate", "--file", "retry.go")
@@ -110,6 +134,29 @@ def main():
         assert json.loads(replies[-1]["result"]["content"][0]["text"]) == report
         assert "Dry run only" in run("integrate", "claude").stdout
         assert "Dry run only" in run("integrate", "codex").stdout
+        unified = mcp_calls([
+            ("get_project_overview", {}), ("get_costs", {"source": "google"}),
+            ("get_costs", {"source": "local", "limit": 1}),
+            ("get_performance", {"source": "local"}),
+            ("compare_models", {"source": "google"}),
+            ("get_recommendations", {}), ("get_code_analysis", {}),
+            ("get_source_metrics", {"source": "langsmith", "offset": 10001}),
+            ("get_source_health", {}),
+        ])
+        summary = payload(unified, 3)
+        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith"}
+        assert summary["code_analysis_status"] == "finding"
+        assert "0.240000" in json.dumps(payload(unified, 4))
+        assert "0.200004" in json.dumps(payload(unified, 5))
+        assert "Estimated cost" not in payload(unified, 6)["columns"]
+        assert payload(unified, 7)["view_status"] == "not_available"
+        assert payload(unified, 8)["hypothesis"]
+        assert payload(unified, 8)["verified_savings_usd_micros"] is None
+        assert payload(unified, 9)["code"]["path"] == "retry.go"
+        assert unified[10]["error"]["code"] == -32602
+        assert "No cross-source totals" in payload(unified, 11)["note"]
+        assert "0.440004" not in json.dumps(unified)
+        assert "private-test-value" not in json.dumps(unified)
 
         # Explicit --apply dispatches a local client command, not a model turn.
         fake = root / "bin"

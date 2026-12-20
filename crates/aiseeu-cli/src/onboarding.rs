@@ -515,8 +515,7 @@ fn shell_quote(s: &str) -> String {
 }
 
 fn integration(project: &Project, client: &str, apply: bool) -> Result<(), String> {
-    // Ensure the snapshot can actually be built before registering a server.
-    let _ = project.report()?;
+    // Project scope is validated before registration; evidence may be added later.
     let binary = std::env::current_exe().map_err(|_| fail("binary location unavailable"))?;
     let binary = binary.to_str().ok_or_else(|| fail("invalid binary path"))?;
     let root = project
@@ -706,9 +705,15 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
 }
 
 fn serve(project: &Project) -> Result<(), String> {
-    let report = project.report()?;
-    aiseeu_mcp::serve(&report, std::io::stdin().lock(), std::io::stdout().lock())
-        .map_err(|_| fail("MCP connection closed due to I/O or framing error"))
+    let overview = super::overview::collect(&project.workspace(), &project.scope);
+    let report = project.report().ok();
+    aiseeu_mcp::serve_project(
+        &overview,
+        report.as_ref(),
+        std::io::stdin().lock(),
+        std::io::stdout().lock(),
+    )
+    .map_err(|_| fail("MCP connection closed due to I/O or framing error"))
 }
 
 fn receive(project: &Project, addr: &str) -> Result<(), String> {

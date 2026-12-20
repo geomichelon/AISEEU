@@ -1,6 +1,8 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Schema-versioned report adapter. One immutable, scoped evidence snapshot.
 
+pub mod overview;
+
 use aiseeu_application::{
     code::{Link, analyze},
     pricing::{Catalog, Estimate},

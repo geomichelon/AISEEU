@@ -8,7 +8,7 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Migrate remaining supported user-facing adapters from Python/SQL workflows to native Rust; keep legacy scripts as development fixtures only. Do not advertise a connector as native until verified.
 - [ ] Add provider authorization/refresh and OS credential-store support without storing secrets in project config.
 - [ ] Validate a Homebrew-distributed binary on supported hosts with no user-installed Python or Rust; simplify quick start and examples.
-- [ ] Expose scoped connector intelligence through MCP and the planned single-project open-source dashboard.
+- [ ] Validate the shared CLI/dashboard/MCP overview for local runtime, Datadog, Google Cloud billing, Langfuse and LangSmith; see [unified MCP](docs/development/UNIFIED_MCP.md). Verify real authenticated providers and client sessions separately.
 
 ## High-priority integrations (parallel review increment)
 
@@ -30,10 +30,10 @@ Status: alpha implementation in development; checked items identify verified dev
 ## Integrated alpha.2 candidate
 
 - [x] Consolidate candidate source, multilingual analysis, external telemetry import and approval-gated instrumentation workflow in one review branch.
-- [x] Verify combined CI and native distribution on candidate `23d32ca0874f600f9f40bb4e595e1138feafebeb` ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50459870684)); temporary Homebrew tap tested on macOS ARM64.
+- [x] Verify combined CI and native distribution on candidate  ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50459870684)); temporary Homebrew tap tested on macOS ARM64.
 - [x] Document prebuilt Homebrew review installation and public tap handoff (no public release yet).
-- [x] Create [geomichelon/homebrew-tap](https://github.com/geomichelon/homebrew-tap), stage an exact review-only formula and prepare the manual release-validation workflow (tap commit `c1ddbf64342347a64d774932c1572e2be5159a2b`).
-- [x] Verify the refreshed candidate `f5ab6233a41627e9dbb96a6e0e91956cef6a28e6` across all four CI workflows ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50461172239)).
+- [x] Create [geomichelon/homebrew-tap](https://github.com/geomichelon/homebrew-tap), stage an exact review-only formula and prepare the manual release-validation workflow (tap commit ).
+- [x] Verify the refreshed candidate  across all four CI workflows ([distribution CI](https://github.com/geomichelon/AISEEU/actions/runs/50461172239)).
 - [ ] Publish approved release/formula and validate public install on a clean Mac.
 - [ ] Validate authenticated Datadog and Langfuse contracts against approved staging data; validate real Claude Code and Codex model turns.
 - [ ] Complete a real before/after pilot and owner release approval; publish checksummed GitHub assets and Homebrew formula only after release gates.

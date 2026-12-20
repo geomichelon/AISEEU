@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Narrow read-only MCP stdio transport. No network, dynamic paths or mutations.
 
-use aiseeu_report::Report;
+use aiseeu_report::{Report, overview::Overview};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Read, Write};
 
@@ -103,7 +103,137 @@ fn call(report: &Report, name: &str, args: &Value) -> Result<Value, &'static str
     })
 }
 
-fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
+fn project_tools() -> Value {
+    let mut all = tools();
+    let list = all["tools"].as_array_mut().expect("static tool list");
+    let empty = || schema(json!({}), &[]);
+    let page = || {
+        schema(
+            json!({
+                "source":{"type":"string","description":"Source ID from get_project_overview","maxLength":64},
+                "offset":{"type":"integer","minimum":0,"maximum":10000},
+                "limit":{"type":"integer","minimum":1,"maximum":50}
+            }),
+            &["source"],
+        )
+    };
+    list.extend([
+        tool("get_project_overview", "Discover source IDs, snapshot state, evidence coverage and limitations.", empty()),
+        tool("get_source_health", "Read saved source status; not a live connectivity check.", empty()),
+        tool("get_source_metrics", "Page all observed metrics for one source, without combining sources.", page()),
+        tool("get_costs", "Page one source's cost and coverage evidence; estimates are not invoices.", page()),
+        tool("get_performance", "Page one source's observed latency and outcome evidence.", page()),
+        tool("compare_models", "Read observed model groups within one source. No quality ranking or equal-workload assumption.", page()),
+        tool("get_findings", "List evidence-backed retry-cost findings, if available.", empty()),
+        tool("get_recommendations", "Read evidence-backed hypotheses and validation guidance, not verified savings.", empty()),
+        tool("get_code_analysis", "Read selected committed-code evidence and its coverage, not raw source.", empty()),
+    ]);
+    all
+}
+
+fn call_project(
+    overview: &Overview,
+    report: Option<&Report>,
+    name: &str,
+    args: &Value,
+) -> Result<Value, &'static str> {
+    let obj = args.as_object().ok_or("arguments must be an object")?;
+    let status = report.map_or("unavailable", |r| {
+        r.json()["status"].as_str().unwrap_or("unavailable")
+    });
+    let finding = report.and_then(Report::finding);
+    let result = match name {
+        "get_source_metrics" | "get_costs" | "get_performance" | "compare_models" => {
+            if obj
+                .keys()
+                .any(|k| !["source", "offset", "limit"].contains(&k.as_str()))
+            {
+                return Err("unexpected arguments");
+            }
+            let source = args["source"].as_str().ok_or("source is required")?;
+            let number =
+                |key: &str, default: u64, min: u64, max: u64| -> Result<usize, &'static str> {
+                    match obj.get(key) {
+                        None => Ok(default as usize),
+                        Some(v) => v
+                            .as_u64()
+                            .filter(|n| (min..=max).contains(n))
+                            .map(|n| n as usize)
+                            .ok_or("invalid pagination"),
+                    }
+                };
+            let view = match name {
+                "get_costs" => "cost",
+                "get_performance" => "performance",
+                "compare_models" => "models",
+                _ => "all",
+            };
+            return overview
+                .page(
+                    source,
+                    view,
+                    number("offset", 0, 0, 10000)?,
+                    number("limit", 20, 1, 50)?,
+                )
+                .map(|v| data(&v));
+        }
+        "get_project_overview"
+        | "get_source_health"
+        | "get_findings"
+        | "get_recommendations"
+        | "get_code_analysis" => {
+            if !obj.is_empty() {
+                return Err("unexpected arguments");
+            }
+            match name {
+                "get_project_overview" | "get_source_health" => {
+                    let mut summary = overview.summary();
+                    summary["code_analysis_status"] = json!(status);
+                    summary
+                }
+                "get_findings" => {
+                    json!({"status":status,"scope":overview.summary()["scope"],"findings":finding.into_iter().collect::<Vec<_>>()})
+                }
+                "get_recommendations" => {
+                    json!({"status":status,"scope":overview.summary()["scope"],
+                    "hypothesis":finding.map(|f| &f["hypothesis"]),
+                    "code":finding.map(|f| &f["code"]),
+                    "evidence_ids_preview":finding.map(|f| &f["evidence_ids_preview"]),
+                    "verified_savings_usd_micros":null,
+                    "note":"Use equivalent workloads and measure cost, errors, latency and quality before approving changes. No finding is not proof of health."})
+                }
+                _ => json!({"status":status,"scope":overview.summary()["scope"],
+                    "rule":report.map(|r| &r.json()["rule"]),"source_coverage":report.map(|r| &r.json()["source_coverage"]),
+                    "code":finding.map(|f| &f["code"]),
+                    "note":"Selected committed syntax only; no proof of causation, full architecture coverage or complexity."}),
+            }
+        }
+        _ => {
+            if let Some(report) = report {
+                return call(report, name, args);
+            }
+            match name {
+                "get_project_health" | "list_findings" if obj.is_empty() => {
+                    if name == "get_project_health" {
+                        let mut summary = overview.summary();
+                        summary["status"] = json!("overview_only");
+                        summary
+                    } else { json!({"status":"unavailable","findings":[]}) }
+                }
+                "get_finding" | "get_evidence" | "list_evidence" | "get_report" => return Ok(text_result("Detailed report unavailable. Review code, catalog and local telemetry with aiseeu doctor.".into(), true)),
+                _ => return Err("unknown tool or invalid arguments"),
+            }
+        }
+    };
+    Ok(data(&result))
+}
+
+fn handle(
+    report: Option<&Report>,
+    overview: Option<&Overview>,
+    state: &mut State,
+    request: Value,
+) -> Option<Value> {
     let id = request.get("id").unwrap_or(&Value::Null);
     let is_notification = request.get("id").is_none();
     if request["jsonrpc"] != "2.0"
@@ -143,7 +273,7 @@ fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
             id,
             json!({"protocolVersion":version,"capabilities":{"tools":{"listChanged":false}},
             "serverInfo":{"name":"aiseeu","version":env!("CARGO_PKG_VERSION")},
-            "instructions":"Read-only explicit project/revision/callsite snapshot. No source edits, commands or AI calls."}),
+            "instructions":"Read-only project/revision snapshot. Restart after sync. No source edits, commands or AI calls."}),
         ));
     }
     if method == "ping" {
@@ -162,7 +292,14 @@ fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
             {
                 error(id, -32602, "Unsupported tools/list parameters")
             } else {
-                reply(id, tools())
+                reply(
+                    id,
+                    if overview.is_some() {
+                        project_tools()
+                    } else {
+                        tools()
+                    },
+                )
             }
         }
         "tools/call" => {
@@ -171,7 +308,13 @@ fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
             };
             let empty = json!({});
             let args = params.get("arguments").unwrap_or(&empty);
-            match call(report, name, args) {
+            match if let Some(overview) = overview {
+                call_project(overview, report, name, args)
+            } else if let Some(report) = report {
+                call(report, name, args)
+            } else {
+                Err("snapshot unavailable")
+            } {
                 Ok(result) => reply(id, result),
                 Err(message) => error(id, -32602, message),
             }
@@ -182,7 +325,25 @@ fn handle(report: &Report, state: &mut State, request: Value) -> Option<Value> {
 
 /// One UTF-8 JSON message per line. Oversized input terminates the connection;
 /// EOF is normal shutdown. stdout contains only protocol responses.
-pub fn serve(report: &Report, mut input: impl BufRead, mut output: impl Write) -> io::Result<()> {
+pub fn serve(report: &Report, input: impl BufRead, output: impl Write) -> io::Result<()> {
+    serve_inner(Some(report), None, input, output)
+}
+
+pub fn serve_project(
+    overview: &Overview,
+    report: Option<&Report>,
+    input: impl BufRead,
+    output: impl Write,
+) -> io::Result<()> {
+    serve_inner(report, Some(overview), input, output)
+}
+
+fn serve_inner(
+    report: Option<&Report>,
+    overview: Option<&Overview>,
+    mut input: impl BufRead,
+    mut output: impl Write,
+) -> io::Result<()> {
     let mut state = State::New;
     loop {
         let mut line = Vec::new();
@@ -200,7 +361,7 @@ pub fn serve(report: &Report, mut input: impl BufRead, mut output: impl Write) -
             ));
         }
         let response = match serde_json::from_slice::<Value>(&line) {
-            Ok(request) => handle(report, &mut state, request),
+            Ok(request) => handle(report, overview, &mut state, request),
             Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
         };
         if let Some(response) = response {
