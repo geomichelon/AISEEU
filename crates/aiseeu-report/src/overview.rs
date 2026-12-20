@@ -88,6 +88,7 @@ impl Overview {
                     | "Before credits"
                     | "Credits"
                     | "Net"
+                    | "Reported cost"
                     | "Positive reported cost"
                     | "LLM estimated cost"
             )
@@ -102,6 +103,7 @@ impl Overview {
                     | "Run type"
                     | "Price model ID"
                     | "Currency"
+                    | "Line item"
                     | "Attempts"
                     | "Runs"
                     | "Generations"
