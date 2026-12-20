@@ -1,32 +1,18 @@
 # Northstar Helpdesk
 
-An optional fictional Go application that illustrates AISeeU's correlation
-of model costs, retry behavior and source code. It does not call a real LLM.
+A small fictional Go support application for inspecting a retry policy, model costs and evidence linked to committed code. No Go compiler, API key, Python or real model call is needed for the lab.
 
-## Start here — no downloads
-
-If AISeeU is already installed:
+1. Install the matching [AISeeU Community preview](https://github.com/geomichelon/AISEEU#install-aiseeu) (or the public Homebrew release once published).
+2. Extract the ZIP into a new folder outside other Git projects. Open Terminal in the extracted folder.
+3. Run:
 
 ```sh
-aiseeu demo
+sh start.sh
+aiseeu dashboard
 ```
 
-The built-in demo reports synthetic attempts, costs, retries and code evidence.
-It needs no credentials, Python, Go or downloaded files.
+The starter creates a Git baseline, initializes a private AISeeU workspace, configures the included Go callsite, and sends two fictional attempts (a timeout followed by a successful retry) to a temporary loopback receiver. No external calls. The included rates are invented. Expected: two observed attempts, one timeout-related retry, USD 0.200004 known estimated cost and USD 0.100002 estimated retry cost. Real costs and verified savings are unknown.
 
-## What this separate developer lab demonstrates
+Try `aiseeu discover`, `aiseeu instrument --preview`, `aiseeu scan`, `aiseeu analyze`, and `aiseeu report --format markdown`. To use an installed coding agent, run `aiseeu integrate claude --apply` or `aiseeu integrate codex --apply`, restart it in this folder, and ask AISeeU for the evidence and a validation plan without editing code.
 
-- Two unique attempts and one timeout-related retry.
-- Estimated total cost: USD 0.200004; estimated retry cost: USD 0.100002.
-- Revision-linked code evidence and a plan to measure improvements.
-
-These are fictional results from this lab, not from the built-in demo.
-Actual charges and verified savings are unknown.
-
-The source, synthetic catalog and helper scripts are for contributors who want
-to reproduce the importer and MCP acceptance test. Normal users do not need
-to run them.
-
-- [Quick start for your own application](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md)
-- [Optional reproducible contributor lab](DEVELOPER_LAB.md)
-- [Download the optional ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [GitHub file page (Download raw file)](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip)
+The starter is for a fresh extraction only and never overwrites an existing Git/AISeeU workspace. Review the small scripts before running.

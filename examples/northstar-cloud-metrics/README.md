@@ -1,39 +1,29 @@
 # Northstar Cloud Metrics
 
-An optional offline developer example of how AISeeU handles AWS CloudWatch
-and Azure Monitor metrics, including missing data.
+A fictional JavaScript service for trying the Community Connector Builder, the dashboard and the Cloudflare reference contract. No Node.js, API keys, Python, SQL or real cloud account is needed for this offline lab.
 
-## Start here — no downloads
-
-If AISeeU is already installed, run:
+1. Install the matching [AISeeU Community preview](https://github.com/geomichelon/AISEEU#install-aiseeu) (or the public Homebrew release once published).
+2. Extract the ZIP into a fresh folder outside other Git projects. Open Terminal in that folder.
+3. Run:
 
 ```sh
-aiseeu demo
+sh start.sh
+aiseeu dashboard
 ```
 
-This is the built-in cost/retry demo, not the AWS/Azure example. It needs no
-credentials, JSON files, Python, SQL or cloud account.
+The starter creates a Git baseline, generates and validates a custom connector manifest, registers two synthetic sources and imports fictional metrics. The dashboard shows source-specific requests, estimated cost and available performance data. Cloudflare's fixture shows sampled request counts and estimated cost only. Sources may overlap; their costs must not be added. No external API is contacted, and real charges are unknown.
 
-## What the cloud example demonstrates
+Try:
 
-| Synthetic AWS CloudWatch evidence | Synthetic Azure Monitor evidence |
-| --- | --- |
-| 4 invocations | 3 known requests |
-| Maximum latency: 20 ms | Maximum time to last token: 50 ms |
-| Throttle count: unknown | One missing time bucket |
+```sh
+aiseeu connector status
+aiseeu connector report custom-northstar
+aiseeu connector report cloudflare
+aiseeu analyze
+```
 
-These are invented values, not live metrics, real charges or savings.
-The AWS and Azure latency measurements are different and must not be compared directly.
+To test the MCP, run `aiseeu integrate claude --apply` or `aiseeu integrate codex --apply` with the relevant client installed. Restart the client in this folder and ask it to compare the saved sources, distinguish unknowns and generate a custom connector template. No provider credentials or model calls are needed for the fixture itself; the coding agent may require its own account.
 
-## Do I need these JSON files?
+**Do not run sync in this lab:** its endpoints/account are fictional and immutable. For real Cloudflare, initialize AISeeU in your own trusted Git project, supply an authorized local CLOUDFLARE_API_TOKEN, run `aiseeu connect cloudflare`, then `aiseeu sync cloudflare` and `aiseeu dashboard`. Real provider compatibility is pending staging validation.
 
-**No.** They are test fixtures: saved, fictional provider responses used by
-AISeeU contributors to verify the importer. They do not contain API keys.
-You do not need to create, edit or download them to use AISeeU.
-
-Native AWS and Azure setup is not yet available. The existing importer is a
-development workflow, not the recommended first-time user experience.
-
-- [Quick start for your own application](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md)
-- [Optional reproducible contributor lab](DEVELOPER_LAB.md)
-- [Download the optional ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [GitHub file page (Download raw file)](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip)
+The starter is for a fresh extraction only. Review the script before running.
