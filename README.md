@@ -10,11 +10,9 @@ Connect your existing AI and observability tools. Inspect model usage, costs,
 latency, errors, retries and code-linked evidence in a local dashboard or your
 coding agent. Built in Rust, open source under Apache-2.0.
 
-> **Alpha.2 preview — not yet a public Homebrew release.** The implementation is in [the Community review branch](https://github.com/geomichelon/AISEEU/pull/27). Use the verified build that includes the native `example run` command; earlier alpha.2 builds do not include it. The main branch does not yet contain the complete candidate. Real provider authorization and public release approval are still pending.
+> **Public experimental alpha.2** — [GitHub release](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) and [Homebrew tap](https://github.com/geomichelon/homebrew-tap) are published. Native distribution and provenance CI passed, including installation from the public release URL. Live provider authorization, authenticated agent sessions, a staging pilot and a clean end-user Mac check remain pending. Not production-ready.
 
 ## Install AISeeU
-
-### Homebrew (after public release)
 
 On macOS 15+ with Apple Silicon and Homebrew:
 
@@ -24,34 +22,16 @@ aiseeu --version
 aiseeu demo
 ```
 
-To update after publication: `brew update && brew upgrade geomichelon/tap/aiseeu`.
+If you previously added the tap before the formula was published, run `brew update` first.
+For future updates: `brew update && brew upgrade geomichelon/tap/aiseeu`.
 
-**This public formula is not published yet.** No Rust, Python, SQL or model API key
-will be required for the prebuilt binary and offline examples. Git is required for project initialization.
+No Rust, Python, SQL or model API key is required for the installed binary and offline examples.
+Git is required for project initialization.
 
-### Try the verified prebuilt preview now
-
-Open the latest successful [distribution run for the Community review branch](https://github.com/geomichelon/AISEEU/actions/workflows/distribution.yml?query=branch%3Afeat%2Fconnector-builder) containing the native example command while signed into GitHub. Download **aiseeu-candidate-aarch64-apple-darwin** (macOS
-15+, Apple Silicon) or **aiseeu-candidate-x86_64-unknown-linux-gnu** (Ubuntu 22.04 x86-64).
-These are unsigned, temporary CI artifacts, not a release. They expire after seven days;
-if unavailable, use a matching verified newer run or wait for the release.
-
-Extract the downloaded ZIP into a fresh folder. In Terminal, navigate to the extracted
-folder containing the tar.gz and its checksum. Mac example:
-
-```sh
-ARCHIVE=aiseeu-0.1.0-alpha.2-aarch64-apple-darwin.tar.gz
-shasum -a 256 -c "$ARCHIVE.sha256" && tar -xzf "$ARCHIVE"
-export PATH="$PWD/${ARCHIVE%.tar.gz}:$PATH"
-aiseeu --version
-aiseeu demo
-```
-
-On Linux use the corresponding archive name and `sha256sum -c`. Stop if the checksum fails.
-The PATH change applies to this terminal session. Keep the entire extracted folder,
-including the license/notices. Only use the trusted CI run; this checksum is not a
-publisher signature. A [temporary Homebrew tap walkthrough](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/development/HOMEBREW.md)
-is also available for maintainers. No source build is required for the prebuilt preview.
+For Linux x86-64 (Ubuntu 22.04 tested), or to download the macOS executable directly, see the
+[release assets and checksums](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2).
+The artifacts include licensing, dependency notices and SBOM evidence; verify checksums and
+[provenance](docs/development/PROVENANCE.md) before using direct downloads.
 
 ## Try two example projects — no scripts or downloads required
 
@@ -182,15 +162,15 @@ The agent can generate a manifest, inspect the public contract and validate a te
 snapshot. Only the developer approves installation and authorizes sync. The first
 version supports declarative HTTPS endpoints returning AISeeU's canonical aggregate
 snapshot and the fixed Cloudflare reference driver. Incompatible APIs need an adapter.
-See the [Connector Builder tutorial](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/development/CONNECTOR_BUILDER.md).
+See the [Connector Builder tutorial](https://github.com/geomichelon/AISEEU/blob/main/docs/development/CONNECTOR_BUILDER.md).
 
 ## Learn more
 
 - [Example projects and ZIP files](downloads/README.md)
-- [Architecture of the candidate](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/architecture/ARCHITECTURE.md)
-- [Roadmap](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/ROADMAP.md)
-- [Native connectors](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/development/NATIVE_CONNECTORS.md)
-- [Experimental telemetry receiver](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/development/OTLP_RECEIVER.md)
+- [Architecture of the candidate](https://github.com/geomichelon/AISEEU/blob/main/docs/architecture/ARCHITECTURE.md)
+- [Roadmap](https://github.com/geomichelon/AISEEU/blob/main/ROADMAP.md)
+- [Native connectors](https://github.com/geomichelon/AISEEU/blob/main/docs/development/NATIVE_CONNECTORS.md)
+- [Experimental telemetry receiver](https://github.com/geomichelon/AISEEU/blob/main/docs/development/OTLP_RECEIVER.md)
 - [Advanced usage and contribution](https://github.com/geomichelon/AISEEU/blob/main/docs/ADVANCED_USAGE.md)
 - [Releases](https://github.com/geomichelon/AISEEU/releases) · [Official Homebrew tap](https://github.com/geomichelon/homebrew-tap)
 
