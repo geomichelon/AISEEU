@@ -144,7 +144,7 @@ def main():
             ("get_source_health", {}),
         ])
         summary = payload(unified, 3)
-        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage"}
+        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage", "anthropic", "anthropic-usage"}
         assert summary["code_analysis_status"] == "finding"
         assert "0.240000" in json.dumps(payload(unified, 4))
         assert "0.200004" in json.dumps(payload(unified, 5))

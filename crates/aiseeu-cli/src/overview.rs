@@ -224,6 +224,14 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
         },
         Err(_) => (None, None),
     };
+    let (anthropic_cost, anthropic_usage) = match super::connector::config(root, scope, "anthropic")
+    {
+        Ok(_) => match super::anthropic_native::sections(root, scope) {
+            Ok((cost, usage)) => (Some(Ok(cost)), Some(Ok(usage))),
+            Err(e) => (Some(Err(e.clone())), Some(Err(e))),
+        },
+        Err(_) => (None, None),
+    };
     let sources = vec![
         Source::new(
             "local",
@@ -295,6 +303,20 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
             openai_usage,
             "Configured; no valid saved snapshot. Run aiseeu sync openai.",
             "Not configured or invalid. Run aiseeu connect openai.",
+        ),
+        Source::new(
+            "anthropic",
+            "Anthropic reported billing",
+            anthropic_cost,
+            "Configured; no valid saved snapshot. Run aiseeu sync anthropic.",
+            "Not configured or invalid. Run aiseeu connect anthropic.",
+        ),
+        Source::new(
+            "anthropic-usage",
+            "Anthropic workspace usage",
+            anthropic_usage,
+            "Configured; no valid saved snapshot. Run aiseeu sync anthropic.",
+            "Not configured or invalid. Run aiseeu connect anthropic.",
         ),
     ];
     Overview {
