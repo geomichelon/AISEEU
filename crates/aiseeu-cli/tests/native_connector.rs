@@ -43,6 +43,7 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
         .env("DD_API_KEY", "synthetic-test-key")
         .env("DD_APP_KEY", "synthetic-test-app-key")
         .env("AISEEU_GOOGLE_ACCESS_TOKEN", "synthetic-token")
+        .env("LANGFUSE_SECRET_KEY", "synthetic-langfuse-key")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -106,6 +107,31 @@ fn wizard_is_private_local_and_revision_pinned() {
         String::from_utf8_lossy(&google.stderr)
     );
     assert!(!cli(&root.0, &["sync"], "").status.success()); // Google confirmation missing; no provider requests
+    let langfuse = cli(&root.0, &["connect"], "3\neu\nremote-project\nstaging\n");
+    assert!(langfuse.status.success());
+    let cfg: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root.0.join(".aiseeu/connector-langfuse.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(!cfg.to_string().contains("synthetic-langfuse-key"));
+    assert!(
+        cli(&root.0, &["connector", "test", "langfuse"], "")
+            .status
+            .success()
+    );
+    let snapshot = serde_json::json!({
+        "schema":"aiseeu.langfuse-generations.v1","project":cfg["project"],"revision":cfg["revision"],
+        "region":"eu","remote_project":"remote-project","environment":"staging",
+        "start_ms":1000,"end_ms":2000,
+        "rows":[{"model":"test-model","duration_ms":100,"error_level":true,
+                 "total_tokens":25,"positive_cost_micros":30000}]
+    });
+    fs::write(
+        root.0
+            .join(".aiseeu/langfuse-00000000000000002000-00000000000000001000.json"),
+        snapshot.to_string(),
+    )
+    .unwrap();
     let analysis = cli(&root.0, &["analyze"], "");
     assert!(analysis.status.success());
     let output = String::from_utf8_lossy(&analysis.stdout);
@@ -113,6 +139,8 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(output.contains("Datadog"));
     assert!(output.contains("Google Cloud billing"));
     assert!(output.contains("No stored attempts"));
+    assert!(output.contains("USD 0.030000"));
+    assert!(output.contains("test-model"));
     let dashboard = cli(&root.0, &["dashboard", "--no-open"], "");
     assert!(dashboard.status.success());
     let html = fs::read_dir(root.0.join(".aiseeu"))
@@ -123,6 +151,8 @@ fn wizard_is_private_local_and_revision_pinned() {
         .path();
     let page = fs::read_to_string(html).unwrap();
     assert!(page.contains("Google Cloud billing"));
+    assert!(page.contains("Langfuse"));
+    assert!(page.contains("USD 0.030000"));
     assert!(page.contains("default-src 'none'"));
     assert!(!page.contains("synthetic-test-key"));
     assert!(!cli(&root.0, &["sync"], "no\n").status.success());
