@@ -44,6 +44,7 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
         .env("DD_APP_KEY", "synthetic-test-app-key")
         .env("AISEEU_GOOGLE_ACCESS_TOKEN", "synthetic-token")
         .env("LANGFUSE_SECRET_KEY", "synthetic-langfuse-key")
+        .env("LANGSMITH_API_KEY", "synthetic-langsmith-key")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -132,6 +133,35 @@ fn wizard_is_private_local_and_revision_pinned() {
         snapshot.to_string(),
     )
     .unwrap();
+    let langsmith = cli(
+        &root.0,
+        &["connect"],
+        "4\nus\n87654321-1234-1234-1234-123456789012\n12345678-1234-1234-1234-123456789012\n",
+    );
+    assert!(langsmith.status.success());
+    let cfg: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root.0.join(".aiseeu/connector-langsmith.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(!cfg.to_string().contains("synthetic-langsmith-key"));
+    assert!(
+        cli(&root.0, &["connector", "test", "langsmith"], "")
+            .status
+            .success()
+    );
+    let snapshot = serde_json::json!({
+        "schema":"aiseeu.langsmith-runs.v1","project":cfg["project"],"revision":cfg["revision"],
+        "region":"us","workspace":cfg["workspace"],"remote_project":cfg["remote_project"],
+        "start_ms":1000,"end_ms":2000,
+        "rows":[{"kind":"LLM","status":"success","duration_ms":100,"price_model_id":null,
+                 "total_tokens":25,"positive_estimated_cost_micros":40000}]
+    });
+    fs::write(
+        root.0
+            .join(".aiseeu/langsmith-00000000000000002000-00000000000000001000.json"),
+        snapshot.to_string(),
+    )
+    .unwrap();
     let analysis = cli(&root.0, &["analyze"], "");
     assert!(analysis.status.success());
     let output = String::from_utf8_lossy(&analysis.stdout);
@@ -140,6 +170,8 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(output.contains("Google Cloud billing"));
     assert!(output.contains("No stored attempts"));
     assert!(output.contains("USD 0.030000"));
+    assert!(output.contains("LangSmith"));
+    assert!(output.contains("USD 0.040000"));
     assert!(output.contains("test-model"));
     let dashboard = cli(&root.0, &["dashboard", "--no-open"], "");
     assert!(dashboard.status.success());
@@ -153,6 +185,8 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(page.contains("Google Cloud billing"));
     assert!(page.contains("Langfuse"));
     assert!(page.contains("USD 0.030000"));
+    assert!(page.contains("LangSmith"));
+    assert!(page.contains("USD 0.040000"));
     assert!(page.contains("default-src 'none'"));
     assert!(!page.contains("synthetic-test-key"));
     assert!(!cli(&root.0, &["sync"], "no\n").status.success());
