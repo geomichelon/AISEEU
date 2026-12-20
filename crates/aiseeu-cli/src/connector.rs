@@ -70,7 +70,9 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
-        return Err("native connectors currently support datadog, google, langfuse and langsmith".into());
+        return Err(
+            "native connectors currently support datadog, google, langfuse and langsmith".into(),
+        );
     }
     Ok(root.join(format!("connector-{source}.json")))
 }
@@ -647,7 +649,6 @@ pub(super) fn latest_window_snapshot(root: &Path, prefix: &str) -> Result<PathBu
     }
     path.ok_or("no saved window snapshot".into())
 }
-
 
 pub(super) fn latest_google(root: &Path, scope: &Scope) -> Result<(PathBuf, Vec<Value>), String> {
     let cfg = config(root, scope, "google")?;

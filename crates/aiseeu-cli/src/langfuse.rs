@@ -193,7 +193,6 @@ pub(super) fn sync(
     Ok(())
 }
 
-
 #[derive(Default)]
 struct Group {
     count: u64,
@@ -309,7 +308,10 @@ fn summarize(snapshot: &Value, cfg: &Value, scope: &Scope) -> Result<Section, St
 
 pub(super) fn section(root: &Path, scope: &Scope) -> Result<Section, String> {
     let cfg = config(root, scope, "langfuse")?;
-    let value = load_json(&super::connector::latest_window_snapshot(root, "langfuse-")?)?;
+    let value = load_json(&super::connector::latest_window_snapshot(
+        root,
+        "langfuse-",
+    )?)?;
     summarize(&value, &cfg, scope)
 }
 
