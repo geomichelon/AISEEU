@@ -1,0 +1,74 @@
+{
+  "MetricDataResults": [
+    {
+      "Id": "invocations",
+      "StatusCode": "Complete",
+      "Timestamps": [
+        "2026-01-01T00:00:00Z",
+        "2026-01-01T00:01:00Z"
+      ],
+      "Values": [
+        4,
+        0
+      ]
+    },
+    {
+      "Id": "client_errors",
+      "StatusCode": "Complete",
+      "Timestamps": [
+        "2026-01-01T00:00:00Z"
+      ],
+      "Values": [
+        0
+      ]
+    },
+    {
+      "Id": "server_errors",
+      "StatusCode": "Complete",
+      "Timestamps": [],
+      "Values": []
+    },
+    {
+      "Id": "throttles",
+      "StatusCode": "Complete",
+      "Timestamps": [],
+      "Values": []
+    },
+    {
+      "Id": "input_tokens",
+      "StatusCode": "Complete",
+      "Timestamps": [
+        "2026-01-01T00:00:00Z",
+        "2026-01-01T00:01:00Z"
+      ],
+      "Values": [
+        500,
+        0
+      ]
+    },
+    {
+      "Id": "output_tokens",
+      "StatusCode": "Complete",
+      "Timestamps": [
+        "2026-01-01T00:00:00Z",
+        "2026-01-01T00:01:00Z"
+      ],
+      "Values": [
+        200,
+        0
+      ]
+    },
+    {
+      "Id": "latency_max",
+      "StatusCode": "Complete",
+      "Timestamps": [
+        "2026-01-01T00:00:00Z",
+        "2026-01-01T00:01:00Z"
+      ],
+      "Values": [
+        12.5,
+        20
+      ]
+    }
+  ]
+}

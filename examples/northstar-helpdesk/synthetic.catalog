@@ -1,0 +1,4 @@
+# SYNTHETIC TEST RATES — NOT provider prices. All numbers are USD millionths.
+aiseeu-pricing-v1|fixture-v1|synthetic|0|18446744073709551615
+google|gemini-fixture|text|-|500000|1500000|-
+google|gemini-fixture|image|2K|500000|1500000|100000

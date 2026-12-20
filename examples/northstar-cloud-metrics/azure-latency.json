@@ -1,0 +1,36 @@
+{
+  "namespace": "Microsoft.CognitiveServices/accounts",
+  "interval": "PT1M",
+  "timespan": "2026-01-01T00:00:00Z/2026-01-01T00:02:00Z",
+  "value": [
+    {
+      "id": "/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/resourcegroups/fixture/providers/microsoft.cognitiveservices/accounts/fixture/providers/Microsoft.Insights/metrics/AzureOpenAITTLTInMS",
+      "name": {
+        "value": "AzureOpenAITTLTInMS"
+      },
+      "unit": "MilliSeconds",
+      "timeseries": [
+        {
+          "metadatavalues": [
+            {
+              "name": {
+                "value": "ModelDeploymentName"
+              },
+              "value": "fixture-deployment"
+            }
+          ],
+          "data": [
+            {
+              "timeStamp": "2026-01-01T00:00:00Z",
+              "maximum": 12.5
+            },
+            {
+              "timeStamp": "2026-01-01T00:01:00Z",
+              "maximum": 50
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

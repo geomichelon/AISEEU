@@ -1,0 +1,94 @@
+{
+  "namespace": "Microsoft.CognitiveServices/accounts",
+  "interval": "PT1M",
+  "timespan": "2026-01-01T00:00:00Z/2026-01-01T00:02:00Z",
+  "value": [
+    {
+      "id": "/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/resourcegroups/fixture/providers/microsoft.cognitiveservices/accounts/fixture/providers/Microsoft.Insights/metrics/AzureOpenAIRequests",
+      "name": {
+        "value": "AzureOpenAIRequests"
+      },
+      "unit": "Count",
+      "timeseries": [
+        {
+          "metadatavalues": [
+            {
+              "name": {
+                "value": "ModelDeploymentName"
+              },
+              "value": "fixture-deployment"
+            }
+          ],
+          "data": [
+            {
+              "timeStamp": "2026-01-01T00:00:00Z",
+              "total": 3
+            },
+            {
+              "timeStamp": "2026-01-01T00:01:00Z",
+              "total": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/resourcegroups/fixture/providers/microsoft.cognitiveservices/accounts/fixture/providers/Microsoft.Insights/metrics/ProcessedPromptTokens",
+      "name": {
+        "value": "ProcessedPromptTokens"
+      },
+      "unit": "Count",
+      "timeseries": [
+        {
+          "metadatavalues": [
+            {
+              "name": {
+                "value": "ModelDeploymentName"
+              },
+              "value": "fixture-deployment"
+            }
+          ],
+          "data": [
+            {
+              "timeStamp": "2026-01-01T00:00:00Z",
+              "total": 400
+            },
+            {
+              "timeStamp": "2026-01-01T00:01:00Z",
+              "total": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "/subscriptions/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/resourcegroups/fixture/providers/microsoft.cognitiveservices/accounts/fixture/providers/Microsoft.Insights/metrics/GeneratedTokens",
+      "name": {
+        "value": "GeneratedTokens"
+      },
+      "unit": "Count",
+      "timeseries": [
+        {
+          "metadatavalues": [
+            {
+              "name": {
+                "value": "ModelDeploymentName"
+              },
+              "value": "fixture-deployment"
+            }
+          ],
+          "data": [
+            {
+              "timeStamp": "2026-01-01T00:00:00Z",
+              "total": 120
+            },
+            {
+              "timeStamp": "2026-01-01T00:01:00Z",
+              "total": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
