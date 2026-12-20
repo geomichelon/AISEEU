@@ -13,8 +13,9 @@ Status: alpha implementation in development; checked items identify verified dev
 ## High-priority integrations (parallel review increment)
 
 - [ ] Validate native Anthropic Analytics beta workspace sync, separate cost/usage sections and live authorization ([contract](docs/development/NATIVE_ANTHROPIC.md)).
-- [ ] Implement optional read-only Cloudflare AI Gateway aggregate analytics first; validate sampling, query coverage and estimate basis before adding OTLP trace correlation ([design](docs/development/CLOUDFLARE_CONNECTOR.md)).
-- [ ] Define versioned public custom connector contract and conformance tests; independent adapter install must be explicit, constrained and secret-safe ([proposal](docs/development/EXTENSIBLE_CONNECTORS.md)).
+- [ ] Validate the implemented Cloudflare AI Gateway reference projection and CLI/MCP/dashboard integration in CI, then authenticate against staging; verify sampling, query coverage and estimate basis before OTLP trace correlation ([guide](docs/development/CONNECTOR_BUILDER.md)).
+- [ ] Validate Community Connector Builder v1 manifest/snapshot contract, MCP template/validation tools, explicit CLI install and scoped HTTPS sync; verify in CI and real Codex/Claude turns.
+- [ ] Add connector update/removal, richer declarative mappings, authentication lifecycle and reviewed community catalog only after v1 acceptance.
 
 - [ ] Verify offline LangSmith and LiteLLM projected-record adapters, explicit per-attempt scope, privacy, replay and mixed-source rejection.
 - [ ] Validate LangChain/LangGraph direct OpenTelemetry setup in a real staging workload without requiring LangSmith.

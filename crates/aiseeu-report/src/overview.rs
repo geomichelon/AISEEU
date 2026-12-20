@@ -23,14 +23,14 @@ impl Section {
 }
 
 pub struct Source {
-    pub id: &'static str,
+    pub id: String,
     pub state: &'static str,
     pub section: Section,
 }
 
 impl Source {
     pub fn new(
-        id: &'static str,
+        id: &str,
         title: &str,
         result: Option<Result<Section, String>>,
         unavailable: &str,
@@ -45,7 +45,11 @@ impl Source {
                 Section::status(title, unconfigured),
             ),
         };
-        Self { id, state, section }
+        Self {
+            id: id.into(),
+            state,
+            section,
+        }
     }
 
     fn summary(&self) -> Value {
@@ -106,6 +110,7 @@ impl Overview {
                     | "Line item"
                     | "Cost type"
                     | "Token type"
+                    | "Model requests"
                     | "Attempts"
                     | "Runs"
                     | "Generations"

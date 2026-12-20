@@ -349,7 +349,11 @@ fn discover(root: &Path, revision: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn init(cwd: &Path, supplied: Option<&str>, expected: Option<&str>) -> Result<(), String> {
+pub(super) fn init(
+    cwd: &Path,
+    supplied: Option<&str>,
+    expected: Option<&str>,
+) -> Result<(), String> {
     let root = repo_root(cwd)?;
     let revision = head(&root)?;
     if expected.is_some_and(|sha| sha != revision) {
@@ -407,7 +411,7 @@ fn init(cwd: &Path, supplied: Option<&str>, expected: Option<&str>) -> Result<()
     Ok(())
 }
 
-fn configure(cwd: &Path, callsite: &str, args: &[String]) -> Result<(), String> {
+pub(super) fn configure(cwd: &Path, callsite: &str, args: &[String]) -> Result<(), String> {
     let mut project = Project::load(cwd)?;
     if !valid_identifier(callsite) {
         return Err(fail("invalid callsite"));
@@ -702,6 +706,24 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         }
         _ => None,
     }
+}
+
+pub(super) fn example_overview(root: &Path) -> Result<(), String> {
+    let project = Project::load(root)?;
+    super::overview::run(
+        &project.workspace(),
+        &project.scope,
+        project.report().ok(),
+        false,
+        false,
+    )?;
+    super::overview::run(
+        &project.workspace(),
+        &project.scope,
+        project.report().ok(),
+        true,
+        false,
+    )
 }
 
 fn serve(project: &Project) -> Result<(), String> {

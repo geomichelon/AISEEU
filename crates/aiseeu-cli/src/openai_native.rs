@@ -48,7 +48,7 @@ fn group(v: &Value, key: &str) -> Result<Option<String>, String> {
 
 // Parse the JSON number lexeme (arbitrary_precision). Never convert to f64.
 // Reject precision beyond 18 fractional digits, even rather than silently rounding.
-fn fixed(v: &Value) -> Result<i128, String> {
+pub(super) fn fixed(v: &Value) -> Result<i128, String> {
     let raw = v.as_number().ok_or("invalid cost number")?.to_string();
     let (negative, raw) = raw
         .strip_prefix('-')
@@ -81,7 +81,7 @@ fn fixed(v: &Value) -> Result<i128, String> {
     Ok(if negative { -n } else { n })
 }
 
-fn micros(n: i128) -> Result<i64, String> {
+pub(super) fn micros(n: i128) -> Result<i64, String> {
     let q = n / MICRO;
     let r = (n % MICRO).abs();
     let round = r > MICRO / 2 || (r == MICRO / 2 && q % 2 != 0);

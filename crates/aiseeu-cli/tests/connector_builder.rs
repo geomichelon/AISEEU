@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: Apache-2.0
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+struct Temp(PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn git(path: &Path, args: &[&str]) {
+    assert!(
+        Command::new("git")
+            .current_dir(path)
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null"
+            ])
+            .args(args)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+}
+
+fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_aiseeu"))
+        .current_dir(path)
+        .args(args)
+        .env("CLOUDFLARE_API_TOKEN", "synthetic-cloudflare-token")
+        .env("DD_APP_KEY", "synthetic-test-app-key")
+        .env("AISEEU_GOOGLE_ACCESS_TOKEN", "synthetic-token")
+        .env("LANGFUSE_SECRET_KEY", "synthetic-langfuse-key")
+        .env("LANGSMITH_API_KEY", "synthetic-langsmith-key")
+        .env("OPENAI_ADMIN_KEY", "synthetic-openai-administration-key")
+        .env(
+            "ANTHROPIC_ANALYTICS_KEY",
+            "synthetic-anthropic-administration-key",
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    child.wait_with_output().unwrap()
+}
+
+#[test]
+fn reviewed_manifest_and_cloudflare_share_local_evidence() {
+    use serde_json::{Value, json};
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        Temp(std::env::temp_dir().join(format!("aiseeu-builder-{}-{stamp}", std::process::id())));
+    fs::create_dir(&root.0).unwrap();
+    git(&root.0, &["init", "-q"]);
+    fs::write(root.0.join("README.md"), "fixture").unwrap();
+    git(&root.0, &["add", "README.md"]);
+    git(&root.0, &["commit", "-qm", "fixture"]);
+    let revision = String::from_utf8(
+        Command::new("git")
+            .current_dir(&root.0)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_string();
+    let run = |args: &[&str], input: &str| {
+        let out = cli(&root.0, args, input);
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        String::from_utf8(out.stdout).unwrap()
+    };
+    run(&["init", "--project", "northstar"], "");
+    let mut manifest: Value = serde_json::from_str(&run(
+        &["connector", "template", "custom-fixture", "https-json"],
+        "",
+    ))
+    .unwrap();
+    manifest["endpoint"] = json!("https://metrics.example.org/snapshot");
+    fs::write(root.0.join("manifest.json"), manifest.to_string()).unwrap();
+    run(&["connector", "validate", "manifest.json"], "");
+    run(&["connector", "install", "manifest.json"], "");
+    let registration = root.0.join(".aiseeu/builder-custom-fixture.json");
+    assert!(!registration.exists());
+    run(&["connector", "install", "manifest.json", "--apply"], "");
+    assert!(registration.exists());
+    assert!(
+        !cli(
+            &root.0,
+            &["connector", "install", "manifest.json", "--apply"],
+            ""
+        )
+        .status
+        .success()
+    );
+    run(
+        &["connect", "cloudflare"],
+        "abcdef0123456789abcdef0123456789\nfixture\n1\nyes\n",
+    );
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        / 3600
+        * 3_600_000;
+    let mut snapshot = json!({"schema":"aiseeu.connector-snapshot.v1","connector":"custom-fixture","project":"northstar","revision":revision,"start_ms":now-3_600_000,"end_ms":now,"sampling":"source_declared_complete","rows":[{"provider":"test","model":"fixture","requests":20,"failures":1,"p95_ms":1200,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":"250000"}]});
+    fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
+    run(
+        &[
+            "connector",
+            "ingest",
+            "custom-fixture",
+            "snapshot.json",
+            "--apply",
+        ],
+        "",
+    );
+    snapshot["connector"] = json!("cloudflare");
+    snapshot["sampling"] = json!("sampled");
+    fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
+    assert!(
+        !cli(
+            &root.0,
+            &[
+                "connector",
+                "ingest",
+                "cloudflare",
+                "snapshot.json",
+                "--apply"
+            ],
+            ""
+        )
+        .status
+        .success()
+    );
+    snapshot["rows"][0]["failures"] = Value::Null;
+    snapshot["rows"][0]["p95_ms"] = Value::Null;
+    fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
+    run(
+        &[
+            "connector",
+            "ingest",
+            "cloudflare",
+            "snapshot.json",
+            "--apply",
+        ],
+        "",
+    );
+    let result = run(&["analyze"], "");
+    assert!(result.contains("cloudflare") && result.contains("custom-fixture"));
+    let requests = [
+        json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
+        json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}),
+        json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate_connector","arguments":{"manifest":manifest}}}),
+        json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_costs","arguments":{"source":"cloudflare"}}}),
+        json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_connector_status","arguments":{"id":"custom-fixture"}}}),
+    ];
+    let input = requests
+        .iter()
+        .map(|r| format!("{r}\n"))
+        .collect::<String>();
+    let out = run(&["mcp", "serve"], &input);
+    assert!(out.contains("generate_connector_template"));
+    assert!(out.contains("saved_snapshot"));
+    assert!(out.contains("0.250000"));
+    assert!(!out.contains("synthetic-cloudflare-token"));
+}

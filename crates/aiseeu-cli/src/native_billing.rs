@@ -4,7 +4,7 @@ use serde_json::Value;
 use std::{io::Read, time::Duration};
 
 pub(super) fn get_json(
-    url: &'static str,
+    url: &str,
     query: &[(&str, String)],
     auth: &[(&str, String)],
     limit: u64,

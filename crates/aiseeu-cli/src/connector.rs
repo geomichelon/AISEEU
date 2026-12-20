@@ -211,7 +211,7 @@ pub(super) fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, 
     Ok(v)
 }
 
-fn prompt(label: &str, default: &str) -> Result<String, String> {
+pub(super) fn prompt(label: &str, default: &str) -> Result<String, String> {
     print!(
         "{label} [{}]: ",
         if default.is_empty() {
@@ -616,6 +616,9 @@ fn google_report(rows: &[Value]) -> Result<(), String> {
 }
 
 fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
+    if aiseeu_report::connector_contract::valid_id(source) {
+        return super::connector_builder::sync(root, scope, source);
+    }
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
     if source == "anthropic" {
@@ -755,31 +758,41 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
     let source = match args {
         [] => {
             println!("Connect a source (no external request yet):");
-            for (i, source) in SOURCES.iter().enumerate() {
-                let status = if config(&root, &scope, source).is_ok() {
+            let mut choices: Vec<String> = SOURCES.iter().map(|s| s.to_string()).collect();
+            choices.push("cloudflare".into());
+            choices.extend(
+                super::connector_builder::ids(&root)?
+                    .into_iter()
+                    .filter(|id| id != "cloudflare"),
+            );
+            for (i, source) in choices.iter().enumerate() {
+                let status = if SOURCES.contains(&source.as_str())
+                    && config(&root, &scope, source).is_ok()
+                {
                     "configured"
                 } else {
-                    "not configured"
+                    "review settings"
                 };
                 println!("  {}. {source} — {status}", i + 1);
             }
-            match prompt("Select source number (1–6)", "")?.as_str() {
-                "1" => "datadog".to_string(),
-                "2" => "google".to_string(),
-                "3" => "langfuse".to_string(),
-                "4" => "langsmith".to_string(),
-                "5" => "openai".to_string(),
-                "6" => "anthropic".to_string(),
-                _ => return Err("no source selected".into()),
-            }
+            let selection = prompt("Select source number", "")?
+                .parse::<usize>()
+                .map_err(|_| "invalid selection")?;
+            choices
+                .get(selection.checked_sub(1).ok_or("invalid selection")?)
+                .ok_or("no source selected")?
+                .clone()
         }
         [source] => source.clone(),
         _ => {
             return Err(
-                "use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic]".into(),
+                "use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic|cloudflare|custom-NAME]".into(),
             );
         }
     };
+    if aiseeu_report::connector_contract::valid_id(&source) {
+        return super::connector_builder::connect(&root, &scope, &source);
+    }
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
     }
@@ -806,12 +819,21 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
             configured.push(source);
         }
     }
-    if configured.is_empty() {
+    let custom = super::connector_builder::ids(root)?;
+    for id in &custom {
+        super::connector_builder::preflight(root, scope, id)?;
+    }
+    if configured.is_empty() && custom.is_empty() {
         return Err("no sources configured; run aiseeu connect".into());
     }
     println!(
         "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag).",
-        configured.join(", ")
+        configured
+            .iter()
+            .map(|s| s.to_string())
+            .chain(custom.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     if configured.contains(&"google")
         && !yes
@@ -826,6 +848,12 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
             failures += 1;
         }
     }
+    for id in custom {
+        if let Err(e) = super::connector_builder::sync(root, scope, &id) {
+            eprintln!("{id}: {e}");
+            failures += 1;
+        }
+    }
     if failures > 0 {
         return Err("sync incomplete; successful sources remain saved; run aiseeu analyze".into());
     }
@@ -834,6 +862,9 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 }
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
+    if aiseeu_report::connector_contract::valid_id(source) {
+        return super::connector_builder::report(root, scope, source);
+    }
     let cfg = config(root, scope, source)?;
     if source == "anthropic" {
         return super::anthropic_native::print_report(root, scope);
@@ -910,19 +941,24 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
         println!(
-            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage), anthropic (workspace billing and usage). Other adapters remain legacy/experimental."
+            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage), anthropic (workspace billing and usage). Cloudflare and custom HTTPS connectors use Connector Builder. Other adapters remain legacy/experimental."
         );
         return Ok(());
     }
     let (root, scope) = super::onboarding::connector_workspace()?;
+    if args.first().is_some_and(|a| a == "sync") && super::examples::is_offline(&root) {
+        return Err("Synthetic example: provider sync is disabled. Use your own project.".into());
+    }
     match args {
         [a] if a == "status" => {
             for source in SOURCES {
                 println!("{source}: {}",if config(&root,&scope,source).is_ok() {"configured (not proof of live connection)"} else {"not configured or invalid"});
             }
+            for id in super::connector_builder::ids(&root)?{println!("{id}: installed builder connector (check with connector test)");}
             Ok(())
         }
         [a,source] if a == "add" => add(&root,&scope,source),
+        [a,source] if a=="test" && aiseeu_report::connector_contract::valid_id(source)=>{super::connector_builder::preflight(&root,&scope,source)?;println!("Local registration and credential presence checked; no network.");Ok(())},
         [a,source] if a == "test" => {
             config(&root,&scope,source)?;
             headers(source)?;
@@ -931,6 +967,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         }
         [a,source] if a == "sync" && source != "--yes" => sync(&root,&scope,source,1),
         [a,source,flag,_] if a == "sync" && flag == "--hours" && matches!(source.as_str(),"openai"|"anthropic") => Err(format!("{source} uses configured closed UTC days; run aiseeu sync {source}")),
+        [a,source,flag,_] if a=="sync"&&flag=="--hours"&&aiseeu_report::connector_contract::valid_id(source)=>Err("Builder connector uses installed manifest hours".into()),
         [a,source,flag,hours] if a == "sync" && flag == "--hours" => sync(&root,&scope,source,hours.parse().map_err(|_|"invalid hours")?),
         [a,source] if a == "report" => report(&root,&scope,source),
         [a] if a == "sync" => sync_all(&root, &scope, false),

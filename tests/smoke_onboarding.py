@@ -77,7 +77,7 @@ def main():
 
         empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
                            ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
-        assert len(empty[2]["result"]["tools"]) == 15
+        assert len(empty[2]["result"]["tools"]) == 21
         assert payload(empty, 3)["code_analysis_status"] == "unavailable"
         assert payload(empty, 4)["status"] == "unavailable"
         assert empty[5]["result"]["isError"]
@@ -144,7 +144,7 @@ def main():
             ("get_source_health", {}),
         ])
         summary = payload(unified, 3)
-        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage", "anthropic", "anthropic-usage"}
+        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage", "anthropic", "anthropic-usage", "cloudflare"}
         assert summary["code_analysis_status"] == "finding"
         assert "0.240000" in json.dumps(payload(unified, 4))
         assert "0.200004" in json.dumps(payload(unified, 5))
@@ -316,5 +316,62 @@ def main():
 
 
 
+def smoke_downloadable_examples():
+    import zipfile
+    repo = Path.cwd()
+    binary = Path(os.environ.get("AISEEU_TEST_BINARY", "target/debug/aiseeu")).resolve()
+    with tempfile.TemporaryDirectory(prefix="aiseeu example projects ") as tmp:
+        root = Path(tmp)
+        embedded = root / "embedded"
+        extracted = root / "extracted"
+        embedded.mkdir()
+        extracted.mkdir()
+        def run(cwd, *args, ok=True):
+            result = subprocess.run([str(binary), *args], cwd=cwd, capture_output=True,
+                                    text=True, timeout=30, env=dict(os.environ,
+                                        CLOUDFLARE_API_TOKEN="fake-never-send"))
+            assert (result.returncode == 0) == ok, (args, result.stdout, result.stderr)
+            return result.stdout + result.stderr
+
+        cases = {
+            "northstar-helpdesk": ["2 observed attempts", "USD 0.200004", "Private dashboard"],
+            "northstar-cloud-metrics": ["custom-northstar", "cloudflare", "USD 0.250000", "Private dashboard"],
+        }
+        assert all(name in run(embedded, "examples") for name in cases)
+        assert not list(embedded.iterdir())
+        run(embedded, "example", "run", "../escape", ok=False)
+        for name, expected in cases.items():
+            # Embedded path requires neither downloaded source nor a shell.
+            output = run(embedded, "example", "run", name)
+            assert all(value in output for value in expected), output
+            assert "Synthetic example only" in output
+            project = embedded / name
+            assert list((project / ".aiseeu").glob("dashboard-*.html"))
+            assert not list(project.glob("*.sh"))
+            assert "provider sync is disabled" in run(project, "sync", ok=False).lower()
+            assert "provider sync is disabled" in run(project, "sync", "cloudflare", ok=False).lower()
+            assert "provider sync is disabled" in run(project, "connector", "sync", "custom-northstar", ok=False).lower()
+            run(embedded, "example", "run", name, ok=False)
+            run(project, "example", "run", name, ok=False)
+            with zipfile.ZipFile(repo / "downloads" / (name + ".zip")) as archive:
+                assert archive.testzip() is None
+                assert all(p.startswith(name + "/") and ".." not in Path(p).parts
+                           and not p.endswith(".sh") for p in archive.namelist())
+                archive.extractall(extracted)
+            zip_project = extracted / name
+            output = run(zip_project, "example", "run", name, "--here")
+            assert all(value in output for value in expected), output
+            assert list((zip_project / ".aiseeu").glob("dashboard-*.html"))
+            run(zip_project, "example", "run", name, "--here", ok=False)
+        bad = root / "unexpected"
+        bad.mkdir()
+        (bad / "personal.txt").write_text("preserve me")
+        run(bad, "example", "run", "northstar-helpdesk", "--here", ok=False)
+        assert (bad / "personal.txt").read_text() == "preserve me"
+        assert not (bad / ".git").exists()
+        print("Both embedded and ZIP examples passed without shell scripts; provider sync blocked.")
+
+
 if __name__ == "__main__":
     main()
+    smoke_downloadable_examples()
