@@ -60,7 +60,12 @@ pub(super) fn ids(root: &Path) -> Result<Vec<String>, String> {
     ids.sort();
     Ok(ids)
 }
-pub(super) fn install(root: &Path, scope: &Scope, manifest: &Value, apply: bool) -> Result<(), String> {
+pub(super) fn install(
+    root: &Path,
+    scope: &Scope,
+    manifest: &Value,
+    apply: bool,
+) -> Result<(), String> {
     contract::validate_manifest(manifest)?;
     let id = field(manifest, "id")?;
     if manifest["endpoint"]
@@ -86,7 +91,11 @@ pub(super) fn install(root: &Path, scope: &Scope, manifest: &Value, apply: bool)
     }
     let v = json!({"schema":"aiseeu.connector-registration.v1","project":scope.project,"revision":scope.revision,"digest":digest(manifest),"manifest":manifest});
     super::onboarding::write_new(&file(root, id)?, &v.to_string())?;
-    println!("Installed {id}; run aiseeu sync {id}. No network contacted.");
+    if super::examples::is_offline(root) {
+        println!("Installed synthetic {id}; provider sync is disabled.");
+    } else {
+        println!("Installed {id}; run aiseeu sync {id}. No network contacted.");
+    }
     Ok(())
 }
 fn auth(manifest: &Value) -> Result<Vec<(&'static str, String)>, String> {
@@ -289,10 +298,15 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
             row
         })
         .collect();
+    let provenance = if super::examples::is_offline(root) {
+        "Synthetic fixture only; no provider contacted. "
+    } else {
+        ""
+    };
     Ok(Section {
         title: format!("{id} — connector evidence"),
         detail: format!(
-            "Window {} to {} (exclusive); sampling: {}. External source-declared aggregates; estimated USD only, not invoice. Empty or unknown is not proof of zero or health. No source revision attribution.",
+            "{provenance}Window {} to {} (exclusive); sampling: {}. External source-declared aggregates; estimated USD only, not invoice. Empty or unknown is not proof of zero or health. No source revision attribution.",
             iso(v["start_ms"].as_u64().unwrap())?,
             iso(v["end_ms"].as_u64().unwrap())?,
             field(v, "sampling")?

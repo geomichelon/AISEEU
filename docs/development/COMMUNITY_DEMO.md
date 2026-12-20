@@ -2,6 +2,19 @@
  
 This is a fictional support application, represented by the committed Go retry fixture. No service, real users, model calls, paid API, or real charge is implied.
 
+## Native quick start (no downloaded project or scripts)
+
+From outside existing Git repositories with the matching candidate installed:
+
+```sh
+aiseeu examples
+aiseeu example run northstar-helpdesk
+cd northstar-helpdesk
+aiseeu dashboard
+```
+
+Choose `northstar-cloud-metrics` to explore Connector Builder and Cloudflare fixture evidence. The CLI embeds the projects, seeds synthetic evidence directly and blocks provider sync in those workspaces. No shell script, Python, SQL, Go, Node.js or provider credentials are required; Git is used for the committed baseline. Optional [ZIP downloads](../../downloads/README.md) can be initialized with `aiseeu example run NAME --here`. The older contributor-only fixture workflow below remains useful for testing the OTLP receiver itself.
+
 ## Install using Homebrew
 
 The [Homebrew walkthrough](HOMEBREW.md) explains the current prebuilt candidate installation on a supported Apple Silicon Mac. The planned public command is `brew install geomichelon/tap/aiseeu` after release publication. No Rust build is necessary when using a verified native artifact.

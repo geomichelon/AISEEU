@@ -57,12 +57,17 @@ fn verify_extracted(path: &Path, files: &[(&str, &str)]) -> Result<(), String> {
             return Err("unexpected files; use a fresh ZIP extraction".into());
         };
         onboarding::regular(&entry.path())?;
-        let metadata = entry.metadata().map_err(|_| "example metadata unavailable")?;
+        let metadata = entry
+            .metadata()
+            .map_err(|_| "example metadata unavailable")?;
         if metadata.len() != expected.len() as u64
             || std::fs::read(entry.path()).map_err(|_| "example file unavailable")?
                 != expected.as_bytes()
         {
-            return Err("example files do not match this binary; use the matching ZIP or omit --here".into());
+            return Err(
+                "example files do not match this binary; use the matching ZIP or omit --here"
+                    .into(),
+            );
         }
         count += 1;
     }
@@ -101,7 +106,11 @@ fn create_project(
         }
         root
     };
-    onboarding::git(&root, &["init", "-q", "--template=", "--object-format=sha1"], 4096)?;
+    onboarding::git(
+        &root,
+        &["init", "-q", "--template=", "--object-format=sha1"],
+        4096,
+    )?;
     let mut add = vec!["add", "--"];
     add.extend(files.iter().map(|(file, _)| *file));
     onboarding::git(&root, &add, 4096)?;
@@ -235,16 +244,18 @@ fn run(name: &str, here: bool) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
     match args {
         [a] if a == "examples" => {
-            println!("Available offline examples:\n  {HELPDESK} — retry, cost and code evidence\n  {CLOUD} — connectors and model metrics\nRun aiseeu example run NAME from a fresh folder. No download needed.");
+            println!(
+                "Available offline examples:\n  {HELPDESK} — retry, cost and code evidence\n  {CLOUD} — connectors and model metrics\nRun aiseeu example run NAME from a fresh folder. No download needed."
+            );
             Some(Ok(()))
         }
         [a, b, name] if a == "example" && b == "run" => Some(run(name, false)),
         [a, b, name, flag] if a == "example" && b == "run" && flag == "--here" => {
             Some(run(name, true))
         }
-        [a, ..] if a == "example" || a == "examples" => {
-            Some(Err("use aiseeu examples or aiseeu example run NAME [--here]".into()))
-        }
+        [a, ..] if a == "example" || a == "examples" => Some(Err(
+            "use aiseeu examples or aiseeu example run NAME [--here]".into(),
+        )),
         _ => None,
     }
 }
