@@ -26,7 +26,7 @@ const FIELDS: [&str; 11] = [
     "source_rows",
 ];
 
-fn parse_row(value: &Value) -> Result<BillingRow, String> {
+pub(super) fn parse_row(value: &Value) -> Result<BillingRow, String> {
     let obj = value.as_object().ok_or("billing row must be an object")?;
     if obj.len() != FIELDS.len() || !FIELDS.iter().all(|key| obj.contains_key(*key)) {
         return Err("unexpected billing fields".into());

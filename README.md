@@ -12,6 +12,10 @@ AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standal
 
 > **Project status: v0.1 foundation in development.** An offline synthetic Rust demo, an experimental loopback OTLP/HTTP protobuf receiver with optional local SQLite persistence, a deterministic catalog-based cost estimate command, and a narrow committed-Go syntax/correlation CLI are available in this development branch. It is not a released v0.1, production telemetry collector, general-purpose source scanner, production MCP server or SDK. The integration examples farther below remain target experiences.
 
+### Native connector setup (development candidate)
+
+Start with the [simplified user guide](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md). Datadog and Google BigQuery now have native Rust setup, scoped sync and local reports without Python or manual SQL. See [native connector management](docs/development/NATIVE_CONNECTORS.md). Other connectors still use legacy experimental workflows until migrated. Public Homebrew distribution, authenticated staging and secure credential storage remain gated.
+
 ### Integrated alpha.2 candidate (review branch, not released)
 
 This branch consolidates the multilingual preview, marked source-cost report, optional Datadog/Langfuse imports, and owner-approved instrumentation patch workflow. See the [Community demonstration](docs/development/COMMUNITY_DEMO.md), [Observability connectors](docs/development/OBSERVABILITY_CONNECTORS.md), and [Approved instrumentation patch](docs/development/APPROVED_INSTRUMENTATION_PATCH.md). Combined CI, authenticated sessions, real staging evidence and public distribution are independent gates.
