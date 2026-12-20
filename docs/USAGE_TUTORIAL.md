@@ -110,14 +110,24 @@ restart that client in your project, and ask:
 The existing MCP reports local runtime/code evidence; new aggregate connector
 reports are not yet exposed by MCP.
 
-## 6. Try examples
+## 6. Try the built-in demo
 
-The built-in `aiseeu demo` is the simplest first example: it needs no
-credentials, external scripts or provider calls. The downloadable source labs
-are optional **advanced development fixtures**, not steps required to use AISeeU:
+```sh
+aiseeu demo
+```
 
-- [Northstar Helpdesk ZIP](../downloads/northstar-helpdesk.zip?raw=true)
-- [Northstar Cloud Metrics ZIP](../downloads/northstar-cloud-metrics.zip?raw=true)
+No credentials, JSON files, Python, SQL or downloads. The report uses synthetic
+attempts and estimates rather than actual charges.
+
+Optional source-level contributor labs:
+
+- [Northstar Helpdesk overview](../examples/northstar-helpdesk/README.md) — [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip)
+- [Northstar Cloud Metrics overview](../examples/northstar-cloud-metrics/README.md) — [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip)
+
+If a ZIP link fails, open its GitHub file page and choose **Download raw file**.
+The JSON files inside the labs are fictional provider responses, not configuration
+or inputs required for normal usage. The AWS/Azure lab is a legacy developer
+workflow; a native setup for those providers is not yet available.
 
 The local web dashboard and the commercial Pro/Okovia editions are planned.
 The Community CLI remains open source and does not require a cloud account.

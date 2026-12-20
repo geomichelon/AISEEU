@@ -1,66 +1,32 @@
-# Northstar Helpdesk — retry & cost lab
+# Northstar Helpdesk
 
-Northstar Helpdesk is a fictional support application. This is a small Go
-fixture, not a functioning support service or a real model SDK.
+An optional fictional Go application that illustrates AISeeU's correlation
+of model costs, retry behavior and source code. It does not call a real LLM.
 
-## Requirements
+## Start here — no downloads
 
-- AISeeU review candidate `0.1.0-alpha.2`, built from the verified
-  [source revision](https://github.com/geomichelon/AISEEU/tree/513e3d52813903ea4376c6326cf43088d37e6e47)
-  (see [the tutorial](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md)).
-- Git, Python 3.11+, Unix-like evaluation host.
-- Optional Go 1.22+ for the mock-only Go tests.
-
-No model credentials, dependencies outside the Python/Go standard libraries,
-or provider subscriptions are required. The sample price file is invented.
-
-## Try the Go application logic (optional)
+If AISeeU is already installed:
 
 ```sh
-go test ./...
+aiseeu demo
 ```
 
-The mock tests cover retry-then-success and the retry limit. No provider is called.
-The synthetic telemetry generated below is a separate reproducible fixture, not
-telemetry from these Go tests.
+The built-in demo reports synthetic attempts, costs, retries and code evidence.
+It needs no credentials, Python, Go or downloaded files.
 
-## Prepare the local AISeeU example
+## What this separate developer lab demonstrates
 
-Set BINARY to the absolute path of the reviewed AISeeU executable (or obtain
-it with `command -v aiseeu` if it is already on PATH).
+- Two unique attempts and one timeout-related retry.
+- Estimated total cost: USD 0.200004; estimated retry cost: USD 0.100002.
+- Revision-linked code evidence and a plan to measure improvements.
 
-```sh
-BINARY="$(command -v aiseeu)"
-LAB=$(mktemp -d)
-python3 prepare_demo.py prepare --binary "$BINARY" --output "$LAB/session"
-python3 prepare_demo.py verify --binary "$BINARY" --output "$LAB/session"
-cat "$LAB/session/expected.md"
-```
+These are fictional results from this lab, not from the built-in demo.
+Actual charges and verified savings are unknown.
 
-The helper copies the Go source into a new private Git repository, starts a
-loopback-only receiver, sends two invented OTLP spans plus a replay, and
-verifies the deterministic report and database integrity. The fixture project
-ID is `pilot` (an internal synthetic contract), independent of the example's name.
-It creates golden files outside the agent's working repository and prints MCP
-registration commands. It never registers clients or makes model calls.
+The source, synthetic catalog and helper scripts are for contributors who want
+to reproduce the importer and MCP acceptance test. Normal users do not need
+to run them.
 
-Expected: two unique attempts, one timeout-related retry, estimated cost
-USD 0.200004 and retry estimate USD 0.100002, known-cost coverage 2/2.
-Actual charges and verified savings are unknown. This differs from the
-standalone `aiseeu demo` fixture.
-
-To inspect discovery, run the following in a subshell so your original directory
-is retained:
-
-```sh
-(cd "$LAB/session/repo" && "$BINARY" discover && "$BINARY" instrument --preview)
-```
-
-For Claude Code/Codex, follow the exact printed registration commands after
-checking name conflicts; restart the client in the fixture repo. For the prompt,
-verification and removal procedure, see the tutorial. An authenticated coding
-client may transmit evidence and incur its own subscription/usage charges.
-
-The fixture source, price catalog and helper logic are adapted from the
-Apache-2.0 acceptance suite at the pinned revision. No third-party service is
-represented by the invented model identifier.
+- [Quick start for your own application](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md)
+- [Optional reproducible contributor lab](DEVELOPER_LAB.md)
+- [Download the optional ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [GitHub file page (Download raw file)](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip)

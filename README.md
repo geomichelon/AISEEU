@@ -90,9 +90,17 @@ adapters remain experimental. Native MCP connector aggregation is planned.
 ## Examples
 
 Start with `aiseeu demo` — synthetic evidence with no credentials or network.
-Optional [Northstar Helpdesk](downloads/northstar-helpdesk.zip?raw=true)
-and [Northstar Cloud Metrics](downloads/northstar-cloud-metrics.zip?raw=true)
-archives are advanced source-level development labs, not required for normal use.
+No JSON files, Python scripts or downloads are necessary.
+
+Optional contributor labs (not required for normal use):
+
+| Example | Optional download |
+| --- | --- |
+| [Northstar Helpdesk](examples/northstar-helpdesk/README.md) | [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip) |
+| [Northstar Cloud Metrics](examples/northstar-cloud-metrics/README.md) | [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip) |
+
+If a direct download fails, open the GitHub file and click **Download raw file**.
+The included JSON files are synthetic test data; users never need to edit them.
 
 ## Editions (product direction)
 

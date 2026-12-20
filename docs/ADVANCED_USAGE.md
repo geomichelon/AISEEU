@@ -55,8 +55,8 @@ These are not a published stable package.
 
 | Example | Download | Learn |
 |---|---|---|
-| Northstar Helpdesk | [ZIP](https://github.com/geomichelon/AISEEU/raw/refs/heads/main/downloads/northstar-helpdesk.zip) · [source](../examples/northstar-helpdesk/) | Go callsite, OTLP replay, estimates, reports and MCP |
-| Northstar Cloud Metrics | [ZIP](https://github.com/geomichelon/AISEEU/raw/refs/heads/main/downloads/northstar-cloud-metrics.zip) · [source](../examples/northstar-cloud-metrics/) | AWS CloudWatch/Azure Monitor aggregate reports, missing vs zero |
+| Northstar Helpdesk | [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip) · [contributor lab](../examples/northstar-helpdesk/DEVELOPER_LAB.md) | Go callsite, OTLP replay, estimates, reports and MCP |
+| Northstar Cloud Metrics | [ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [GitHub file](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip) · [contributor lab](../examples/northstar-cloud-metrics/DEVELOPER_LAB.md) | AWS CloudWatch/Azure Monitor aggregate reports, missing vs zero |
 
 Unzip into a private directory. Open each pack's README. The sample code,
 Python scripts and JSON/price fixtures are also browsable as ordinary files.
