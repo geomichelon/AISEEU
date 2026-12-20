@@ -4,6 +4,7 @@
 pub mod billing;
 pub mod code;
 pub mod discovery;
+pub mod evaluation;
 pub mod instrumentation;
 pub mod pricing;
 pub mod replicate;

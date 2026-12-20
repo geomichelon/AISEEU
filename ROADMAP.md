@@ -1,6 +1,6 @@
 # AISeeU Roadmap
 
-Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 19, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
+Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 20, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
 ## High-priority integrations (parallel review increment)
 
@@ -14,7 +14,8 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Verify offline Azure / Microsoft Foundry MCA ActualCost projection and reconciliation ([contract](docs/development/AZURE_MCA_BILLING.md)); validate real exports, Azure Monitor and deployment attribution separately.
 - [ ] Verify offline AWS CUR 2.0 / Bedrock billing projection and reconciliation ([contract](docs/development/AWS_CUR2_BILLING.md)); validate live Athena, CloudWatch model metrics and billing attribution separately.
 - [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP. Keep billed amounts separate from estimated per-attempt attribution.
-- [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
+- [ ] Verify offline Promptfoo v3 quality-result projection, independent Rust reporting and paired equivalent-test outcomes ([contract](docs/development/PROMPTFOO_EVALUATION.md)); validate real evaluations, cross-run regression, quality gates and MCP exposure separately.
+- [ ] Evaluate Phoenix/OpenInference interoperability as the next source of trace and evaluation evidence.
 
 ## Integrated alpha.2 candidate
 
