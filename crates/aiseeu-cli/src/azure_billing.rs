@@ -29,9 +29,9 @@ fn valid_resource(resource: &str) -> bool {
         && [parts[4], parts[8]].iter().all(|part| {
             !part.is_empty()
                 && part.len() <= 90
-                && part.bytes().all(|b| {
-                    b.is_ascii_lowercase() || b.is_ascii_digit() || b"._()-".contains(&b)
-                })
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._()-".contains(&b))
         })
 }
 
