@@ -14,7 +14,7 @@ use std::{
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const SOURCES: [&str; 3] = ["datadog", "google", "langfuse"];
+const SOURCES: [&str; 4] = ["datadog", "google", "langfuse", "langsmith"];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
     "schema",
@@ -55,6 +55,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
+        "langsmith" => Ok(vec![("x-api-key", token("LANGSMITH_API_KEY")?)]),
         "langfuse" => Ok(vec![(
             "Authorization",
             format!("Bearer {}", token("LANGFUSE_SECRET_KEY")?),
@@ -69,7 +70,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
-        return Err("native connectors currently support datadog, google and langfuse".into());
+        return Err("native connectors currently support datadog, google, langfuse and langsmith".into());
     }
     Ok(root.join(format!("connector-{source}.json")))
 }
@@ -118,6 +119,12 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
             region_host(field(v, "region")?)?;
             identifier(v, "environment")?;
             6
+        }
+        "langsmith" => {
+            super::langsmith::host(field(v, "region")?)?;
+            super::langsmith::validate_id(field(v, "workspace")?)?;
+            super::langsmith::validate_id(field(v, "remote_project")?)?;
+            7
         }
         "langfuse" => {
             super::langfuse::host(field(v, "region")?)?;
@@ -219,6 +226,11 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
             v["region"] = json!(prompt("Datadog region", "us")?);
             v["environment"] = json!(prompt("Authorized staging environment", "staging")?);
         }
+        "langsmith" => {
+            v["region"] = json!(prompt("LangSmith Cloud region (us/eu)", "us")?);
+            v["workspace"] = json!(prompt("LangSmith workspace UUID", "")?);
+            v["remote_project"] = json!(prompt("LangSmith tracing project UUID", "")?);
+        }
         "langfuse" => {
             v["region"] = json!(prompt("Langfuse Cloud region (eu/us/jp/hipaa)", "eu")?);
             v["remote_project"] = json!(prompt("Langfuse project ID", "")?);
@@ -252,7 +264,7 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn request(
+pub(super) fn request(
     host: &str,
     path: &str,
     headers: &[(&str, String)],
@@ -587,6 +599,7 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
                 summary.inserted, summary.duplicates, value["skipped_rows"]
             );
         }
+        "langsmith" => super::langsmith::sync(root, scope, &cfg, &auth, start, end)?,
         "langfuse" => super::langfuse::sync(root, scope, &cfg, &auth, start, end)?,
         "google" => {
             let body = google_query(&cfg, start, end)?;
@@ -605,6 +618,36 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
     }
     Ok(())
 }
+
+pub(super) fn latest_window_snapshot(root: &Path, prefix: &str) -> Result<PathBuf, String> {
+    let mut path = None;
+    for (i, entry) in std::fs::read_dir(root)
+        .map_err(|_| "workspace unavailable")?
+        .enumerate()
+    {
+        if i >= 10000 {
+            return Err("workspace entry limit reached".into());
+        }
+        let e = entry.map_err(|_| "workspace unavailable")?;
+        let name = e.file_name();
+        let Some(name) = name.to_str() else { continue };
+        let valid = name
+            .strip_prefix(prefix)
+            .and_then(|n| n.strip_suffix(".json"))
+            .and_then(|n| n.split_once('-'))
+            .is_some_and(|(a, b)| {
+                a.len() == 20
+                    && b.len() == 20
+                    && a.bytes().all(|x| x.is_ascii_digit())
+                    && b.bytes().all(|x| x.is_ascii_digit())
+            });
+        if valid && path.as_ref().is_none_or(|p: &PathBuf| e.path() > *p) {
+            path = Some(e.path());
+        }
+    }
+    path.ok_or("no saved window snapshot".into())
+}
+
 
 pub(super) fn latest_google(root: &Path, scope: &Scope) -> Result<(PathBuf, Vec<Value>), String> {
     let cfg = config(root, scope, "google")?;
@@ -667,15 +710,16 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
                 };
                 println!("  {}. {source} — {status}", i + 1);
             }
-            match prompt("Select 1 (Datadog), 2 (Google Cloud), or 3 (Langfuse)", "")?.as_str() {
+            match prompt("Select source number (1–4)", "")?.as_str() {
                 "1" => "datadog".to_string(),
                 "2" => "google".to_string(),
                 "3" => "langfuse".to_string(),
+                "4" => "langsmith".to_string(),
                 _ => return Err("no source selected".into()),
             }
         }
         [source] => source.clone(),
-        _ => return Err("use aiseeu connect [datadog|google|langfuse]".into()),
+        _ => return Err("use aiseeu connect [datadog|google|langfuse|langsmith]".into()),
     };
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
@@ -731,6 +775,9 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
     if source == "langfuse" {
         return super::langfuse::print_report(root, scope);
+    }
+    if source == "langsmith" {
+        return super::langsmith::print_report(root, scope);
     }
     if source == "datadog" {
         let db = root.join("connector-datadog.sqlite");
@@ -795,7 +842,7 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
         println!(
-            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics). Other adapters remain legacy/experimental."
+            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics). Other adapters remain legacy/experimental."
         );
         return Ok(());
     }

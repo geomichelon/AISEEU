@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::Read,
-    path::{Path, PathBuf},
+    path::Path,
     time::Duration,
 };
 
@@ -193,34 +193,6 @@ pub(super) fn sync(
     Ok(())
 }
 
-fn latest(root: &Path) -> Result<PathBuf, String> {
-    let mut path = None;
-    for (i, entry) in std::fs::read_dir(root)
-        .map_err(|_| "workspace unavailable")?
-        .enumerate()
-    {
-        if i >= 10000 {
-            return Err("workspace entry limit reached".into());
-        }
-        let e = entry.map_err(|_| "workspace unavailable")?;
-        let name = e.file_name();
-        let Some(name) = name.to_str() else { continue };
-        let valid = name
-            .strip_prefix("langfuse-")
-            .and_then(|n| n.strip_suffix(".json"))
-            .and_then(|n| n.split_once('-'))
-            .is_some_and(|(a, b)| {
-                a.len() == 20
-                    && b.len() == 20
-                    && a.bytes().all(|x| x.is_ascii_digit())
-                    && b.bytes().all(|x| x.is_ascii_digit())
-            });
-        if valid && path.as_ref().is_none_or(|p: &PathBuf| e.path() > *p) {
-            path = Some(e.path());
-        }
-    }
-    path.ok_or("no Langfuse snapshot".into())
-}
 
 #[derive(Default)]
 struct Group {
@@ -337,7 +309,7 @@ fn summarize(snapshot: &Value, cfg: &Value, scope: &Scope) -> Result<Section, St
 
 pub(super) fn section(root: &Path, scope: &Scope) -> Result<Section, String> {
     let cfg = config(root, scope, "langfuse")?;
-    let value = load_json(&latest(root)?)?;
+    let value = load_json(&super::connector::latest_window_snapshot(root, "langfuse-")?)?;
     summarize(&value, &cfg, scope)
 }
 

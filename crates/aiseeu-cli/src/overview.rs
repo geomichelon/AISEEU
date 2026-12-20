@@ -301,6 +301,13 @@ pub(super) fn run(
             "Not configured or invalid. Run aiseeu connect langfuse.",
         ));
     }
+    if super::connector::config(root, scope, "langsmith").is_ok() {
+        sections.push(super::langsmith::section(root, scope).unwrap_or_else(|_| {
+            Section::status("LangSmith", "Configured; no valid saved snapshot. Run aiseeu sync langsmith.")
+        }));
+    } else {
+        sections.push(Section::status("LangSmith", "Not configured or invalid. Run aiseeu connect langsmith."));
+    }
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {
         let html = render_html(scope, &note, &sections, &finding);
