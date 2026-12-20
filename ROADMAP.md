@@ -11,6 +11,7 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Verify the OpenAI Costs/Completions Usage projection, optional GET-only extractor, Rust reconciliation and synthetic CI ([contract](docs/development/OPENAI_BILLING.md)); real authorized project staging remains separate.
 - [ ] Verify the Anthropic Usage and Cost Analytics beta projection, bounded optional GET extractor, freshness and decimal-cent validation, Rust reconciliation and synthetic CI ([contract](docs/development/ANTHROPIC_BILLING.md)); approved live staging remains separate.
 - [ ] Verify the Replicate prediction allowlist, bounded optional GET extractor, Rust performance and explicit pricing projection ([contract](docs/development/REPLICATE_PREDICTIONS.md)); validate real workload and billable units separately.
+- [ ] Verify offline Azure / Microsoft Foundry MCA ActualCost projection and reconciliation ([contract](docs/development/AZURE_MCA_BILLING.md)); validate real exports, Azure Monitor and deployment attribution separately.
 - [ ] Verify offline AWS CUR 2.0 / Bedrock billing projection and reconciliation ([contract](docs/development/AWS_CUR2_BILLING.md)); validate live Athena, CloudWatch model metrics and billing attribution separately.
 - [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
