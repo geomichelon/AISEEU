@@ -10,7 +10,7 @@ Connect your existing AI and observability tools. Inspect model usage, costs,
 latency, errors, retries and code-linked evidence in a local dashboard or your
 coding agent. Built in Rust, open source under Apache-2.0.
 
-> **Alpha.2 preview — not yet a public Homebrew release.** The latest verified implementation is in [the Community review branch](https://github.com/geomichelon/AISEEU/pull/27); all four CI workflows passed for revision `266d31a6dfe71ae318c4772a65f7e59a12e10d9a`. The main branch does not yet contain the complete candidate. Real provider authorization and public release approval are still pending.
+> **Alpha.2 preview — not yet a public Homebrew release.** The implementation is in [the Community review branch](https://github.com/geomichelon/AISEEU/pull/27). Use the verified build that includes the native `example run` command; earlier alpha.2 builds do not include it. The main branch does not yet contain the complete candidate. Real provider authorization and public release approval are still pending.
 
 ## Install AISeeU
 
@@ -31,8 +31,7 @@ will be required for the prebuilt binary and offline examples. Git is required f
 
 ### Try the verified prebuilt preview now
 
-Open the [successful distribution run](https://github.com/geomichelon/AISEEU/actions/runs/50595744797)
-while signed into GitHub. Download **aiseeu-candidate-aarch64-apple-darwin** (macOS
+Open the latest successful [distribution run for the Community review branch](https://github.com/geomichelon/AISEEU/actions/workflows/distribution.yml?query=branch%3Afeat%2Fconnector-builder) containing the native example command while signed into GitHub. Download **aiseeu-candidate-aarch64-apple-darwin** (macOS
 15+, Apple Silicon) or **aiseeu-candidate-x86_64-unknown-linux-gnu** (Ubuntu 22.04 x86-64).
 These are unsigned, temporary CI artifacts, not a release. They expire after seven days;
 if unavailable, use a matching verified newer run or wait for the release.
@@ -54,28 +53,40 @@ including the license/notices. Only use the trusted CI run; this checksum is not
 publisher signature. A [temporary Homebrew tap walkthrough](https://github.com/geomichelon/AISEEU/blob/feat/connector-builder/docs/development/HOMEBREW.md)
 is also available for maintainers. No source build is required for the prebuilt preview.
 
-## Try two complete example projects
+## Try two example projects — no scripts or downloads required
 
-Install AISeeU once, then download either ZIP. Each contains its own README,
-application source and a small starter script. Extract the archive outside any existing
-Git repository. Open Terminal inside the extracted project folder and run:
+Install AISeeU once. In Terminal, from a folder outside existing Git projects:
 
 ```sh
-sh start.sh
+aiseeu examples
+aiseeu example run northstar-helpdesk
+cd northstar-helpdesk
 aiseeu dashboard
 ```
 
-| Project | What you can test | Download |
-| --- | --- | --- |
-| **Northstar Helpdesk** | Go code discovery, retry and timeout evidence, local cost estimates, reports, dashboard and MCP | [Download ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [File page](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip) |
-| **Northstar Cloud Metrics** | Custom Connector Builder, Cloudflare reference, model-level costs and metrics, dashboard and MCP | [Download ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [File page](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip) |
+Or choose `northstar-cloud-metrics` instead. The native Rust CLI creates an
+independent Git project, initializes AISeeU, loads fictional evidence and
+generates the dashboard. It does not execute application code, download any
+files, use credentials or contact providers. Git is required; Bash, Python,
+SQL, Go and Node.js are not. Existing projects are never overwritten.
 
-If the direct download is blocked, open the file page and click **Download raw file**.
-These are real ZIP archives, not links to directories. Both examples are fully synthetic:
-no cloud account, provider credentials, real model requests, Go or Node.js compiler required.
-The starter scripts initialize an isolated Git baseline and populate fictional evidence;
-they refuse to overwrite an existing workspace. Review them before running.
-Do **not** run provider sync on the fictional Cloud Metrics lab.
+| Project | What you can test | Optional ZIP |
+| --- | --- | --- |
+| **Northstar Helpdesk** | Go code discovery, retries, timeout evidence, estimated costs, reports, dashboard and MCP | [Download ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-helpdesk.zip) · [File page](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-helpdesk.zip) |
+| **Northstar Cloud Metrics** | Connector Builder, Cloudflare reference, model-level costs/metrics, dashboard and MCP | [Download ZIP](https://raw.githubusercontent.com/geomichelon/AISEEU/main/downloads/northstar-cloud-metrics.zip) · [File page](https://github.com/geomichelon/AISEEU/blob/main/downloads/northstar-cloud-metrics.zip) |
+
+To use a ZIP instead, extract into a fresh folder outside existing Git projects,
+open Terminal inside it and run:
+
+```sh
+aiseeu example run northstar-helpdesk --here
+aiseeu dashboard
+```
+
+Use `northstar-cloud-metrics` for the second ZIP. The extracted files must match
+the installed build; if they do not, use a matching ZIP or the embedded example.
+If the direct download is blocked, open the GitHub file page and click **Download raw file**.
+The evidence is entirely synthetic and provider sync is blocked during the lab.
 
 ## Use AISeeU with your own project
 
@@ -101,6 +112,8 @@ estimates and reported charges separate.
 
 | Capability | Command |
 | --- | --- |
+| List example projects | `aiseeu examples` |
+| Initialize a runnable offline example | `aiseeu example run northstar-helpdesk` |
 | Built-in offline cost/retry demo | `aiseeu demo` |
 | Discover an existing project | `aiseeu discover` |
 | Preview instrumentation (no code changes) | `aiseeu instrument --preview` |
