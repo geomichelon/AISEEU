@@ -1,196 +1,118 @@
 <p align="center">
-  <img src="docs/assets/aiseeu-banner.svg" alt="AISeeU — local-first engineering intelligence connecting model telemetry, architecture, cost and evidence" width="100%">
+  <img src="docs/assets/aiseeu-banner.svg" alt="AISeeU — local-first AI and software engineering intelligence" width="100%">
 </p>
 
 # AISeeU
 
 **AI & Software Engineering Intelligence**
 
-Understand how your AI applications perform, what they cost, where they fail,
-and what to change — using evidence from runtime and source code.
+Understand what your AI applications cost, where they fail, how they perform
+and what to improve — using evidence from your runtime and source code.
 
-AISeeU Community is an Apache-2.0, local-first project built around a Rust core.
-It is an independent evidence integration and engineering intelligence layer,
-not an inference gateway, model proxy or mandatory replacement for your existing
-observability platform.
+Apache-2.0 · Local-first · Rust · OpenTelemetry · MCP
 
-> **Development preview:** the default branch contains documentation and examples.
-> The [alpha.2 review candidate](https://github.com/geomichelon/AISEEU/tree/513e3d52813903ea4376c6326cf43088d37e6e47)
-> has passed four PR CI workflows. Its implementation is still in stacked
-> review branches. This is not a new public binary, production observability
-> platform, or stable SDK. Real authenticated coding-agent sessions and
-> real staging/provider validations remain separate gates.
+> **Development preview.** The public Homebrew release is pending. The
+> implementation is under review in stacked branches, including the [native connector candidate](https://github.com/geomichelon/AISEEU/tree/feat/native-connector-management). Do not assume that a
+> published binary contains the native connector commands below.
 
-[Start here: user tutorial](docs/USAGE_TUTORIAL.md) · [Architecture](docs/architecture/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [License](LICENSE)
+[Quick start](docs/USAGE_TUTORIAL.md) · [Architecture](docs/architecture/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Advanced technical guide](docs/ADVANCED_USAGE.md)
 
-## Get started
+## Install and try
 
-### Install from reviewed source
-
-On a supported evaluation host (macOS 15+ Apple Silicon or Ubuntu 22.04 x86-64)
-with Rustup, the native build tools and Git:
+Once the compatible public Homebrew release and formula are published:
 
 ```sh
-git clone https://github.com/geomichelon/AISEEU.git aiseeu-preview
-cd aiseeu-preview
-git checkout --detach 513e3d52813903ea4376c6326cf43088d37e6e47
-cargo build --release --locked -p aiseeu-cli
-export PATH="$PWD/target/release:$PATH"
-aiseeu --version
+brew install geomichelon/tap/aiseeu
 aiseeu demo
 ```
 
-Expected version: `aiseeu 0.1.0-alpha.2`. The demo is synthetic and does not
-call models or need credentials.
+Homebrew installs the native executable. No Python or Rust installation is
+needed for the native runtime. For evaluation before the release, see
+[review candidate installation](docs/USAGE_TUTORIAL.md#1-install).
 
-The intended public installation is `brew install geomichelon/tap/aiseeu`
-once a compatible release and formula are published. Check
-[GitHub Releases](https://github.com/geomichelon/AISEEU/releases) and
-[Homebrew tap](https://github.com/geomichelon/homebrew-tap) first.
-Do not assume an older binary contains candidate features. See
-[installation and verification](docs/USAGE_TUTORIAL.md#1-install-once).
+## Use your own application
 
-### Download examples
-
-| Example | What you will learn | Download |
-|---|---|---|
-| Northstar Helpdesk | Go retry and cost correlation, synthetic OTLP, SQLite, reports, MCP | [ZIP](downloads/northstar-helpdesk.zip?raw=true) · [Source](examples/northstar-helpdesk/) |
-| Northstar Cloud Metrics | AWS CloudWatch and Azure Monitor aggregate metrics, coverage, known vs unknown values | [ZIP](downloads/northstar-cloud-metrics.zip?raw=true) · [Source](examples/northstar-cloud-metrics/) |
-
-Unzip a pack and follow its README. Both are fictional, credential-free labs
-using invented data. No actual provider charge, customer log, or savings claim
-is implied. The example packs are Apache-2.0 source and fixtures, not binaries.
-
-### Adopt in an existing or new project
-
-From a trusted committed Git repository, after installing the candidate:
+In a trusted Git repository:
 
 ```sh
+aiseeu init
 aiseeu discover
-aiseeu instrument --preview
-aiseeu onboard --project myapp-staging
 ```
 
-Review first; explicitly apply to create the private workspace:
+AISeeU creates a private local workspace and inspects committed source.
+It does not automatically modify your application.
+
+## Connect your sources — native candidate
+
+Datadog:
 
 ```sh
-aiseeu onboard --project myapp-staging --apply
-aiseeu doctor
+aiseeu connector add datadog
+aiseeu connector test datadog
+aiseeu sync datadog
+aiseeu connector report datadog
 ```
 
-Then select a supported callsite if needed, supply an approved price catalog,
-and collect sanitized staging telemetry. Follow the
-[complete tutorial](docs/USAGE_TUTORIAL.md#3-use-aiseeu-with-your-existing-application)
-before analysis. AISeeU does not reconstruct historical usage from code or
-automatically instrument your application.
+Google Cloud:
 
-Once configured, preview local MCP registration with
-`aiseeu integrate claude` or `aiseeu integrate codex`, and apply only after
-reviewing the plan. The current read-only MCP exposes six scoped tools for
-health, findings, reports and evidence. New cross-connector intelligence is
-planned.
-
-## What the candidate can do
-
-| Capability | Review candidate scope |
-|---|---|
-| Project discovery and onboarding | Committed-source hints, private revision-pinned configuration |
-| Assisted instrumentation | Bounded multilingual previews, owner-approved patch workflow |
-| Runtime evidence | Loopback OTLP/HTTP protobuf receiver, SQLite, explicit attempt IDs |
-| Source/cost correlation | Narrow Go retry/timeout rule and marked source-cost reports |
-| Reports | Known estimate coverage, errors/retries, code evidence, validation plans |
-| MCP | Read-only stdio for Codex and Claude Code; authenticated model acceptance separate |
-| Datadog / Langfuse | Optional bounded authorized import; independent source stores |
-| LangChain / LangGraph / LangSmith / LiteLLM | Existing OTLP path and reviewed offline adapters |
-| Billing | Reviewed BigQuery, OpenAI, Anthropic, AWS CUR and Azure MCA aggregates |
-| Replicate | Reviewed prediction lifecycle/timing and pricing estimates |
-| Promptfoo / Phoenix | Reviewed evaluation grids and OpenInference spans/annotations |
-| CloudWatch / Azure Monitor | Reviewed aggregate operational metrics, explicit missing buckets |
-
-See the [connector tutorial](docs/USAGE_TUTORIAL.md#6-explore-additional-integrations)
-for individual contracts and restrictions. Experimental connectors are not
-unrestricted live APIs and do not imply production validation. Actual
-invoice finality, broad automated architecture/complexity analysis and
-cross-source MCP recommendations are not established.
-
-## One end-to-end finding first
-
-AISeeU correlates explicit attempts, known catalog estimates and a supported
-callsite in the exact committed source revision. For example, the Northstar
-Helpdesk lab produces two unique synthetic attempts, one timeout-related retry,
-a known estimate of USD 0.200004 and a retry estimate of USD 0.100002.
-Actual charges and verified savings are unknown. The recommended next step is
-a controlled comparison of equivalent workloads with quality, success, latency,
-estimate and coverage guardrails.
-
-## Architecture
-
-```mermaid
-flowchart TD
-    A[Customer application] --> P[Customer model provider]
-    A --> T[Existing OTLP exporter]
-    T --> S[(Scoped local SQLite)]
-    X[Reviewed external exports] --> R[Source adapters]
-    R --> E[Separate evidence and aggregate reports]
-    S --> C[Evidence correlation]
-    G[Committed source and revision] --> C
-    B[Reviewed price catalog] --> C
-    C --> Q[CLI reports and read-only MCP]
-    Q --> M[Codex / Claude Code]
-    Q -. planned .-> D[Local web dashboard]
-    E -. planned MCP Intelligence .-> Q
-    D -. optional future .-> O[Okovia Cloud]
+```sh
+aiseeu connector add google
+aiseeu connector test google
+aiseeu sync google
+aiseeu connector report google
 ```
 
-Rust, Clean Architecture, local SQLite, OTLP-first ingestion and deterministic
-evidence remain the foundation. Separate sources are not silently merged
-or double counted. Model inference stays on the customer's existing path.
-See the [architecture RFC](docs/architecture/ARCHITECTURE.md) and
-[roadmap](ROADMAP.md) for the planned scope.
+The setup wizard collects non-secret configuration; credentials are supplied
+through the user's approved environment/authentication workflow. Google
+executes a built-in parameterized billing query against an approved view.
+No manual SQL or Python scripts are necessary for these two native connectors.
+Live provider validation and public distribution remain independent gates.
 
-## Product editions — direction, not released features
+See the [quick start](docs/USAGE_TUTORIAL.md) for exact setup.
+Other experimental connectors will migrate to this common native interface
+incrementally. The [advanced guide](docs/ADVANCED_USAGE.md) documents their
+existing workflows.
 
-| | Community (open source) | Pro (planned, commercial local edition) | Okovia Cloud (planned) |
-|---|---|---|---|
-| Goal | Understand one project's evidence | Optimize continuously across projects | Govern an organization's AI ecosystem |
-| CLI / runtime / MCP | Local open core | Open core + advanced modules | Organization-scoped capabilities |
-| Web dashboard | Planned open-source local single-project view | Planned multi-project dashboard and comparisons | Planned shared cloud views |
-| Analysis | Foundational reports and evidence | Advanced architecture/complexity hypotheses, profiling, simulations and benchmarks | Governance and organization-wide analytics |
-| Automation | Human-reviewed recommendations | Advanced CI gates and approval-gated agent workflows | Organization policies, audit and collaboration |
-| AI access | Customer's provider or local hardware | Customer's provider or local hardware | Customer-controlled integration |
+## What AISeeU analyzes
 
-The proposed Community dashboard is open source under Apache-2.0, designed
-around **one selected local project at a time**. Users may still configure
-multiple independent repositories with the free CLI/MCP and switch between
-them; no cloud signup, license server or persistent project quota is required.
-Pro is intended to add integrated multi-project views, cross-project history,
-alerts, richer analysis and controlled automation. The Community source may
-be modified or forked under its license; its UI scope is a product design,
-not a restriction on legal use. Neither the dashboard nor the commercial
-editions is implemented by this documentation update.
+- Model costs, usage, latency, failures and confirmed retries.
+- Revision-linked code evidence and measurable validation plans.
+- Reviewed billing exports and evaluation evidence, preserving unknowns.
+- Optional observability sources including Datadog and Langfuse.
+- Codex and Claude Code through read-only MCP, without becoming an inference gateway.
 
-[Okovia](https://okovia.com/) remains an optional future offering, not a
-prerequisite for Community.
+The review candidate has adapters for OpenTelemetry, Google Cloud, OpenAI,
+Anthropic, Replicate, Datadog, Langfuse, LangChain/LangGraph, LangSmith,
+LiteLLM, AWS, Azure, Promptfoo and Phoenix. Availability and maturity differ:
+only Datadog and Google are in this new native management slice; legacy
+adapters remain experimental. Native MCP connector aggregation is planned.
 
-## Privacy and trust
+## Examples
 
-- Local-first, no mandatory cloud export.
-- No prompts, responses, images or secrets by default.
-- Evidence records scope, source, revision and limitations; unknown is not zero.
-- Existing observability accounts are optional and customer-funded. Paid model
-  evaluations require explicit approval and budget. Agent clients may process
-  approved evidence under their own account terms.
-- No automatic source edits, arbitrary shell, paid actions or unapproved
-  deployment through the read-only MCP.
+Start with `aiseeu demo` — synthetic evidence with no credentials or network.
+Optional [Northstar Helpdesk](downloads/northstar-helpdesk.zip?raw=true)
+and [Northstar Cloud Metrics](downloads/northstar-cloud-metrics.zip?raw=true)
+archives are advanced source-level development labs, not required for normal use.
 
-## Contribute
+## Editions (product direction)
 
-Open a [GitHub issue](https://github.com/geomichelon/AISEEU/issues) with
-reproducible synthetic cases, feature ideas or architecture feedback. Do not
-include private source, credentials or unredacted telemetry.
+| Community | Pro (planned) | Okovia Cloud (planned) |
+|---|---|---|
+| Apache-2.0 local CLI/MCP and evidence | Advanced local optimization and automation | Organizational governance and collaboration |
+| Planned local dashboard, one selected project at a time | Multi-project views, history and alerts | Shared cloud views |
 
-AISeeU Community is licensed under the [Apache License 2.0](LICENSE).
-Separate future commercial modules are not included unless explicitly
-released under that license.
+The free CLI and MCP can still be used independently in multiple repositories.
+The local dashboard remains planned. Pro and Okovia are not prerequisites.
+Community does not require an AISeeU cloud account.
+
+## Privacy
+
+The native connector path uses customer-owned credentials and approved
+read-only queries. No default prompt/response retention, no source upload,
+no inferred costs from missing usage, no automatic paid model calls.
+External services may incur their own usage/query costs.
+
+[Contribute or report issues](https://github.com/geomichelon/AISEEU/issues) ·
+[Apache License 2.0](LICENSE)
 
 **Observe. Correlate. Improve. Verify.**
