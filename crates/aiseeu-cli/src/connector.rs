@@ -243,7 +243,9 @@ fn request(
     headers: &[(&str, String)],
     body: &Value,
 ) -> Result<Value, String> {
+    let tls = native_tls::TlsConnector::new().map_err(|_| "system TLS unavailable")?;
     let agent = ureq::AgentBuilder::new()
+        .tls_connector(std::sync::Arc::new(tls))
         .redirects(0)
         .timeout(Duration::from_secs(30))
         .build();
