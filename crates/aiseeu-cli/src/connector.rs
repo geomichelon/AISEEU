@@ -156,7 +156,7 @@ fn load_json(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&bytes).map_err(|_| "invalid JSON".into())
 }
 
-fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
+pub(super) fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
     let path = config_path(root, source)?;
     let v = load_json(&path).map_err(|_| {
         format!("connector not configured or invalid; run aiseeu connector add {source}")
@@ -590,34 +590,8 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
     Ok(())
 }
 
-fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
-    let cfg = config(root, scope, source)?;
-    if source == "datadog" {
-        let db = root.join("connector-datadog.sqlite");
-        super::onboarding::regular(&db)?;
-        let store = SqliteStore::open_read_only(&db, scope.clone(), 10000)
-            .map_err(|_| "connector database unavailable")?;
-        let events = store
-            .load_runtime(scope)
-            .map_err(|_| "connector snapshot rejected")?;
-        println!(
-            "Datadog observed attempts: {} (not proof of complete telemetry)",
-            events.len()
-        );
-        let catalog = root.join("pricing.catalog");
-        if catalog.is_file() {
-            super::onboarding::regular(&catalog)?;
-            super::estimate(
-                &scope.project,
-                &scope.revision,
-                db.to_str().ok_or("invalid path")?,
-                catalog.to_str().ok_or("invalid path")?,
-            )?;
-        } else {
-            println!("Cost estimates unknown; supply a reviewed price catalog when available.");
-        }
-        return Ok(());
-    }
+pub(super) fn latest_google(root: &Path, scope: &Scope) -> Result<(PathBuf, Vec<Value>), String> {
+    let cfg = config(root, scope, "google")?;
     let mut latest = None::<PathBuf>;
     for (index, entry) in std::fs::read_dir(root)
         .map_err(|_| "workspace unavailable")?
@@ -658,7 +632,114 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     {
         return Err("billing snapshot scope mismatch".into());
     }
-    google_report(rows)?;
+    if rows.is_empty() || rows.len() > 10000 {
+        return Err("invalid billing snapshot row count".into());
+    }
+    Ok((snapshot, rows.to_vec()))
+}
+
+pub(super) fn connect(args: &[String]) -> Result<(), String> {
+    let (root, scope) = super::onboarding::connector_workspace()?;
+    let source = match args {
+        [] => {
+            println!("Connect a source (no external request yet):");
+            for (i, source) in SOURCES.iter().enumerate() {
+                let status = if config(&root, &scope, source).is_ok() {
+                    "configured"
+                } else {
+                    "not configured"
+                };
+                println!("  {}. {source} — {status}", i + 1);
+            }
+            match prompt("Select 1 (Datadog) or 2 (Google Cloud)", "")?.as_str() {
+                "1" => "datadog".to_string(),
+                "2" => "google".to_string(),
+                _ => return Err("no source selected".into()),
+            }
+        }
+        [source] => source.clone(),
+        _ => return Err("use aiseeu connect [datadog|google]".into()),
+    };
+    if config(&root, &scope, &source).is_err() {
+        add(&root, &scope, &source)?;
+    }
+    match headers(&source) {
+        Ok(_) => println!("Credentials present; run aiseeu sync to validate provider access."),
+        Err(message) => println!("Next: {message}. Then run aiseeu sync."),
+    }
+    Ok(())
+}
+
+fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
+    let mut configured = Vec::new();
+    for source in SOURCES {
+        let file = config_path(root, source)?;
+        if std::fs::symlink_metadata(file).is_ok() {
+            let cfg = config(root, scope, source)?;
+            headers(source)?;
+            if source == "google" {
+                println!(
+                    "Google Cloud query may incur charges; maximum bytes billed: {}",
+                    cfg["maximum_bytes_billed"]
+                );
+            }
+            configured.push(source);
+        }
+    }
+    if configured.is_empty() {
+        return Err("no sources configured; run aiseeu connect".into());
+    }
+    println!("Sync previous hour from: {}", configured.join(", "));
+    if configured.contains(&"google")
+        && !yes
+        && prompt("Authorize the Google billing query? Type yes", "no")? != "yes"
+    {
+        return Err("sync cancelled; no provider contacted".into());
+    }
+    let mut failures = 0;
+    for source in configured {
+        if let Err(error) = sync(root, scope, source, 1) {
+            eprintln!("{source}: {error}");
+            failures += 1;
+        }
+    }
+    if failures > 0 {
+        return Err("sync incomplete; successful sources remain saved; run aiseeu analyze".into());
+    }
+    println!("Sync complete. Run aiseeu analyze or aiseeu dashboard.");
+    Ok(())
+}
+
+fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
+    let cfg = config(root, scope, source)?;
+    if source == "datadog" {
+        let db = root.join("connector-datadog.sqlite");
+        super::onboarding::regular(&db)?;
+        let store = SqliteStore::open_read_only(&db, scope.clone(), 10000)
+            .map_err(|_| "connector database unavailable")?;
+        let events = store
+            .load_runtime(scope)
+            .map_err(|_| "connector snapshot rejected")?;
+        println!(
+            "Datadog observed attempts: {} (not proof of complete telemetry)",
+            events.len()
+        );
+        let catalog = root.join("pricing.catalog");
+        if catalog.is_file() {
+            super::onboarding::regular(&catalog)?;
+            super::estimate(
+                &scope.project,
+                &scope.revision,
+                db.to_str().ok_or("invalid path")?,
+                catalog.to_str().ok_or("invalid path")?,
+            )?;
+        } else {
+            println!("Cost estimates unknown; supply a reviewed price catalog when available.");
+        }
+        return Ok(());
+    }
+    let (snapshot, rows) = latest_google(root, scope)?;
+    google_report(&rows)?;
     let catalog = root.join("pricing.catalog");
     let runtime = root.join("telemetry.sqlite");
     if catalog.is_file() && runtime.is_file() {
@@ -713,14 +794,11 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             println!("Configuration and local credential presence verified. Network not contacted; sync validates provider access.");
             Ok(())
         }
-        [a,source] if a == "sync" => sync(&root,&scope,source,1),
+        [a,source] if a == "sync" && source != "--yes" => sync(&root,&scope,source,1),
         [a,source,flag,hours] if a == "sync" && flag == "--hours" => sync(&root,&scope,source,hours.parse().map_err(|_|"invalid hours")?),
         [a,source] if a == "report" => report(&root,&scope,source),
-        [a] if a == "sync" => {
-            let configured: Vec<_> = SOURCES.into_iter().filter(|s| config(&root,&scope,s).is_ok()).collect();
-            if let [source] = configured.as_slice() { sync(&root,&scope,source,1) }
-            else { Err("choose an explicit connector: aiseeu sync datadog|google".into()) }
-        }
+        [a] if a == "sync" => sync_all(&root, &scope, false),
+        [a, flag] if a == "sync" && flag == "--yes" => sync_all(&root, &scope, true),
         _ => Err("use connector list|status|add SOURCE|test SOURCE|sync SOURCE [--hours N]|report SOURCE".into()),
     }
 }

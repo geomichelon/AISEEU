@@ -261,6 +261,15 @@ pub fn summarize(
     scope: &Scope,
     events: &[RuntimeEvidence],
 ) -> Result<CostReport, EvidenceError> {
+    summarize_optional(Some(catalog), scope, events)
+}
+
+/// The same validated attempt and retry accounting, even before prices are configured.
+pub fn summarize_optional(
+    catalog: Option<&Catalog>,
+    scope: &Scope,
+    events: &[RuntimeEvidence],
+) -> Result<CostReport, EvidenceError> {
     scope.validate()?;
     if events.len() > super::MAX_OBSERVATIONS {
         return Err(EvidenceError::Invalid("observation limit"));
@@ -316,7 +325,10 @@ pub fn summarize(
                     && p.started_ms < o.started_ms
                     && p.started_ms + p.duration_ms <= o.started_ms
             });
-        let estimate = catalog.estimate(event)?;
+        let estimate = match catalog {
+            Some(catalog) => catalog.estimate(event)?,
+            None => Estimate::Unknown(UnknownReason::MissingPrice),
+        };
         let group = Group {
             provider: event.provider.clone(),
             model: event.requested_model.clone(),

@@ -65,7 +65,31 @@ def main():
         (ws / "pricing.catalog").write_bytes((source / "examples/pricing/synthetic.catalog").read_bytes())
         run_receiver(ws / "telemetry.sqlite", revision=revision, retry_pair=True)
         assert "READY" in run("doctor").stdout
-        assert "Retry-cost" in run("analyze").stdout or "Finding" in run("analyze").stdout
+        overview = run("analyze").stdout
+        assert "Retry-cost" in overview or "Finding" in overview
+        assert "2 observed attempts" in overview
+        assert "USD 0.200004" in overview
+        # The user never edits JSON. This fixture is a contributor-only saved provider response.
+        run("connect", "google", input="query-project\nfixture\nquery-project.billing.approved\nUS\nfixture-service\n10000000\n")
+        row = dict(schema="aiseeu-bigquery-billing-v1", cloud_project="fixture",
+                   service="fixture-service", sku="fixture-sku", currency="USD",
+                   start_ms="1000", end_ms="3000", snapshot_ms="4000",
+                   before_credits_micros="250000", credits_micros="-10000", source_rows="2")
+        (ws / "google-billing-00000000000000001000-00000000000000003000.json").write_text(json.dumps([row]))
+        overview = run("analyze").stdout
+        assert "Net: 0.240000" in overview
+        assert "USD 0.200004" in overview
+        assert "0.440004" not in overview
+        assert "No cross-source totals" in overview
+        run("dashboard", "--no-open")
+        dashboards = list(ws.glob("dashboard-*.html"))
+        assert len(dashboards) == 1
+        page = dashboards[0].read_text()
+        assert "0.240000" in page and "0.200004" in page
+        assert "0.440004" not in page
+        assert "default-src 'none'" in page
+        if os.name == "posix":
+            assert dashboards[0].stat().st_mode & 0o077 == 0
         raw = run("report", "--format", "json").stdout
         report = json.loads(raw)
         assert report["finding"]["known_cost_usd_micros"] == "200004"
