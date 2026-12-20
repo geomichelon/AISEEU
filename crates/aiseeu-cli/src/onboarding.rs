@@ -660,9 +660,10 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         ),
         [a] if a == "analyze" => Some(
             current()
-                .and_then(|p| p.report())
-                .map(|r| print!("{}", r.markdown())),
+                .and_then(|p| super::overview::run(&p.workspace(), &p.scope, p.report().ok(), false, false)),
         ),
+        [a] if a == "dashboard" => Some(current().and_then(|p| super::overview::run(&p.workspace(), &p.scope, p.report().ok(), true, true))),
+        [a, flag] if a == "dashboard" && flag == "--no-open" => Some(current().and_then(|p| super::overview::run(&p.workspace(), &p.scope, p.report().ok(), true, false))),
         [a, flag, fmt]
             if a == "report"
                 && flag == "--format"

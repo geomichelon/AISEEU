@@ -42,6 +42,7 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
         .args(args)
         .env("DD_API_KEY", "synthetic-test-key")
         .env("DD_APP_KEY", "synthetic-test-app-key")
+        .env("AISEEU_GOOGLE_ACCESS_TOKEN", "synthetic-token")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -74,7 +75,7 @@ fn wizard_is_private_local_and_revision_pinned() {
             .status
             .success()
     );
-    let added = cli(&root.0, &["connector", "add", "datadog"], "us\nstaging\n");
+    let added = cli(&root.0, &["connect"], "1\nus\nstaging\n");
     assert!(
         added.status.success(),
         "{}",
@@ -104,7 +105,25 @@ fn wizard_is_private_local_and_revision_pinned() {
         "{}",
         String::from_utf8_lossy(&google.stderr)
     );
-    assert!(!cli(&root.0, &["sync"], "").status.success()); // no implicit multi-provider query
+    assert!(!cli(&root.0, &["sync"], "").status.success()); // Google confirmation missing; no provider requests
+    let analysis = cli(&root.0, &["analyze"], "");
+    assert!(analysis.status.success());
+    let output = String::from_utf8_lossy(&analysis.stdout);
+    assert!(output.contains("No cross-source totals"));
+    assert!(output.contains("Datadog"));
+    assert!(output.contains("Google Cloud billing"));
+    assert!(output.contains("No stored attempts"));
+    let dashboard = cli(&root.0, &["dashboard", "--no-open"], "");
+    assert!(dashboard.status.success());
+    let html = fs::read_dir(root.0.join(".aiseeu")).unwrap()
+        .filter_map(Result::ok)
+        .find(|e| e.file_name().to_string_lossy().starts_with("dashboard-"))
+        .unwrap().path();
+    let page = fs::read_to_string(html).unwrap();
+    assert!(page.contains("Google Cloud billing"));
+    assert!(page.contains("default-src 'none'"));
+    assert!(!page.contains("synthetic-test-key"));
+    assert!(!cli(&root.0, &["sync"], "no\n").status.success());
     git(&root.0, &["commit", "--allow-empty", "-qm", "new revision"]);
     assert!(!cli(&root.0, &["connector", "status"], "").status.success());
 }
