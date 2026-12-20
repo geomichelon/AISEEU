@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, io::Read};
 
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
-fn valid_resource(resource: &str) -> bool {
+pub(super) fn valid_resource(resource: &str) -> bool {
     let parts: Vec<_> = resource.split('/').collect();
     parts.len() == 9
         && parts[0].is_empty()

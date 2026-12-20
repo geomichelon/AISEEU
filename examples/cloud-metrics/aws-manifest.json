@@ -1,0 +1,11 @@
+{
+  "schema": "aiseeu-cloud-metrics-manifest-v1",
+  "project": "pilot",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "start": "2026-01-01T00:00:00Z",
+  "end": "2026-01-01T00:02:00Z",
+  "source": "aws",
+  "account": "123456789012",
+  "region": "us-east-1",
+  "target": "fixture-model"
+}
