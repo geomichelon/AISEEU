@@ -11,7 +11,8 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Verify the OpenAI Costs/Completions Usage projection, optional GET-only extractor, Rust reconciliation and synthetic CI ([contract](docs/development/OPENAI_BILLING.md)); real authorized project staging remains separate.
 - [ ] Verify the Anthropic Usage and Cost Analytics beta projection, bounded optional GET extractor, freshness and decimal-cent validation, Rust reconciliation and synthetic CI ([contract](docs/development/ANTHROPIC_BILLING.md)); approved live staging remains separate.
 - [ ] Verify the Replicate prediction allowlist, bounded optional GET extractor, Rust performance and explicit pricing projection ([contract](docs/development/REPLICATE_PREDICTIONS.md)); validate real workload and billable units separately.
-- [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP; next AWS CUR/Bedrock. Keep billed amounts separate from estimated per-attempt attribution.
+- [ ] Verify offline AWS CUR 2.0 / Bedrock billing projection and reconciliation ([contract](docs/development/AWS_CUR2_BILLING.md)); validate live Athena, CloudWatch model metrics and billing attribution separately.
+- [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
 
 ## Integrated alpha.2 candidate
@@ -186,4 +187,3 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
-

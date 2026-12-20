@@ -72,6 +72,9 @@ fn parse_row(value: &Value) -> Result<BillingRow, String> {
 }
 
 pub fn dispatch(args: &[String]) -> Result<(), String> {
+    if args.first().map(String::as_str) == Some("reconcile-aws") {
+        return super::aws_billing::dispatch(&args[1..]);
+    }
     if args.first().map(String::as_str) == Some("estimate-replicate") {
         return super::replicate_billing::dispatch(&args[1..]);
     }
