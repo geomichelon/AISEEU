@@ -134,6 +134,9 @@ jobs:
           cd candidate
           sha256sum -c *.tar.gz.sha256
           archive=$(find . -maxdepth 1 -name '*.tar.gz' -type f)
+          # actions/attest rejects relative path components such as './'.
+          archive=${archive#./}
+          test -f "$archive"
           mkdir unpacked
           tar -xzf "$archive" -C unpacked
           binary=$(find unpacked -type f -name aiseeu)
