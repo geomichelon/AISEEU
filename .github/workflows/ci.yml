@@ -1,0 +1,66 @@
+name: Rust foundation CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check pinned Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+      - name: Compile
+        run: cargo check --workspace --all-targets --locked
+      - name: Test
+        run: cargo test --workspace --locked
+      - name: Demonstrate offline fixture
+        run: cargo run --locked -p aiseeu-cli -- demo
+      - name: Loopback receiver smoke test
+        run: python3 tests/smoke_otlp.py
+      - name: Golden Go correlation, reports and MCP smoke test
+        run: python3 tests/smoke_code.py
+      - name: Existing-project onboarding smoke
+        run: python3 tests/smoke_onboarding.py
+      - name: Marked multilingual source-cost smoke
+        run: python3 tests/smoke_source_cost.py
+      - name: External telemetry import smoke
+        run: python3 tests/smoke_external_import.py
+      - name: BigQuery aggregate billing reconciliation smoke
+        run: python3 tests/smoke_billing.py
+      - name: OpenAI billing projection and reconciliation smoke
+        run: python3 tests/smoke_openai_billing.py
+      - name: Anthropic Analytics billing projection and reconciliation smoke
+        run: python3 tests/smoke_anthropic_billing.py
+      - name: Replicate prediction projection and pricing smoke
+        run: python3 tests/smoke_replicate.py
+      - name: AWS CUR 2.0 billing projection and reconciliation smoke
+        run: python3 tests/smoke_aws_billing.py
+      - name: Azure MCA ActualCost projection and reconciliation smoke
+        run: python3 tests/smoke_azure_billing.py
+      - name: Promptfoo quality evaluation projection and comparison smoke
+        run: python3 tests/smoke_promptfoo.py
+      - name: Phoenix OpenInference trace and annotation evidence smoke
+        run: python3 tests/smoke_phoenix.py
+      - name: AWS and Azure operational metrics smoke
+        run: python3 tests/smoke_cloud_metrics.py
+      - name: Owner-approved patch smoke
+        run: python3 tests/smoke_approved_patch.py
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Formatting
+        if: always()
+        run: cargo fmt --all -- --check
+
