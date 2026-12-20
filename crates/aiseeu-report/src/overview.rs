@@ -13,7 +13,12 @@ pub struct Section {
 
 impl Section {
     pub fn status(title: &str, detail: &str) -> Self {
-        Self { title: title.into(), detail: detail.into(), headers: vec![], rows: vec![] }
+        Self {
+            title: title.into(),
+            detail: detail.into(),
+            headers: vec![],
+            rows: vec![],
+        }
     }
 }
 
@@ -24,12 +29,21 @@ pub struct Source {
 }
 
 impl Source {
-    pub fn new(id: &'static str, title: &str, result: Option<Result<Section, String>>, unavailable: &str, unconfigured: &str) -> Self {
+    pub fn new(
+        id: &'static str,
+        title: &str,
+        result: Option<Result<Section, String>>,
+        unavailable: &str,
+        unconfigured: &str,
+    ) -> Self {
         let (state, section) = match result {
             Some(Ok(section)) if section.rows.is_empty() => ("empty_snapshot", section),
             Some(Ok(section)) => ("saved_snapshot", section),
             Some(Err(_)) => ("unavailable", Section::status(title, unavailable)),
-            None => ("not_configured_or_invalid", Section::status(title, unconfigured)),
+            None => (
+                "not_configured_or_invalid",
+                Section::status(title, unconfigured),
+            ),
         };
         Self { id, state, section }
     }
@@ -54,25 +68,75 @@ impl Overview {
             "sources":self.sources.iter().map(Source::summary).collect::<Vec<_>>()})
     }
 
-    pub fn page(&self, source: &str, view: &str, offset: usize, limit: usize) -> Result<Value, &'static str> {
-        let s = self.sources.iter().find(|s| s.id == source).ok_or("unknown source; use get_project_overview")?;
-        let cost = |h: &str| matches!(h, "Estimated cost" | "Cost coverage" | "Before credits" | "Credits" | "Net" | "Positive reported cost" | "LLM estimated cost");
-        let identity = |h: &str| matches!(h, "Provider" | "Model" | "Profile" | "Resolution" | "Run type" | "Price model ID" | "Currency" | "Attempts" | "Runs" | "Generations" | "SKU rows");
+    pub fn page(
+        &self,
+        source: &str,
+        view: &str,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Value, &'static str> {
+        let s = self
+            .sources
+            .iter()
+            .find(|s| s.id == source)
+            .ok_or("unknown source; use get_project_overview")?;
+        let cost = |h: &str| {
+            matches!(
+                h,
+                "Estimated cost"
+                    | "Cost coverage"
+                    | "Before credits"
+                    | "Credits"
+                    | "Net"
+                    | "Positive reported cost"
+                    | "LLM estimated cost"
+            )
+        };
+        let identity = |h: &str| {
+            matches!(
+                h,
+                "Provider"
+                    | "Model"
+                    | "Profile"
+                    | "Resolution"
+                    | "Run type"
+                    | "Price model ID"
+                    | "Currency"
+                    | "Attempts"
+                    | "Runs"
+                    | "Generations"
+                    | "SKU rows"
+            )
+        };
         let available = match view {
             "cost" => s.section.headers.iter().any(|h| cost(h)),
             "performance" => s.section.headers.iter().any(|h| h.contains("p95")),
             "models" => s.section.headers.contains(&"Model"),
             _ => true,
         };
-        let columns: Vec<_> = s.section.headers.iter().enumerate().filter(|(_,h)| match view {
-            "cost" => cost(h) || identity(h),
-            "performance" => !cost(h),
-            _ => true,
-        }).collect();
+        let columns: Vec<_> = s
+            .section
+            .headers
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| match view {
+                "cost" => cost(h) || identity(h),
+                "performance" => !cost(h),
+                _ => true,
+            })
+            .collect();
         let total = if available { s.section.rows.len() } else { 0 };
         let rows: Vec<Vec<&String>> = if available {
-            s.section.rows.iter().skip(offset).take(limit).map(|r| columns.iter().filter_map(|(i,_)| r.get(*i)).collect()).collect()
-        } else { vec![] };
+            s.section
+                .rows
+                .iter()
+                .skip(offset)
+                .take(limit)
+                .map(|r| columns.iter().filter_map(|(i, _)| r.get(*i)).collect())
+                .collect()
+        } else {
+            vec![]
+        };
         let next = offset.saturating_add(rows.len());
         Ok(json!({"schema_version":"aiseeu.source-metrics.v1",
             "scope":{"project":self.scope.project,"revision":self.scope.revision},

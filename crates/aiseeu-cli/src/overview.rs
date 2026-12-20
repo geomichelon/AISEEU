@@ -218,23 +218,69 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
         "Sources may overlap and cover different periods. No cross-source totals or automatic attribution. {pricing}"
     );
     let sources = vec![
-        Source::new("local", "Local runtime (OpenTelemetry / imported)",
-            Some(runtime(root, scope, "Local runtime (OpenTelemetry / imported)", "telemetry.sqlite", catalog.as_ref())),
-            "Snapshot unavailable or rejected. Run aiseeu doctor.", ""),
-        Source::new("datadog", "Datadog",
-            super::connector::config(root, scope, "datadog").ok().map(|_| runtime(root, scope, "Datadog", "connector-datadog.sqlite", catalog.as_ref())),
-            "Configured; no readable snapshot. Run aiseeu sync datadog.", "Not configured or invalid. Run aiseeu connect datadog."),
-        Source::new("google", "Google Cloud billing",
-            super::connector::config(root, scope, "google").ok().map(|_| billing(root, scope)),
-            "Configured; no valid saved billing snapshot. Run aiseeu sync google.", "Not configured or invalid. Run aiseeu connect google."),
-        Source::new("langfuse", "Langfuse",
-            super::connector::config(root, scope, "langfuse").ok().map(|_| super::langfuse::section(root, scope)),
-            "Configured; no valid saved snapshot. Run aiseeu sync langfuse.", "Not configured or invalid. Run aiseeu connect langfuse."),
-        Source::new("langsmith", "LangSmith",
-            super::connector::config(root, scope, "langsmith").ok().map(|_| super::langsmith::section(root, scope)),
-            "Configured; no valid saved snapshot. Run aiseeu sync langsmith.", "Not configured or invalid. Run aiseeu connect langsmith."),
+        Source::new(
+            "local",
+            "Local runtime (OpenTelemetry / imported)",
+            Some(runtime(
+                root,
+                scope,
+                "Local runtime (OpenTelemetry / imported)",
+                "telemetry.sqlite",
+                catalog.as_ref(),
+            )),
+            "Snapshot unavailable or rejected. Run aiseeu doctor.",
+            "",
+        ),
+        Source::new(
+            "datadog",
+            "Datadog",
+            super::connector::config(root, scope, "datadog")
+                .ok()
+                .map(|_| {
+                    runtime(
+                        root,
+                        scope,
+                        "Datadog",
+                        "connector-datadog.sqlite",
+                        catalog.as_ref(),
+                    )
+                }),
+            "Configured; no readable snapshot. Run aiseeu sync datadog.",
+            "Not configured or invalid. Run aiseeu connect datadog.",
+        ),
+        Source::new(
+            "google",
+            "Google Cloud billing",
+            super::connector::config(root, scope, "google")
+                .ok()
+                .map(|_| billing(root, scope)),
+            "Configured; no valid saved billing snapshot. Run aiseeu sync google.",
+            "Not configured or invalid. Run aiseeu connect google.",
+        ),
+        Source::new(
+            "langfuse",
+            "Langfuse",
+            super::connector::config(root, scope, "langfuse")
+                .ok()
+                .map(|_| super::langfuse::section(root, scope)),
+            "Configured; no valid saved snapshot. Run aiseeu sync langfuse.",
+            "Not configured or invalid. Run aiseeu connect langfuse.",
+        ),
+        Source::new(
+            "langsmith",
+            "LangSmith",
+            super::connector::config(root, scope, "langsmith")
+                .ok()
+                .map(|_| super::langsmith::section(root, scope)),
+            "Configured; no valid saved snapshot. Run aiseeu sync langsmith.",
+            "Not configured or invalid. Run aiseeu connect langsmith.",
+        ),
     ];
-    Overview { scope: scope.clone(), note, sources }
+    Overview {
+        scope: scope.clone(),
+        note,
+        sources,
+    }
 }
 
 pub(super) fn run(

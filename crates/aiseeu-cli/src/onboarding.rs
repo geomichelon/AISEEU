@@ -707,8 +707,13 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
 fn serve(project: &Project) -> Result<(), String> {
     let overview = super::overview::collect(&project.workspace(), &project.scope);
     let report = project.report().ok();
-    aiseeu_mcp::serve_project(&overview, report.as_ref(), std::io::stdin().lock(), std::io::stdout().lock())
-        .map_err(|_| fail("MCP connection closed due to I/O or framing error"))
+    aiseeu_mcp::serve_project(
+        &overview,
+        report.as_ref(),
+        std::io::stdin().lock(),
+        std::io::stdout().lock(),
+    )
+    .map_err(|_| fail("MCP connection closed due to I/O or framing error"))
 }
 
 fn receive(project: &Project, addr: &str) -> Result<(), String> {
