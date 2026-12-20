@@ -2,6 +2,14 @@
 
 Status: alpha implementation in development; checked items identify verified development increments, not completed releases. Updated December 20, 2026. This roadmap implements the [reference architecture](docs/architecture/ARCHITECTURE.md) and is governed by evidence and acceptance criteria, not a fixed release calendar.
 
+## Developer experience release gate
+
+- [ ] Validate native connector management (Datadog and Google BigQuery first), interactive setup, explicit read-only synchronization, local reports and credential handling.
+- [ ] Migrate remaining supported user-facing adapters from Python/SQL workflows to native Rust; keep legacy scripts as development fixtures only. Do not advertise a connector as native until verified.
+- [ ] Add provider authorization/refresh and OS credential-store support without storing secrets in project config.
+- [ ] Validate a Homebrew-distributed binary on supported hosts with no user-installed Python or Rust; simplify quick start and examples.
+- [ ] Expose scoped connector intelligence through MCP and the planned single-project open-source dashboard.
+
 ## High-priority integrations (parallel review increment)
 
 - [ ] Verify offline LangSmith and LiteLLM projected-record adapters, explicit per-attempt scope, privacy, replay and mixed-source rejection.
