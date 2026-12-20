@@ -43,13 +43,23 @@ Use an authorized named Claude Console workspace and protected Analytics Admin c
 See [native Anthropic](docs/development/NATIVE_ANTHROPIC.md). Reported costs and
 usage are separate; authenticated beta validation is pending.
 
-### Integration roadmap
+### Community Connector Builder (development candidate)
 
-[Cloudflare AI Gateway](docs/development/CLOUDFLARE_CONNECTOR.md) is a proposed
-optional analytics/trace source, not a requirement for using AISeeU. The
-[public custom connector contract](docs/development/EXTENSIBLE_CONNECTORS.md)
-is a proposed extension mechanism for organization-specific sources; the
-install/registration interface is not implemented yet.
+Add your own data sources with Claude Code or Codex using the existing AISeeU MCP.
+The agent generates and validates a versioned manifest and synthetic snapshot;
+you approve installation and sync. No Python or SQL required by AISeeU.
+For the first reference connector:
+
+```sh
+aiseeu connect cloudflare
+aiseeu sync cloudflare
+aiseeu dashboard
+```
+
+Cloudflare AI Gateway provides sampled model-request counts and estimated cost,
+not invoice totals. Custom HTTPS connectors join the same dashboard and MCP as
+separate evidence sources. See the [Connector Builder guide](docs/development/CONNECTOR_BUILDER.md).
+Live provider validation and public release remain pending.
 
 ### Integrated alpha.2 candidate (review branch, not released)
 

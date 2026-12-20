@@ -1,5 +1,7 @@
 # Proposed Cloudflare AI Gateway integration
 
+> **Implementation update:** The Community Connector Builder development candidate now includes a constrained manifest, canonical snapshot, read-only MCP template/validation tools, explicit CLI installation and a Cloudflare analytics reference. See [current usage and limitations](CONNECTOR_BUILDER.md). The broader design below remains prospective; live validation is pending.
+
 Status: design, not implemented. High-priority optional source, not a required
 AISeeU gateway.
 

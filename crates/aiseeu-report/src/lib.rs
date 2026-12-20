@@ -2,6 +2,7 @@
 //! Schema-versioned report adapter. One immutable, scoped evidence snapshot.
 
 pub mod overview;
+pub mod connector_contract;
 
 use aiseeu_application::{
     code::{Link, analyze},

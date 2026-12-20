@@ -24,6 +24,7 @@ mod billing;
 mod billing_projection;
 mod cloud_metrics;
 mod connector;
+mod connector_builder;
 mod discovery;
 mod external_import;
 mod instrumentation;
@@ -359,7 +360,7 @@ fn main() -> ExitCode {
         let result = if args[0] == "sync" {
             connector::dispatch(&args)
         } else {
-            connector::dispatch(&args[1..])
+            connector_builder::dispatch(&args[1..]).unwrap_or_else(||connector::dispatch(&args[1..]))
         };
         return match result {
             Ok(()) => ExitCode::SUCCESS,

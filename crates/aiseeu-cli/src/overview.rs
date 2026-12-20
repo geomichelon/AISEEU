@@ -232,7 +232,7 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
         },
         Err(_) => (None, None),
     };
-    let sources = vec![
+    let mut sources = vec![
         Source::new(
             "local",
             "Local runtime (OpenTelemetry / imported)",
@@ -319,6 +319,7 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
             "Not configured or invalid. Run aiseeu connect anthropic.",
         ),
     ];
+    sources.extend(super::connector_builder::sections(root,scope));
     Overview {
         scope: scope.clone(),
         note,
