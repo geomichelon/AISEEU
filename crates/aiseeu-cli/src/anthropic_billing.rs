@@ -77,6 +77,54 @@ fn validate_usage(usage: &[Value]) -> Result<Option<u64>, String> {
     Ok(if usage.is_empty() { None } else { requests })
 }
 
+pub(super) fn validate_projection(input: &Value, workspace: &str) -> Result<(i64,Option<u64>),String> {
+    fields(
+        input,
+        &[
+            "schema",
+            "workspace",
+            "currency",
+            "start_ms",
+            "end_ms",
+            "snapshot_ms",
+            "costs",
+            "usage",
+            "cost_refreshed_ms",
+            "usage_refreshed_ms",
+        ],
+    )?;
+    if field_str(input, "schema")? != "aiseeu-anthropic-billing-v1"
+        || field_str(input, "workspace")? != workspace
+    {
+        return Err("Anthropic export schema or workspace mismatch".into());
+    }
+    let currency = field_str(input, "currency")?;
+    if currency != "USD" {
+        return Err("unsupported Analytics currency".into());
+    }
+    let start = integer(input, "start_ms")?;
+    let end = integer(input, "end_ms")?;
+    let snapshot = integer(input, "snapshot_ms")?;
+    let cost_refreshed = integer(input, "cost_refreshed_ms")?;
+    let usage_refreshed = integer(input, "usage_refreshed_ms")?;
+    if start < 1_767_225_600_000
+        || !start.is_multiple_of(DAY_MS)
+        || !end.is_multiple_of(DAY_MS)
+        || end <= start
+        || end - start > 31 * DAY_MS
+        || snapshot < end
+        || !(end..=snapshot).contains(&cost_refreshed)
+        || !(end..=snapshot).contains(&usage_refreshed)
+    {
+        return Err("invalid closed UTC daily interval".into());
+    }
+    let costs = array(input, "costs")?;
+    let usage = array(input, "usage")?;
+    let billed = reported_cost(costs)?;
+    let requests = validate_usage(usage)?;
+    Ok((billed, requests))
+}
+
 pub fn dispatch(args: &[String]) -> Result<(), String> {
     let mut options = BTreeMap::new();
     let mut comparable = false;
@@ -123,50 +171,15 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     }
     let input: Value =
         serde_json::from_slice(&bytes).map_err(|_| "invalid Anthropic export JSON")?;
-    fields(
-        &input,
-        &[
-            "schema",
-            "workspace",
-            "currency",
-            "start_ms",
-            "end_ms",
-            "snapshot_ms",
-            "costs",
-            "usage",
-            "cost_refreshed_ms",
-            "usage_refreshed_ms",
-        ],
-    )?;
-    if field_str(&input, "schema")? != "aiseeu-anthropic-billing-v1"
-        || field_str(&input, "workspace")? != workspace
-    {
-        return Err("Anthropic export schema or workspace mismatch".into());
-    }
+    let (billed, requests) = validate_projection(&input, workspace)?;
     let currency = field_str(&input, "currency")?;
-    if currency != "USD" {
-        return Err("unsupported Analytics currency".into());
-    }
     let start = integer(&input, "start_ms")?;
     let end = integer(&input, "end_ms")?;
     let snapshot = integer(&input, "snapshot_ms")?;
     let cost_refreshed = integer(&input, "cost_refreshed_ms")?;
     let usage_refreshed = integer(&input, "usage_refreshed_ms")?;
-    if start < 1_767_225_600_000
-        || !start.is_multiple_of(DAY_MS)
-        || !end.is_multiple_of(DAY_MS)
-        || end <= start
-        || end - start > 31 * DAY_MS
-        || snapshot < end
-        || !(end..=snapshot).contains(&cost_refreshed)
-        || !(end..=snapshot).contains(&usage_refreshed)
-    {
-        return Err("invalid closed UTC daily interval".into());
-    }
     let costs = array(&input, "costs")?;
     let usage = array(&input, "usage")?;
-    let billed = reported_cost(costs)?;
-    let requests = validate_usage(usage)?;
     let (catalog, totals, unknown_provider) = super::billing::local_estimates(
         &scope,
         "anthropic",

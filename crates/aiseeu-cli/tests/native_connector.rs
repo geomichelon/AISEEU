@@ -46,6 +46,7 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
         .env("LANGFUSE_SECRET_KEY", "synthetic-langfuse-key")
         .env("LANGSMITH_API_KEY", "synthetic-langsmith-key")
         .env("OPENAI_ADMIN_KEY", "synthetic-openai-administration-key")
+        .env("ANTHROPIC_ANALYTICS_KEY","synthetic-anthropic-administration-key")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -225,6 +226,36 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert_eq!(data(2)["rows"][0][0], "fixture-model");
     assert_eq!(data(3)["view_status"], "not_available");
     assert!(!raw.contains("synthetic-openai-administration-key"));
+    let anthropic=cli(&root.0,&["connect"],"6\nwrkspc_fixture\n1\n");
+    assert!(anthropic.status.success());
+    let cfg:serde_json::Value=serde_json::from_str(&fs::read_to_string(root.0.join(".aiseeu/connector-anthropic.json")).unwrap()).unwrap();
+    assert!(!cfg.to_string().contains("synthetic-anthropic-administration-key"));
+    assert!(cli(&root.0,&["connector","test","anthropic"],"").status.success());
+    assert!(!cli(&root.0,&["sync","anthropic","--hours","1"],"").status.success());
+    let snapshot=serde_json::json!({"schema":"aiseeu.native-anthropic.v1","project":cfg["project"],"revision":cfg["revision"],"export":{
+        "schema":"aiseeu-anthropic-billing-v1","workspace":"wrkspc_fixture","currency":"USD","start_ms":1767225600000u64,"end_ms":1767312000000u64,"snapshot_ms":1767398400000u64,"cost_refreshed_ms":1767312000000u64,"usage_refreshed_ms":1767312000000u64,
+        "costs":[{"model":"fixture-claude","cost_type":"tokens","token_type":"input","reported_micros":"350000"}],
+        "usage":[{"model":"fixture-claude","requests":3,"uncached_input_tokens":100,"cache_read_input_tokens":50,"output_tokens":70,"total_tokens":220,"ephemeral_1h_input_tokens":null,"ephemeral_5m_input_tokens":0}]
+    }});
+    fs::write(root.0.join(".aiseeu/anthropic-00000001767312000000-00000001767398400000.json"),snapshot.to_string()).unwrap();
+    let report=cli(&root.0,&["connector","report","anthropic"],"");
+    assert!(report.status.success());
+    assert!(String::from_utf8_lossy(&report.stdout).contains("0.350000"));
+    let messages=[
+        serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
+        serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
+        serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_costs","arguments":{"source":"anthropic"}}}),
+        serde_json::json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"compare_models","arguments":{"source":"anthropic-usage"}}}),
+    ];
+    let input=messages.iter().map(|v|format!("{v}\n")).collect::<String>();
+    let mcp=cli(&root.0,&["mcp","serve"],&input);
+    assert!(mcp.status.success());
+    let raw=String::from_utf8_lossy(&mcp.stdout);
+    let replies:Vec<serde_json::Value>=raw.lines().map(|line|serde_json::from_str(line).unwrap()).collect();
+    let data=|i:usize|serde_json::from_str::<serde_json::Value>(replies[i]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(data(1)["rows"][0][4],"0.350000");
+    assert_eq!(data(2)["rows"][0][0],"fixture-claude");
+    assert!(!raw.contains("synthetic-anthropic-administration-key"));
     let analysis = cli(&root.0, &["analyze"], "");
     assert!(analysis.status.success());
     let output = String::from_utf8_lossy(&analysis.stdout);
@@ -238,6 +269,8 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(output.contains("test-model"));
     assert!(output.contains("0.250000"));
     assert!(output.contains("fixture-model"));
+    assert!(output.contains("fixture-claude"));
+    assert!(output.contains("0.350000"));
     let dashboard = cli(&root.0, &["dashboard", "--no-open"], "");
     assert!(dashboard.status.success());
     let html = fs::read_dir(root.0.join(".aiseeu"))
@@ -254,6 +287,8 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(page.contains("USD 0.040000"));
     assert!(page.contains("0.250000"));
     assert!(page.contains("fixture-model"));
+    assert!(page.contains("fixture-claude"));
+    assert!(page.contains("0.350000"));
     assert!(page.contains("default-src 'none'"));
     assert!(!page.contains("synthetic-test-key"));
     assert!(!cli(&root.0, &["sync"], "no\n").status.success());

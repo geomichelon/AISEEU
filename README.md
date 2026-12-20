@@ -14,7 +14,7 @@ AISeeU is an Apache-2.0, local-first project built around a Rust core. **Standal
 
 ### Native connector setup (development candidate)
 
-Start with the [simplified user guide](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md). Datadog, Google BigQuery, Langfuse, LangSmith and OpenAI have native Rust setup, scoped sync and local reports without Python or manual SQL in this review branch. See [native connector management](docs/development/NATIVE_CONNECTORS.md). Other connectors still use legacy experimental workflows until migrated. Public Homebrew distribution, authenticated staging and secure credential storage remain gated.
+Start with the [simplified user guide](https://github.com/geomichelon/AISEEU/blob/main/docs/USAGE_TUTORIAL.md). Datadog, Google BigQuery, Langfuse, LangSmith, OpenAI and Anthropic have native Rust setup, scoped sync and local reports without Python or manual SQL in this review branch. See [native connector management](docs/development/NATIVE_CONNECTORS.md). Other connectors still use legacy experimental workflows until migrated. Public Homebrew distribution, authenticated staging and secure credential storage remain gated.
 
 ### One project, one intelligence layer (development candidate)
 
@@ -30,6 +30,26 @@ aiseeu dashboard
 ```
 
 Use the approved OpenAI project ID and a protected `OPENAI_ADMIN_KEY` environment credential (not an inference key). The wizard defaults to the previous seven complete UTC days. The dashboard and MCP expose reported charges by line item and completion usage by model separately, with no automatic attribution, final-invoice claim or fabricated performance metrics. See [native OpenAI setup](docs/development/NATIVE_OPENAI.md). No Python, SQL or hand-written JSON. Live authorized validation and public distribution remain pending.
+
+### Connect Anthropic (development candidate)
+
+```sh
+aiseeu connect anthropic
+aiseeu sync anthropic
+aiseeu dashboard
+```
+
+Use an authorized named Claude Console workspace and protected Analytics Admin credential.
+See [native Anthropic](docs/development/NATIVE_ANTHROPIC.md). Reported costs and
+usage are separate; authenticated beta validation is pending.
+
+### Integration roadmap
+
+[Cloudflare AI Gateway](docs/development/CLOUDFLARE_CONNECTOR.md) is a proposed
+optional analytics/trace source, not a requirement for using AISeeU. The
+[public custom connector contract](docs/development/EXTENSIBLE_CONNECTORS.md)
+is a proposed extension mechanism for organization-specific sources; the
+install/registration interface is not implemented yet.
 
 ### Integrated alpha.2 candidate (review branch, not released)
 

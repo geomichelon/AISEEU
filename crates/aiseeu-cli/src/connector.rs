@@ -14,7 +14,7 @@ use std::{
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const SOURCES: [&str; 5] = ["datadog", "google", "langfuse", "langsmith", "openai"];
+const SOURCES: [&str; 6] = ["datadog", "google", "langfuse", "langsmith", "openai", "anthropic"];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
     "schema",
@@ -55,6 +55,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
+        "anthropic" => Ok(vec![("x-api-key",token("ANTHROPIC_ANALYTICS_KEY")?),("anthropic-version",super::anthropic_native::VERSION.into()),("anthropic-beta",super::anthropic_native::BETA.into())]),
         "openai" => Ok(vec![(
             "Authorization",
             format!("Bearer {}", token("OPENAI_ADMIN_KEY")?),
@@ -75,7 +76,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
         return Err(
-            "native connectors currently support datadog, google, langfuse, langsmith and openai"
+            "native connectors currently support datadog, google, langfuse, langsmith, openai and anthropic"
                 .into(),
         );
     }
@@ -122,9 +123,10 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
         return Err("connector scope or schema mismatch".into());
     }
     let expected = match source {
+        "anthropic" => {super::anthropic_native::validate_id(field(v,"workspace")?)?;super::native_billing::days(v)?;6}
         "openai" => {
             super::openai_native::validate_id(field(v, "remote_project")?)?;
-            super::openai_native::days(v)?;
+            super::native_billing::days(v)?;
             6
         }
         "datadog" => {
@@ -234,6 +236,7 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     );
     let mut v = json!({"schema":"aiseeu-connector-v1","project":scope.project,"revision":scope.revision,"source":source});
     match source {
+        "anthropic" => {v["workspace"]=json!(prompt("Authorized Anthropic workspace ID (wrkspc_...)", "")?);v["days"]=json!(prompt("Closed UTC days (1–31; one day reporting lag)","7")?.parse::<u64>().map_err(|_|"invalid days")?);}
         "openai" => {
             v["remote_project"] = json!(prompt("Authorized OpenAI project ID (proj_...)", "")?);
             v["days"] = json!(
@@ -590,6 +593,7 @@ fn google_report(rows: &[Value]) -> Result<(), String> {
 fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
+    if source == "anthropic" {return super::anthropic_native::sync(root,scope,&cfg,&auth);}
     if source == "openai" {
         return super::openai_native::sync(root, scope, &cfg, &auth);
     }
@@ -732,17 +736,18 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
                 };
                 println!("  {}. {source} — {status}", i + 1);
             }
-            match prompt("Select source number (1–5)", "")?.as_str() {
+            match prompt("Select source number (1–6)", "")?.as_str() {
                 "1" => "datadog".to_string(),
                 "2" => "google".to_string(),
                 "3" => "langfuse".to_string(),
                 "4" => "langsmith".to_string(),
                 "5" => "openai".to_string(),
+                "6" => "anthropic".to_string(),
                 _ => return Err("no source selected".into()),
             }
         }
         [source] => source.clone(),
-        _ => return Err("use aiseeu connect [datadog|google|langfuse|langsmith|openai]".into()),
+        _ => return Err("use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic]".into()),
     };
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
@@ -774,7 +779,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
         return Err("no sources configured; run aiseeu connect".into());
     }
     println!(
-        "Sync configured sources: {}. Runtime sources use previous hour; OpenAI uses configured closed UTC days.",
+        "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag).",
         configured.join(", ")
     );
     if configured.contains(&"google")
@@ -799,6 +804,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
+    if source == "anthropic" {return super::anthropic_native::print_report(root,scope);}
     if source == "openai" {
         return super::openai_native::print_report(root, scope);
     }
@@ -871,7 +877,7 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
         println!(
-            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage). Other adapters remain legacy/experimental."
+            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage), anthropic (workspace billing and usage). Other adapters remain legacy/experimental."
         );
         return Ok(());
     }
@@ -891,7 +897,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         [a,source] if a == "sync" && source != "--yes" => sync(&root,&scope,source,1),
-        [a,source,flag,_] if a == "sync" && flag == "--hours" && source == "openai" => Err("OpenAI uses configured closed UTC days; run aiseeu sync openai".into()),
+        [a,source,flag,_] if a == "sync" && flag == "--hours" && matches!(source.as_str(),"openai"|"anthropic") => Err(format!("{source} uses configured closed UTC days; run aiseeu sync {source}")),
         [a,source,flag,hours] if a == "sync" && flag == "--hours" => sync(&root,&scope,source,hours.parse().map_err(|_|"invalid hours")?),
         [a,source] if a == "report" => report(&root,&scope,source),
         [a] if a == "sync" => sync_all(&root, &scope, false),

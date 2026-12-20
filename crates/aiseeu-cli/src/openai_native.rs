@@ -2,13 +2,12 @@
 //! Read-only, scoped OpenAI administration aggregates. No inference requests.
 use super::connector::{config, field, latest_window_snapshot, load_json};
 use super::overview::Section;
+use super::native_billing::{days, get_json, money, now};
 use aiseeu_domain::Scope;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io::Read,
     path::Path,
-    time::Duration,
 };
 
 const DAY: u64 = 86400;
@@ -95,10 +94,10 @@ enum Endpoint {
     Usage,
 }
 impl Endpoint {
-    fn path(self) -> &'static str {
+    fn url(self) -> &'static str {
         match self {
-            Self::Costs => "costs",
-            Self::Usage => "usage/completions",
+            Self::Costs => "https://api.openai.com/v1/organization/costs",
+            Self::Usage => "https://api.openai.com/v1/organization/usage/completions",
         }
     }
     fn group(self) -> &'static str {
@@ -252,53 +251,7 @@ fn request(
     auth: &[(&str, String)],
     limit: u64,
 ) -> Result<(Value, u64), String> {
-    let tls = native_tls::TlsConnector::new().map_err(|_| "system TLS unavailable")?;
-    let agent = ureq::AgentBuilder::new()
-        .tls_connector(std::sync::Arc::new(tls))
-        .redirects(0)
-        .timeout(Duration::from_secs(30))
-        .build();
-    let mut req = agent
-        .get(&format!(
-            "https://api.openai.com/v1/organization/{}",
-            endpoint.path()
-        ))
-        .set("Accept", "application/json");
-    for (key, value) in auth {
-        req = req.set(key, value);
-    }
-    for (key, value) in query {
-        req = req.query(key, value);
-    }
-    let response = req
-        .call()
-        .map_err(|_| "OpenAI Admin API GET failed; verify authorization and selected project")?;
-    if response.status() != 200 {
-        return Err("unexpected OpenAI status".into());
-    }
-    let mut bytes = Vec::new();
-    response
-        .into_reader()
-        .take(limit + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "OpenAI response unreadable")?;
-    if bytes.len() as u64 > limit {
-        return Err("OpenAI response limit".into());
-    }
-    let body = serde_json::from_slice(&bytes).map_err(|_| "invalid OpenAI JSON")?;
-    Ok((body, bytes.len() as u64))
-}
-
-pub(super) fn days(cfg: &Value) -> Result<u64, String> {
-    cfg["days"]
-        .as_u64()
-        .filter(|d| (1..=31).contains(d))
-        .ok_or_else(|| "choose 1–31 closed UTC days".into())
-}
-
-fn now() -> Result<u64, String> {
-    u64::try_from(time::OffsetDateTime::now_utc().unix_timestamp())
-        .map_err(|_| "invalid clock".into())
+    get_json(endpoint.url(),query,auth,limit)
 }
 
 pub(super) fn sync(
@@ -336,16 +289,6 @@ pub(super) fn sync(
         days(cfg)?
     );
     Ok(())
-}
-
-fn money(n: i64) -> String {
-    let nabs = n.unsigned_abs();
-    format!(
-        "{}{}.{:06}",
-        if n < 0 { "-" } else { "" },
-        nabs / 1_000_000,
-        nabs % 1_000_000
-    )
 }
 
 pub(super) fn sections(root: &Path, scope: &Scope) -> Result<(Section, Section), String> {

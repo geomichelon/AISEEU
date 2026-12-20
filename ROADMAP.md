@@ -8,9 +8,13 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Migrate remaining supported user-facing adapters from Python/SQL workflows to native Rust; keep legacy scripts as development fixtures only. Do not advertise a connector as native until verified.
 - [ ] Add provider authorization/refresh and OS credential-store support without storing secrets in project config.
 - [ ] Validate a Homebrew-distributed binary on supported hosts with no user-installed Python or Rust; simplify quick start and examples.
-- [ ] Validate shared CLI/dashboard/MCP snapshots for local runtime, Datadog, Google Cloud billing, Langfuse, LangSmith and native OpenAI billing/usage. See [unified MCP](docs/development/UNIFIED_MCP.md) and [native OpenAI](docs/development/NATIVE_OPENAI.md); live provider and client tests remain separate.
+- [ ] Validate shared CLI/dashboard/MCP snapshots for local runtime, Datadog, Google Cloud billing, Langfuse, LangSmith, native OpenAI and Anthropic billing/usage. See [unified MCP](docs/development/UNIFIED_MCP.md) and [native OpenAI](docs/development/NATIVE_OPENAI.md); live provider and client tests remain separate.
 
 ## High-priority integrations (parallel review increment)
+
+- [ ] Validate native Anthropic Analytics beta workspace sync, separate cost/usage sections and live authorization ([contract](docs/development/NATIVE_ANTHROPIC.md)).
+- [ ] Implement optional read-only Cloudflare AI Gateway aggregate analytics first; validate sampling, query coverage and estimate basis before adding OTLP trace correlation ([design](docs/development/CLOUDFLARE_CONNECTOR.md)).
+- [ ] Define versioned public custom connector contract and conformance tests; independent adapter install must be explicit, constrained and secret-safe ([proposal](docs/development/EXTENSIBLE_CONNECTORS.md)).
 
 - [ ] Verify offline LangSmith and LiteLLM projected-record adapters, explicit per-attempt scope, privacy, replay and mixed-source rejection.
 - [ ] Validate LangChain/LangGraph direct OpenTelemetry setup in a real staging workload without requiring LangSmith.

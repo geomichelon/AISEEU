@@ -104,6 +104,8 @@ impl Overview {
                     | "Price model ID"
                     | "Currency"
                     | "Line item"
+                    | "Cost type"
+                    | "Token type"
                     | "Attempts"
                     | "Runs"
                     | "Generations"
