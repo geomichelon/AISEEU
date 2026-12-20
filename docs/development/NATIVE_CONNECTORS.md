@@ -68,7 +68,7 @@ All other connectors remain experimental and require their existing workflow
 until separately migrated. MCP exposure of aggregate evidence, system
 keychain integration and local dashboard are later increments.
 
-Transport uses native Rust HTTPS with TLS verification, fixed hosts, redirects
+Transport uses native Rust HTTPS with system TLS certificate verification (the supported OS TLS libraries must be available), fixed hosts, redirects
 disabled and bounded requests. Datadog pagination is capped at 10 pages and
 100 spans/page. Normalization is explicit scope-checked and preserves only
 known metadata, hashing vendor event IDs. Real provider authorization and

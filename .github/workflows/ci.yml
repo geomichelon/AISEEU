@@ -22,12 +22,6 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Resolve corrected native TLS dependency lock
-        run: |
-          cargo metadata --format-version 1 > /dev/null
-          echo AISEEU_LOCK_BEGIN
-          base64 -w 120 Cargo.lock
-          echo AISEEU_LOCK_END
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test
