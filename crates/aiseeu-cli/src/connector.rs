@@ -678,7 +678,10 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
             let cfg = config(root, scope, source)?;
             headers(source)?;
             if source == "google" {
-                println!("Google Cloud query may incur charges; maximum bytes billed: {}", cfg["maximum_bytes_billed"]);
+                println!(
+                    "Google Cloud query may incur charges; maximum bytes billed: {}",
+                    cfg["maximum_bytes_billed"]
+                );
             }
             configured.push(source);
         }
@@ -687,7 +690,8 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
         return Err("no sources configured; run aiseeu connect".into());
     }
     println!("Sync previous hour from: {}", configured.join(", "));
-    if configured.contains(&"google") && !yes
+    if configured.contains(&"google")
+        && !yes
         && prompt("Authorize the Google billing query? Type yes", "no")? != "yes"
     {
         return Err("sync cancelled; no provider contacted".into());

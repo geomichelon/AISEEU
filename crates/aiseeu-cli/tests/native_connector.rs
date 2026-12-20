@@ -115,10 +115,12 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(output.contains("No stored attempts"));
     let dashboard = cli(&root.0, &["dashboard", "--no-open"], "");
     assert!(dashboard.status.success());
-    let html = fs::read_dir(root.0.join(".aiseeu")).unwrap()
+    let html = fs::read_dir(root.0.join(".aiseeu"))
+        .unwrap()
         .filter_map(Result::ok)
         .find(|e| e.file_name().to_string_lossy().starts_with("dashboard-"))
-        .unwrap().path();
+        .unwrap()
+        .path();
     let page = fs::read_to_string(html).unwrap();
     assert!(page.contains("Google Cloud billing"));
     assert!(page.contains("default-src 'none'"));
