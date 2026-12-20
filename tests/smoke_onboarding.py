@@ -316,5 +316,37 @@ def main():
 
 
 
+def smoke_downloadable_examples():
+    import zipfile
+    repo = Path.cwd()
+    binary = Path(os.environ.get("AISEEU_TEST_BINARY", "target/debug/aiseeu")).resolve()
+    with tempfile.TemporaryDirectory(prefix="aiseeu example zips ") as tmp:
+        root = Path(tmp)
+        bindir = root / "bin"
+        bindir.mkdir()
+        (bindir / "aiseeu").symlink_to(binary)
+        env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ.get("PATH", ""))
+        cases = {
+            "northstar-helpdesk": ["2 observed attempts", "USD 0.200004", "Private dashboard"],
+            "northstar-cloud-metrics": ["custom-northstar", "cloudflare", "USD 0.250000", "Private dashboard"],
+        }
+        for name, expected in cases.items():
+            with zipfile.ZipFile(repo / "downloads" / (name + ".zip")) as archive:
+                assert archive.testzip() is None
+                assert all(p.startswith(name + "/") and ".." not in Path(p).parts for p in archive.namelist())
+                archive.extractall(root)
+            project = root / name
+            result = subprocess.run(["sh", "start.sh"], cwd=project, env=env,
+                                    capture_output=True, text=True, timeout=30)
+            assert result.returncode == 0, (name, result.stdout, result.stderr)
+            assert all(value in result.stdout for value in expected), result.stdout
+            assert list((project / ".aiseeu").glob("dashboard-*.html"))
+            second = subprocess.run(["sh", "start.sh"], cwd=project, env=env,
+                                    capture_output=True, text=True, timeout=10)
+            assert second.returncode != 0
+        print("Both downloadable ZIP labs, synthetic evidence and dashboards passed.")
+
+
 if __name__ == "__main__":
     main()
+    smoke_downloadable_examples()
