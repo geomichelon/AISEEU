@@ -6,6 +6,7 @@ pub mod code;
 pub mod discovery;
 pub mod instrumentation;
 pub mod pricing;
+pub mod replicate;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};
 use std::collections::{BTreeMap, BTreeSet};

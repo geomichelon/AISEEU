@@ -24,6 +24,7 @@ mod external_import;
 mod instrumentation;
 mod onboarding;
 mod openai_billing;
+mod replicate_billing;
 mod source_adapters;
 mod source_cost;
 
@@ -44,6 +45,7 @@ External telemetry: import telemetry --project ID --revision SHA --db PATH --fil
 Billing: billing reconcile --file PATH --project ID --revision SHA --db PATH --catalog PATH --provider ID --cloud-project ID --service ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-openai --file PATH --project ID --revision SHA --db PATH --catalog PATH --openai-project ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-anthropic --file PATH --project ID --revision SHA --db PATH --catalog PATH --workspace ID [--confirm-comparable-scope]\n\
+Billing: billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {

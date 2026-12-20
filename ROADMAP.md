@@ -10,7 +10,8 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Verify the initial offline Google Cloud Billing / BigQuery aggregate reconciliation CLI, reviewed query template and synthetic CI ([contract](docs/development/BIGQUERY_BILLING.md)); validate real approved Archmazing scope, windows, price basis and coverage separately.
 - [ ] Verify the OpenAI Costs/Completions Usage projection, optional GET-only extractor, Rust reconciliation and synthetic CI ([contract](docs/development/OPENAI_BILLING.md)); real authorized project staging remains separate.
 - [ ] Verify the Anthropic Usage and Cost Analytics beta projection, bounded optional GET extractor, freshness and decimal-cent validation, Rust reconciliation and synthetic CI ([contract](docs/development/ANTHROPIC_BILLING.md)); approved live staging remains separate.
-- [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP; next Replicate and AWS CUR/Bedrock. Keep billed amounts separate from estimated per-attempt attribution.
+- [ ] Verify the Replicate prediction allowlist, bounded optional GET extractor, Rust performance and explicit pricing projection ([contract](docs/development/REPLICATE_PREDICTIONS.md)); validate real workload and billable units separately.
+- [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP; next AWS CUR/Bedrock. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Evaluate Promptfoo quality-result import and Phoenix/OpenInference interoperability after the initial vertical findings and customer demand.
 
 ## Integrated alpha.2 candidate
