@@ -167,7 +167,9 @@ fn estimate(
             None => return Ok(None),
         },
     };
-    Ok(Some(u64::try_from(amount).map_err(|_| "estimate overflow")?))
+    Ok(Some(
+        u64::try_from(amount).map_err(|_| "estimate overflow")?,
+    ))
 }
 
 pub fn summarize(
@@ -199,9 +201,9 @@ pub fn summarize(
             || row
                 .started_ms
                 .is_some_and(|start| start < row.created_ms || start > snapshot)
-            || row.completed_ms.is_some_and(|end| {
-                end < row.started_ms.unwrap_or(row.created_ms) || end > snapshot
-            })
+            || row
+                .completed_ms
+                .is_some_and(|end| end < row.started_ms.unwrap_or(row.created_ms) || end > snapshot)
             || row
                 .predict_us
                 .zip(row.total_us)

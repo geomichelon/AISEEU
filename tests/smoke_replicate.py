@@ -29,7 +29,7 @@ def fixtures():
                 "created_at": "1970-01-01T00:00:01Z", "started_at": "1970-01-01T00:00:02Z",
                 "completed_at": "1970-01-01T00:00:05Z",
                 "metrics": {"predict_time": predict, "total_time": 4},
-                "input": {"prompt": "private"}, "output": ["private"], "logs": "private"}
+                "input": {"prompt": "fixture-secret-content-do-not-retain"}, "output": ["fixture-secret-content-do-not-retain"], "logs": "fixture-secret-content-do-not-retain"}
     rows = [row("a", "fixture/image", "succeeded", 2),
             row("b", "fixture/video", "succeeded", Decimal("2.5")),
             row("c", "fixture/video", "failed", 3),
@@ -58,7 +58,7 @@ def offline_checks():
     manifest, rows, catalog = fixtures()
     result = normalize(manifest, rows, SNAPSHOT)
     assert result["predictions"][1]["predict_us"] == 2500000
-    assert "private" not in json.dumps(result)
+    assert "fixture-secret-content-do-not-retain" not in json.dumps(result)
     rejected(manifest, rows[:-1])
     rejected(manifest, rows[:-1] + [rows[0]])
     bad = copy.deepcopy(rows)
@@ -115,7 +115,7 @@ def rust_checks(result, catalog):
         assert totals["success_compute_p95_us"] == 3000000
         assert totals["success_compute_samples"] == 4
         assert totals["success_created_to_started_p95_ms"] == 1000
-        assert "private" not in json.dumps(report)
+        assert "fixture-secret-content-do-not-retain" not in json.dumps(report)
         assert run(result, dict(catalog, rates=[]))["total"]["known_estimated_usd_micros"] is None
         run(dict(result, project="foreign"), ok=False)
         run(dict(result, predictions=result["predictions"] * 2), ok=False)

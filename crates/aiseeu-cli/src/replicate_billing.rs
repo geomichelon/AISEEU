@@ -115,10 +115,7 @@ fn parse_catalog(value: &Value) -> Result<Catalog, String> {
     }
     let mut rates = Vec::new();
     for row in array(value, "rates")? {
-        fields(
-            row,
-            &["model", "version", "basis", "usd_micros_per_unit"],
-        )?;
+        fields(row, &["model", "version", "basis", "usd_micros_per_unit"])?;
         let basis = match field_str(row, "basis")? {
             "prediction" => Basis::Prediction,
             "output" => Basis::Output,
@@ -184,7 +181,13 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     let projection = read_json(opt("--file")?)?;
     fields(
         &projection,
-        &["schema", "project", "revision", "snapshot_ms", "predictions"],
+        &[
+            "schema",
+            "project",
+            "revision",
+            "snapshot_ms",
+            "predictions",
+        ],
     )?;
     if field_str(&projection, "schema")? != "aiseeu-replicate-predictions-v1"
         || field_str(&projection, "project")? != scope.project
