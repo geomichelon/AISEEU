@@ -51,6 +51,7 @@ fn decode(value: &Value, scope: &Scope) -> Result<Vec<RuntimeEvidence>, String> 
         Some("langfuse") => "langfuse",
         Some("langsmith") => "langsmith",
         Some("litellm") => "litellm",
+        Some("phoenix") => "phoenix",
         _ => return Err("unsupported source".into()),
     };
     let rows = value["attempts"]
