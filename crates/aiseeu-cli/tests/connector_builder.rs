@@ -67,43 +67,113 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
 #[test]
 fn reviewed_manifest_and_cloudflare_share_local_evidence() {
     use serde_json::{Value, json};
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let root = Temp(std::env::temp_dir().join(format!("aiseeu-builder-{}-{stamp}", std::process::id())));
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        Temp(std::env::temp_dir().join(format!("aiseeu-builder-{}-{stamp}", std::process::id())));
     fs::create_dir(&root.0).unwrap();
     git(&root.0, &["init", "-q"]);
     fs::write(root.0.join("README.md"), "fixture").unwrap();
     git(&root.0, &["add", "README.md"]);
     git(&root.0, &["commit", "-qm", "fixture"]);
-    let revision = String::from_utf8(Command::new("git").current_dir(&root.0).args(["rev-parse","HEAD"]).output().unwrap().stdout).unwrap().trim().to_string();
+    let revision = String::from_utf8(
+        Command::new("git")
+            .current_dir(&root.0)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap()
+    .trim()
+    .to_string();
     let run = |args: &[&str], input: &str| {
         let out = cli(&root.0, args, input);
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8(out.stdout).unwrap()
     };
-    run(&["init","--project","northstar"], "");
-    let mut manifest: Value = serde_json::from_str(&run(&["connector","template","custom-fixture","https-json"], "")).unwrap();
+    run(&["init", "--project", "northstar"], "");
+    let mut manifest: Value = serde_json::from_str(&run(
+        &["connector", "template", "custom-fixture", "https-json"],
+        "",
+    ))
+    .unwrap();
     manifest["endpoint"] = json!("https://metrics.example.org/snapshot");
     fs::write(root.0.join("manifest.json"), manifest.to_string()).unwrap();
-    run(&["connector","validate","manifest.json"], "");
-    run(&["connector","install","manifest.json"], "");
+    run(&["connector", "validate", "manifest.json"], "");
+    run(&["connector", "install", "manifest.json"], "");
     let registration = root.0.join(".aiseeu/builder-custom-fixture.json");
     assert!(!registration.exists());
-    run(&["connector","install","manifest.json","--apply"], "");
+    run(&["connector", "install", "manifest.json", "--apply"], "");
     assert!(registration.exists());
-    assert!(!cli(&root.0,&["connector","install","manifest.json","--apply"],"").status.success());
-    run(&["connect","cloudflare"],"abcdef0123456789abcdef0123456789\nfixture\n1\nyes\n");
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() / 3600 * 3_600_000;
+    assert!(
+        !cli(
+            &root.0,
+            &["connector", "install", "manifest.json", "--apply"],
+            ""
+        )
+        .status
+        .success()
+    );
+    run(
+        &["connect", "cloudflare"],
+        "abcdef0123456789abcdef0123456789\nfixture\n1\nyes\n",
+    );
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs()
+        / 3600
+        * 3_600_000;
     let mut snapshot = json!({"schema":"aiseeu.connector-snapshot.v1","connector":"custom-fixture","project":"northstar","revision":revision,"start_ms":now-3_600_000,"end_ms":now,"sampling":"source_declared_complete","rows":[{"provider":"test","model":"fixture","requests":20,"failures":1,"p95_ms":1200,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":"250000"}]});
     fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
-    run(&["connector","ingest","custom-fixture","snapshot.json","--apply"],"");
-    snapshot["connector"]=json!("cloudflare");
-    snapshot["sampling"]=json!("sampled");
+    run(
+        &[
+            "connector",
+            "ingest",
+            "custom-fixture",
+            "snapshot.json",
+            "--apply",
+        ],
+        "",
+    );
+    snapshot["connector"] = json!("cloudflare");
+    snapshot["sampling"] = json!("sampled");
     fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
-    assert!(!cli(&root.0,&["connector","ingest","cloudflare","snapshot.json","--apply"],"").status.success());
-    snapshot["rows"][0]["failures"]=Value::Null;
-    snapshot["rows"][0]["p95_ms"]=Value::Null;
+    assert!(
+        !cli(
+            &root.0,
+            &[
+                "connector",
+                "ingest",
+                "cloudflare",
+                "snapshot.json",
+                "--apply"
+            ],
+            ""
+        )
+        .status
+        .success()
+    );
+    snapshot["rows"][0]["failures"] = Value::Null;
+    snapshot["rows"][0]["p95_ms"] = Value::Null;
     fs::write(root.0.join("snapshot.json"), snapshot.to_string()).unwrap();
-    run(&["connector","ingest","cloudflare","snapshot.json","--apply"],"");
+    run(
+        &[
+            "connector",
+            "ingest",
+            "cloudflare",
+            "snapshot.json",
+            "--apply",
+        ],
+        "",
+    );
     let result = run(&["analyze"], "");
     assert!(result.contains("cloudflare") && result.contains("custom-fixture"));
     let requests = [
@@ -114,8 +184,11 @@ fn reviewed_manifest_and_cloudflare_share_local_evidence() {
         json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_costs","arguments":{"source":"cloudflare"}}}),
         json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_connector_status","arguments":{"id":"custom-fixture"}}}),
     ];
-    let input=requests.iter().map(|r|format!("{r}\n")).collect::<String>();
-    let out=run(&["mcp","serve"],&input);
+    let input = requests
+        .iter()
+        .map(|r| format!("{r}\n"))
+        .collect::<String>();
+    let out = run(&["mcp", "serve"], &input);
     assert!(out.contains("generate_connector_template"));
     assert!(out.contains("saved_snapshot"));
     assert!(out.contains("0.250000"));

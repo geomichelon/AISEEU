@@ -1,167 +1,341 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Host-side registry and explicitly authorized read-only collection.
-use super::connector::{field,load_json,token,request,iso,latest_window_snapshot};
-use super::native_billing::{get_json,money,now_ms};
+use super::connector::{field, iso, latest_window_snapshot, load_json, request, token};
+use super::native_billing::{get_json, money, now_ms};
 use aiseeu_domain::Scope;
-use aiseeu_report::{connector_contract as contract,overview::{Section,Source}};
-use serde_json::{Value,json};
-use sha2::{Digest,Sha256};
-use std::path::{Path,PathBuf};
+use aiseeu_report::{
+    connector_contract as contract,
+    overview::{Section, Source},
+};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::path::{Path, PathBuf};
 
-fn file(root:&Path,id:&str)->Result<PathBuf,String>{
-    if !contract::valid_id(id){return Err("invalid builder connector ID".into());}
+fn file(root: &Path, id: &str) -> Result<PathBuf, String> {
+    if !contract::valid_id(id) {
+        return Err("invalid builder connector ID".into());
+    }
     Ok(root.join(format!("builder-{id}.json")))
 }
-fn digest(v:&Value)->String{format!("{:x}",Sha256::digest(v.to_string()))}
-fn installed(root:&Path,scope:&Scope,id:&str)->Result<Value,String>{
-    let v=load_json(&file(root,id)?)?;
-    if v.as_object().is_none_or(|o|o.len()!=5)||v["schema"]!="aiseeu.connector-registration.v1"||v["project"]!=scope.project||v["revision"]!=scope.revision||v["manifest"]["id"]!=id||v["digest"]!=digest(&v["manifest"]){return Err("connector registration scope/digest mismatch".into());}
+fn digest(v: &Value) -> String {
+    format!("{:x}", Sha256::digest(v.to_string()))
+}
+fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    let v = load_json(&file(root, id)?)?;
+    if v.as_object().is_none_or(|o| o.len() != 5)
+        || v["schema"] != "aiseeu.connector-registration.v1"
+        || v["project"] != scope.project
+        || v["revision"] != scope.revision
+        || v["manifest"]["id"] != id
+        || v["digest"] != digest(&v["manifest"])
+    {
+        return Err("connector registration scope/digest mismatch".into());
+    }
     contract::validate_manifest(&v["manifest"])?;
     Ok(v["manifest"].clone())
 }
-pub(super) fn ids(root:&Path)->Result<Vec<String>,String>{
-    let mut ids=Vec::new();
-    for (i,e) in std::fs::read_dir(root).map_err(|_|"workspace unavailable")?.enumerate(){
-        if i>=10000{return Err("workspace entry limit".into());}
-        let e=e.map_err(|_|"workspace entry unavailable")?;
-        if let Some(id)=e.file_name().to_str().and_then(|s|s.strip_prefix("builder-")).and_then(|s|s.strip_suffix(".json")).filter(|s|contract::valid_id(s)){
+pub(super) fn ids(root: &Path) -> Result<Vec<String>, String> {
+    let mut ids = Vec::new();
+    for (i, e) in std::fs::read_dir(root)
+        .map_err(|_| "workspace unavailable")?
+        .enumerate()
+    {
+        if i >= 10000 {
+            return Err("workspace entry limit".into());
+        }
+        let e = e.map_err(|_| "workspace entry unavailable")?;
+        if let Some(id) = e
+            .file_name()
+            .to_str()
+            .and_then(|s| s.strip_prefix("builder-"))
+            .and_then(|s| s.strip_suffix(".json"))
+            .filter(|s| contract::valid_id(s))
+        {
             ids.push(id.into());
-            if ids.len()>32{return Err("builder connector limit (32)".into());}
+            if ids.len() > 32 {
+                return Err("builder connector limit (32)".into());
+            }
         }
     }
     ids.sort();
     Ok(ids)
 }
-fn install(root:&Path,scope:&Scope,manifest:&Value,apply:bool)->Result<(),String>{
+fn install(root: &Path, scope: &Scope, manifest: &Value, apply: bool) -> Result<(), String> {
     contract::validate_manifest(manifest)?;
-    let id=field(manifest,"id")?;
-    if manifest["endpoint"].as_str().is_some_and(|s|s.starts_with("https://example.invalid/"))||manifest["account_id"]=="00000000000000000000000000000000"||manifest["gateway"]=="replace-me"{return Err("replace template placeholder before installation".into());}
-    println!("Review read-only connector manifest: {}",serde_json::to_string_pretty(manifest).map_err(|_|"manifest render failed")?);
-    if !apply {println!("Dry run only. Re-run connector install FILE --apply after reviewing endpoint and credentials.");return Ok(());}
-    if ids(root)?.len()>=32{return Err("builder connector limit (32)".into());}
-    let v=json!({"schema":"aiseeu.connector-registration.v1","project":scope.project,"revision":scope.revision,"digest":digest(manifest),"manifest":manifest});
-    super::onboarding::write_new(&file(root,id)?,&v.to_string())?;
+    let id = field(manifest, "id")?;
+    if manifest["endpoint"]
+        .as_str()
+        .is_some_and(|s| s.starts_with("https://example.invalid/"))
+        || manifest["account_id"] == "00000000000000000000000000000000"
+        || manifest["gateway"] == "replace-me"
+    {
+        return Err("replace template placeholder before installation".into());
+    }
+    println!(
+        "Review read-only connector manifest: {}",
+        serde_json::to_string_pretty(manifest).map_err(|_| "manifest render failed")?
+    );
+    if !apply {
+        println!(
+            "Dry run only. Re-run connector install FILE --apply after reviewing endpoint and credentials."
+        );
+        return Ok(());
+    }
+    if ids(root)?.len() >= 32 {
+        return Err("builder connector limit (32)".into());
+    }
+    let v = json!({"schema":"aiseeu.connector-registration.v1","project":scope.project,"revision":scope.revision,"digest":digest(manifest),"manifest":manifest});
+    super::onboarding::write_new(&file(root, id)?, &v.to_string())?;
     println!("Installed {id}; run aiseeu sync {id}. No network contacted.");
     Ok(())
 }
-fn auth(manifest:&Value)->Result<Vec<(&'static str,String)>,String>{
-    let name=if manifest["driver"]=="cloudflare-analytics"{Some("CLOUDFLARE_API_TOKEN")}else{manifest["credential_env"].as_str()};
-    match name{Some(n)=>Ok(vec![("Authorization",format!("Bearer {}",token(n)?))]),None=>Ok(vec![])}
+fn auth(manifest: &Value) -> Result<Vec<(&'static str, String)>, String> {
+    let name = if manifest["driver"] == "cloudflare-analytics" {
+        Some("CLOUDFLARE_API_TOKEN")
+    } else {
+        manifest["credential_env"].as_str()
+    };
+    match name {
+        Some(n) => Ok(vec![("Authorization", format!("Bearer {}", token(n)?))]),
+        None => Ok(vec![]),
+    }
 }
-pub(super) fn connect(root:&Path,scope:&Scope,id:&str)->Result<(),String>{
-    if std::fs::symlink_metadata(file(root,id)?).is_ok(){
-        let m=installed(root,scope,id)?;
+pub(super) fn connect(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    if std::fs::symlink_metadata(file(root, id)?).is_ok() {
+        let m = installed(root, scope, id)?;
         println!("Connector {id} already installed; no network contacted.");
-        if let Err(e)=auth(&m){println!("Next: {e}");}
+        if let Err(e) = auth(&m) {
+            println!("Next: {e}");
+        }
         return Ok(());
     }
-    if id!="cloudflare"{return Err("generate and review manifest, then run aiseeu connector install FILE --apply".into());}
-    let m=json!({"schema":contract::MANIFEST,"id":id,"driver":"cloudflare-analytics","account_id":super::connector::prompt("Cloudflare account ID","")?,"gateway":super::connector::prompt("Authorized AI Gateway ID","")?,"hours":super::connector::prompt("Previous complete UTC hours (1–24)","1")?.parse::<u64>().map_err(|_|"invalid hours")?});
+    if id != "cloudflare" {
+        return Err(
+            "generate and review manifest, then run aiseeu connector install FILE --apply".into(),
+        );
+    }
+    let m = json!({"schema":contract::MANIFEST,"id":id,"driver":"cloudflare-analytics","account_id":super::connector::prompt("Cloudflare account ID","")?,"gateway":super::connector::prompt("Authorized AI Gateway ID","")?,"hours":super::connector::prompt("Previous complete UTC hours (1–24)","1")?.parse::<u64>().map_err(|_|"invalid hours")?});
     contract::validate_manifest(&m)?;
     println!("Review Cloudflare read-only scope: {m}");
-    if super::connector::prompt("Approve and install? Type yes","no")?!="yes"{return Err("cancelled; no connector installed".into());}
-    install(root,scope,&m,true)
+    if super::connector::prompt("Approve and install? Type yes", "no")? != "yes" {
+        return Err("cancelled; no connector installed".into());
+    }
+    install(root, scope, &m, true)
 }
 
-const CF_QUERY:&str="query ($accountTag: string!, $gateway: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) { requests: aiGatewayRequestsAdaptiveGroups(limit: 1000, filter: { gateway: $gateway, datetime_geq: $start, datetime_lt: $end }, orderBy: [sum_cost_DESC]) { count sum { cost } dimensions { provider model gateway } } } } }";
-fn cf_query(m:&Value,start:u64,end:u64)->Result<Value,String>{
-    Ok(json!({"query":CF_QUERY,"variables":{"accountTag":field(m,"account_id")?,"gateway":field(m,"gateway")?,"start":iso(start)?,"end":iso(end)?}}))
+const CF_QUERY: &str = "query ($accountTag: string!, $gateway: string!, $start: Time!, $end: Time!) { viewer { accounts(filter: { accountTag: $accountTag }) { requests: aiGatewayRequestsAdaptiveGroups(limit: 1000, filter: { gateway: $gateway, datetime_geq: $start, datetime_lt: $end }, orderBy: [sum_cost_DESC]) { count sum { cost } dimensions { provider model gateway } } } } }";
+fn cf_query(m: &Value, start: u64, end: u64) -> Result<Value, String> {
+    Ok(
+        json!({"query":CF_QUERY,"variables":{"accountTag":field(m,"account_id")?,"gateway":field(m,"gateway")?,"start":iso(start)?,"end":iso(end)?}}),
+    )
 }
-fn cf_project(raw:&Value,m:&Value,scope:&Scope,start:u64,end:u64)->Result<Value,String>{
-    if !raw["errors"].is_null()&&raw["errors"].as_array().is_none_or(|a|!a.is_empty()){return Err("Cloudflare GraphQL partial errors".into());}
-    let accounts=raw["data"]["viewer"]["accounts"].as_array().filter(|a|a.len()==1).ok_or("Cloudflare account result mismatch")?;
-    let data=accounts[0]["requests"].as_array().filter(|a|a.len()<1000).ok_or("Cloudflare result missing or truncated; use shorter window")?;
-    let mut rows=Vec::new();
-    for r in data{
-        let d=&r["dimensions"];
-        if d["gateway"]!=m["gateway"]{return Err("foreign Cloudflare gateway".into());}
-        let count=r["count"].as_u64().ok_or("invalid Cloudflare sampled count")?;
-        let cost=match r["sum"].get("cost"){
-            Some(Value::Null)=>None,
-            Some(v)=>{
-                let n=super::openai_native::micros(super::openai_native::fixed(v)?)?;
-                if n<0{return Err("negative Cloudflare estimate".into());}
+fn cf_project(
+    raw: &Value,
+    m: &Value,
+    scope: &Scope,
+    start: u64,
+    end: u64,
+) -> Result<Value, String> {
+    if !raw["errors"].is_null() && raw["errors"].as_array().is_none_or(|a| !a.is_empty()) {
+        return Err("Cloudflare GraphQL partial errors".into());
+    }
+    let accounts = raw["data"]["viewer"]["accounts"]
+        .as_array()
+        .filter(|a| a.len() == 1)
+        .ok_or("Cloudflare account result mismatch")?;
+    let data = accounts[0]["requests"]
+        .as_array()
+        .filter(|a| a.len() < 1000)
+        .ok_or("Cloudflare result missing or truncated; use shorter window")?;
+    let mut rows = Vec::new();
+    for r in data {
+        let d = &r["dimensions"];
+        if d["gateway"] != m["gateway"] {
+            return Err("foreign Cloudflare gateway".into());
+        }
+        let count = r["count"]
+            .as_u64()
+            .ok_or("invalid Cloudflare sampled count")?;
+        let cost = match r["sum"].get("cost") {
+            Some(Value::Null) => None,
+            Some(v) => {
+                let n = super::openai_native::micros(super::openai_native::fixed(v)?)?;
+                if n < 0 {
+                    return Err("negative Cloudflare estimate".into());
+                }
                 Some(n.to_string())
             }
-            None=>return Err("missing Cloudflare cost field".into()),
+            None => return Err("missing Cloudflare cost field".into()),
         };
-        let provider=d["provider"].as_str().unwrap_or("unknown");
-        let model=d["model"].as_str().unwrap_or("unknown");
+        let provider = d["provider"].as_str().unwrap_or("unknown");
+        let model = d["model"].as_str().unwrap_or("unknown");
         rows.push(json!({"provider":provider,"model":model,"requests":count,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":cost}));
     }
-    let snapshot=json!({"schema":contract::SNAPSHOT,"connector":"cloudflare","project":scope.project,"revision":scope.revision,"start_ms":start,"end_ms":end,"sampling":"sampled","rows":rows});
-    contract::validate_snapshot(&snapshot,"cloudflare",scope)?;
+    let snapshot = json!({"schema":contract::SNAPSHOT,"connector":"cloudflare","project":scope.project,"revision":scope.revision,"start_ms":start,"end_ms":end,"sampling":"sampled","rows":rows});
+    contract::validate_snapshot(&snapshot, "cloudflare", scope)?;
     Ok(snapshot)
 }
-fn check_snapshot(m:&Value,v:&Value,scope:&Scope)->Result<(),String>{
-    contract::validate_snapshot(v,field(m,"id")?,scope)?;
-    if v["end_ms"].as_u64().unwrap()-v["start_ms"].as_u64().unwrap()!=m["hours"].as_u64().unwrap()*3_600_000||v["end_ms"].as_u64().unwrap()>now_ms()?{return Err("snapshot interval differs from approved window or is future".into());}
+fn check_snapshot(m: &Value, v: &Value, scope: &Scope) -> Result<(), String> {
+    contract::validate_snapshot(v, field(m, "id")?, scope)?;
+    if v["end_ms"].as_u64().unwrap() - v["start_ms"].as_u64().unwrap()
+        != m["hours"].as_u64().unwrap() * 3_600_000
+        || v["end_ms"].as_u64().unwrap() > now_ms()?
+    {
+        return Err("snapshot interval differs from approved window or is future".into());
+    }
     Ok(())
 }
-fn persist(root:&Path,scope:&Scope,m:&Value,v:&Value)->Result<(),String>{
-    check_snapshot(m,v,scope)?;
-    let id=field(m,"id")?;
-    let now=now_ms()?;
-    let end=v["end_ms"].as_u64().unwrap();
-    let wrapper=json!({"schema":"aiseeu.connector-saved.v1","project":scope.project,"revision":scope.revision,"manifest_digest":digest(m),"snapshot":v});
-    super::onboarding::write_new(&root.join(format!("builder-snapshot-{id}-{end:020}-{now:020}.json")),&wrapper.to_string())?;
+fn persist(root: &Path, scope: &Scope, m: &Value, v: &Value) -> Result<(), String> {
+    check_snapshot(m, v, scope)?;
+    let id = field(m, "id")?;
+    let now = now_ms()?;
+    let end = v["end_ms"].as_u64().unwrap();
+    let wrapper = json!({"schema":"aiseeu.connector-saved.v1","project":scope.project,"revision":scope.revision,"manifest_digest":digest(m),"snapshot":v});
+    super::onboarding::write_new(
+        &root.join(format!("builder-snapshot-{id}-{end:020}-{now:020}.json")),
+        &wrapper.to_string(),
+    )?;
     println!("Saved {id} evidence. Run aiseeu analyze or aiseeu dashboard; restart MCP.");
     Ok(())
 }
-pub(super) fn preflight(root:&Path,scope:&Scope,id:&str)->Result<(),String>{
-    auth(&installed(root,scope,id)?)?;
+pub(super) fn preflight(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    auth(&installed(root, scope, id)?)?;
     Ok(())
 }
-pub(super) fn sync(root:&Path,scope:&Scope,id:&str)->Result<(),String>{
-    let m=installed(root,scope,id)?;
-    let auth=auth(&m)?;
-    let end=now_ms()?/3_600_000*3_600_000;
-    let start=end.checked_sub(m["hours"].as_u64().unwrap()*3_600_000).ok_or("invalid window")?;
-    let v=if id=="cloudflare"{
-        let raw=request("api.cloudflare.com","/client/v4/graphql",&auth,&cf_query(&m,start,end)?)?;
-        cf_project(&raw,&m,scope,start,end)?
-    }else{
-        let query=[("connector",id.into()),("project",scope.project.clone()),("revision",scope.revision.clone()),("start_ms",start.to_string()),("end_ms",end.to_string())];
-        let (v,_)=get_json(field(&m,"endpoint")?,&query,&auth,8*1024*1024)?;
-        if v["start_ms"]!=start||v["end_ms"]!=end{return Err("returned snapshot window mismatch".into());}
+pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    let m = installed(root, scope, id)?;
+    let auth = auth(&m)?;
+    let end = now_ms()? / 3_600_000 * 3_600_000;
+    let start = end
+        .checked_sub(m["hours"].as_u64().unwrap() * 3_600_000)
+        .ok_or("invalid window")?;
+    let v = if id == "cloudflare" {
+        let raw = request(
+            "api.cloudflare.com",
+            "/client/v4/graphql",
+            &auth,
+            &cf_query(&m, start, end)?,
+        )?;
+        cf_project(&raw, &m, scope, start, end)?
+    } else {
+        let query = [
+            ("connector", id.into()),
+            ("project", scope.project.clone()),
+            ("revision", scope.revision.clone()),
+            ("start_ms", start.to_string()),
+            ("end_ms", end.to_string()),
+        ];
+        let (v, _) = get_json(field(&m, "endpoint")?, &query, &auth, 8 * 1024 * 1024)?;
+        if v["start_ms"] != start || v["end_ms"] != end {
+            return Err("returned snapshot window mismatch".into());
+        }
         v
     };
-    persist(root,scope,&m,&v)
+    persist(root, scope, &m, &v)
 }
-fn section(root:&Path,scope:&Scope,id:&str)->Result<Section,String>{
-    let m=installed(root,scope,id)?;
-    let saved=load_json(&latest_window_snapshot(root,&format!("builder-snapshot-{id}-"))?)?;
-    if saved.as_object().is_none_or(|o|o.len()!=5)||saved["schema"]!="aiseeu.connector-saved.v1"||saved["project"]!=scope.project||saved["revision"]!=scope.revision||saved["manifest_digest"]!=digest(&m){return Err("snapshot registration mismatch".into());}
-    let v=&saved["snapshot"];
-    check_snapshot(&m,v,scope)?;
-    let rows=v["rows"].as_array().ok_or("invalid rows")?;
-    let mut headers=vec!["Provider","Model","Model requests","Estimated cost"];
-    let more=[("failures","Failures"),("p95_ms","p95 latency"),("input_tokens","Input tokens"),("output_tokens","Output tokens")].into_iter().filter(|(k,_)|rows.iter().any(|r|!r[*k].is_null())).collect::<Vec<_>>();
-    headers.extend(more.iter().map(|(_,h)|*h));
-    let display=|v:&Value|v.as_u64().map_or_else(||"unknown".into(),|n|n.to_string());
-    let table=rows.iter().map(|r|{
-        let cost=r["estimated_usd_micros"].as_str().and_then(|s|s.parse::<i64>().ok()).map_or_else(||"unknown".into(),|n|format!("USD {}",money(n)));
-        let mut row=vec![r["provider"].as_str().unwrap().into(),r["model"].as_str().unwrap().into(),display(&r["requests"]),cost];
-        for (k,_) in &more{
-            let raw=display(&r[*k]);
-            row.push(if *k=="p95_ms"&&raw!="unknown"{format!("{raw} ms")}else{raw});
+fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
+    let m = installed(root, scope, id)?;
+    let saved = load_json(&latest_window_snapshot(
+        root,
+        &format!("builder-snapshot-{id}-"),
+    )?)?;
+    if saved.as_object().is_none_or(|o| o.len() != 5)
+        || saved["schema"] != "aiseeu.connector-saved.v1"
+        || saved["project"] != scope.project
+        || saved["revision"] != scope.revision
+        || saved["manifest_digest"] != digest(&m)
+    {
+        return Err("snapshot registration mismatch".into());
+    }
+    let v = &saved["snapshot"];
+    check_snapshot(&m, v, scope)?;
+    let rows = v["rows"].as_array().ok_or("invalid rows")?;
+    let mut headers = vec!["Provider", "Model", "Model requests", "Estimated cost"];
+    let more = [
+        ("failures", "Failures"),
+        ("p95_ms", "p95 latency"),
+        ("input_tokens", "Input tokens"),
+        ("output_tokens", "Output tokens"),
+    ]
+    .into_iter()
+    .filter(|(k, _)| rows.iter().any(|r| !r[*k].is_null()))
+    .collect::<Vec<_>>();
+    headers.extend(more.iter().map(|(_, h)| *h));
+    let display = |v: &Value| {
+        v.as_u64()
+            .map_or_else(|| "unknown".into(), |n| n.to_string())
+    };
+    let table = rows
+        .iter()
+        .map(|r| {
+            let cost = r["estimated_usd_micros"]
+                .as_str()
+                .and_then(|s| s.parse::<i64>().ok())
+                .map_or_else(|| "unknown".into(), |n| format!("USD {}", money(n)));
+            let mut row = vec![
+                r["provider"].as_str().unwrap().into(),
+                r["model"].as_str().unwrap().into(),
+                display(&r["requests"]),
+                cost,
+            ];
+            for (k, _) in &more {
+                let raw = display(&r[*k]);
+                row.push(if *k == "p95_ms" && raw != "unknown" {
+                    format!("{raw} ms")
+                } else {
+                    raw
+                });
+            }
+            row
+        })
+        .collect();
+    Ok(Section {
+        title: format!("{id} — connector evidence"),
+        detail: format!(
+            "Window {} to {} (exclusive); sampling: {}. External source-declared aggregates; estimated USD only, not invoice. Empty or unknown is not proof of zero or health. No source revision attribution.",
+            iso(v["start_ms"].as_u64().unwrap())?,
+            iso(v["end_ms"].as_u64().unwrap())?,
+            field(v, "sampling")?
+        ),
+        headers,
+        rows: table,
+    })
+}
+pub(super) fn sections(root: &Path, scope: &Scope) -> Vec<Source> {
+    let mut ids = match ids(root) {
+        Ok(v) => v,
+        Err(_) => {
+            return vec![Source::new(
+                "connector-registry",
+                "Connector Builder",
+                Some(Err("registry invalid".into())),
+                "Registry unavailable; review workspace.",
+                "",
+            )];
         }
-        row
-    }).collect();
-    Ok(Section{title:format!("{id} — connector evidence"),detail:format!("Window {} to {} (exclusive); sampling: {}. External source-declared aggregates; estimated USD only, not invoice. Empty or unknown is not proof of zero or health. No source revision attribution.",iso(v["start_ms"].as_u64().unwrap())?,iso(v["end_ms"].as_u64().unwrap())?,field(v,"sampling")?),headers,rows:table})
-}
-pub(super) fn sections(root:&Path,scope:&Scope)->Vec<Source>{
-    let mut ids=match ids(root){Ok(v)=>v,Err(_)=>return vec![Source::new("connector-registry","Connector Builder",Some(Err("registry invalid".into())),"Registry unavailable; review workspace.","")]};
-    if !ids.iter().any(|id|id=="cloudflare"){ids.push("cloudflare".into());}
+    };
+    if !ids.iter().any(|id| id == "cloudflare") {
+        ids.push("cloudflare".into());
+    }
     ids.into_iter().map(|id|Source::new(&id,&id,if std::fs::symlink_metadata(file(root,&id).unwrap()).is_ok(){Some(section(root,scope,&id))}else{None},"Installed; snapshot unavailable or rejected. Run aiseeu sync SOURCE.","Not configured. Run aiseeu connect cloudflare or install a reviewed custom manifest.")).collect()
 }
-pub(super) fn report(root:&Path,scope:&Scope,id:&str)->Result<(),String>{
-    let s=section(root,scope,id)?;
-    println!("{}\n{}",s.title,s.detail);
-    for row in s.rows{println!("{}",s.headers.iter().zip(row).map(|(h,v)|format!("{h}: {v}")).collect::<Vec<_>>().join(" | "));}
+pub(super) fn report(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    let s = section(root, scope, id)?;
+    println!("{}\n{}", s.title, s.detail);
+    for row in s.rows {
+        println!(
+            "{}",
+            s.headers
+                .iter()
+                .zip(row)
+                .map(|(h, v)| format!("{h}: {v}"))
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
+    }
     Ok(())
 }
-pub(super) fn dispatch(args:&[String])->Option<Result<(),String>>{
+pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
     match args {
         [a,id,driver] if a=="template"=>Some(contract::template(id,driver).map(|v|println!("{}",serde_json::to_string_pretty(&v).expect("JSON value"))).map_err(str::to_string)),
         [a] if a=="schema"=>{println!("{}",contract::schema_info());Some(Ok(()))},
@@ -180,27 +354,31 @@ pub(super) fn dispatch(args:&[String])->Option<Result<(),String>>{
 }
 
 #[cfg(test)]
-mod tests{
+mod tests {
     use super::*;
     #[test]
-    fn cloudflare_projection_does_not_infer_other_metrics(){
-        let mut m=contract::template("cloudflare","cloudflare-analytics").unwrap();
-        m["gateway"]=json!("fixture");
-        let scope=Scope{project:"pilot".into(),revision:"a".repeat(40)};
-        let body=cf_query(&m,3_600_000,7_200_000).unwrap();
-        assert_eq!(body["variables"]["gateway"],"fixture");
+    fn cloudflare_projection_does_not_infer_other_metrics() {
+        let mut m = contract::template("cloudflare", "cloudflare-analytics").unwrap();
+        m["gateway"] = json!("fixture");
+        let scope = Scope {
+            project: "pilot".into(),
+            revision: "a".repeat(40),
+        };
+        let body = cf_query(&m, 3_600_000, 7_200_000).unwrap();
+        assert_eq!(body["variables"]["gateway"], "fixture");
         assert!(body["query"].as_str().unwrap().starts_with("query "));
-        let page=json!({"data":{"viewer":{"accounts":[{"requests":[{"count":12,"sum":{"cost":0.25},"dimensions":{"provider":"openai","model":"fixture","gateway":"fixture"},"private":"discard"}]}]}},"errors":null});
-        let v=cf_project(&page,&m,&scope,3_600_000,7_200_000).unwrap();
-        assert_eq!(v["rows"][0]["estimated_usd_micros"],"250000");
-        assert_eq!(v["sampling"],"sampled");
+        let page = json!({"data":{"viewer":{"accounts":[{"requests":[{"count":12,"sum":{"cost":0.25},"dimensions":{"provider":"openai","model":"fixture","gateway":"fixture"},"private":"discard"}]}]}},"errors":null});
+        let v = cf_project(&page, &m, &scope, 3_600_000, 7_200_000).unwrap();
+        assert_eq!(v["rows"][0]["estimated_usd_micros"], "250000");
+        assert_eq!(v["sampling"], "sampled");
         assert!(v["rows"][0]["p95_ms"].is_null());
         assert!(!v.to_string().contains("discard"));
-        let mut wrong=page.clone();
-        wrong["data"]["viewer"]["accounts"][0]["requests"][0]["dimensions"]["gateway"]=json!("other");
-        assert!(cf_project(&wrong,&m,&scope,3_600_000,7_200_000).is_err());
-        let mut wrong=page;
-        wrong["errors"]=json!([{"message":"partial"}]);
-        assert!(cf_project(&wrong,&m,&scope,3_600_000,7_200_000).is_err());
+        let mut wrong = page.clone();
+        wrong["data"]["viewer"]["accounts"][0]["requests"][0]["dimensions"]["gateway"] =
+            json!("other");
+        assert!(cf_project(&wrong, &m, &scope, 3_600_000, 7_200_000).is_err());
+        let mut wrong = page;
+        wrong["errors"] = json!([{"message":"partial"}]);
+        assert!(cf_project(&wrong, &m, &scope, 3_600_000, 7_200_000).is_err());
     }
 }

@@ -616,7 +616,9 @@ fn google_report(rows: &[Value]) -> Result<(), String> {
 }
 
 fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
-    if aiseeu_report::connector_contract::valid_id(source){return super::connector_builder::sync(root,scope,source);}
+    if aiseeu_report::connector_contract::valid_id(source) {
+        return super::connector_builder::sync(root, scope, source);
+    }
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
     if source == "anthropic" {
@@ -756,15 +758,30 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
     let source = match args {
         [] => {
             println!("Connect a source (no external request yet):");
-            let mut choices:Vec<String>=SOURCES.iter().map(|s|s.to_string()).collect();
+            let mut choices: Vec<String> = SOURCES.iter().map(|s| s.to_string()).collect();
             choices.push("cloudflare".into());
-            choices.extend(super::connector_builder::ids(&root)?.into_iter().filter(|id|id!="cloudflare"));
+            choices.extend(
+                super::connector_builder::ids(&root)?
+                    .into_iter()
+                    .filter(|id| id != "cloudflare"),
+            );
             for (i, source) in choices.iter().enumerate() {
-                let status = if SOURCES.contains(&source.as_str())&&config(&root,&scope,source).is_ok() {"configured"} else {"review settings"};
-                println!("  {}. {source} — {status}",i+1);
+                let status = if SOURCES.contains(&source.as_str())
+                    && config(&root, &scope, source).is_ok()
+                {
+                    "configured"
+                } else {
+                    "review settings"
+                };
+                println!("  {}. {source} — {status}", i + 1);
             }
-            let selection=prompt("Select source number","")?.parse::<usize>().map_err(|_|"invalid selection")?;
-            choices.get(selection.checked_sub(1).ok_or("invalid selection")?).ok_or("no source selected")?.clone()
+            let selection = prompt("Select source number", "")?
+                .parse::<usize>()
+                .map_err(|_| "invalid selection")?;
+            choices
+                .get(selection.checked_sub(1).ok_or("invalid selection")?)
+                .ok_or("no source selected")?
+                .clone()
         }
         [source] => source.clone(),
         _ => {
@@ -773,7 +790,9 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
             );
         }
     };
-    if aiseeu_report::connector_contract::valid_id(&source){return super::connector_builder::connect(&root,&scope,&source);}
+    if aiseeu_report::connector_contract::valid_id(&source) {
+        return super::connector_builder::connect(&root, &scope, &source);
+    }
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
     }
@@ -800,14 +819,21 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
             configured.push(source);
         }
     }
-    let custom=super::connector_builder::ids(root)?;
-    for id in &custom{super::connector_builder::preflight(root,scope,id)?;}
-    if configured.is_empty()&&custom.is_empty() {
+    let custom = super::connector_builder::ids(root)?;
+    for id in &custom {
+        super::connector_builder::preflight(root, scope, id)?;
+    }
+    if configured.is_empty() && custom.is_empty() {
         return Err("no sources configured; run aiseeu connect".into());
     }
     println!(
         "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag).",
-        configured.iter().map(|s|s.to_string()).chain(custom.iter().cloned()).collect::<Vec<_>>().join(", ")
+        configured
+            .iter()
+            .map(|s| s.to_string())
+            .chain(custom.iter().cloned())
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     if configured.contains(&"google")
         && !yes
@@ -822,7 +848,12 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
             failures += 1;
         }
     }
-    for id in custom{if let Err(e)=super::connector_builder::sync(root,scope,&id){eprintln!("{id}: {e}");failures+=1;}}
+    for id in custom {
+        if let Err(e) = super::connector_builder::sync(root, scope, &id) {
+            eprintln!("{id}: {e}");
+            failures += 1;
+        }
+    }
     if failures > 0 {
         return Err("sync incomplete; successful sources remain saved; run aiseeu analyze".into());
     }
@@ -831,7 +862,9 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 }
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
-    if aiseeu_report::connector_contract::valid_id(source){return super::connector_builder::report(root,scope,source);}
+    if aiseeu_report::connector_contract::valid_id(source) {
+        return super::connector_builder::report(root, scope, source);
+    }
     let cfg = config(root, scope, source)?;
     if source == "anthropic" {
         return super::anthropic_native::print_report(root, scope);

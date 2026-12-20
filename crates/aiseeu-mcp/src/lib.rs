@@ -150,34 +150,72 @@ fn call_project(
     let finding = report.and_then(Report::finding);
     use aiseeu_report::connector_contract as contract;
     let result = match name {
-        "get_connector_schema" | "discover_connector" if obj.is_empty()=> {
-            let mut info=contract::schema_info();
-            if name=="discover_connector" {info["sources"]=overview.summary()["sources"].clone();}
+        "get_connector_schema" | "discover_connector" if obj.is_empty() => {
+            let mut info = contract::schema_info();
+            if name == "discover_connector" {
+                info["sources"] = overview.summary()["sources"].clone();
+            }
             info
         }
-        "generate_connector_template" if obj.len()==2=>{
-            let id=args["id"].as_str().ok_or("invalid ID")?;
-            let driver=args["driver"].as_str().ok_or("invalid driver")?;
+        "generate_connector_template" if obj.len() == 2 => {
+            let id = args["id"].as_str().ok_or("invalid ID")?;
+            let driver = args["driver"].as_str().ok_or("invalid driver")?;
             json!({"manifest":contract::template(id,driver)?,"install":"Review and save manifest; developer runs aiseeu connector install FILE --apply. No write performed."})
         }
-        "validate_connector" if obj.len()==1&&obj.contains_key("manifest")=>{
-            match contract::validate_manifest(&args["manifest"]){Ok(())=>json!({"valid":true,"scope":"structure only; explicit approval required"}),Err(e)=>json!({"valid":false,"reason":e})}
+        "validate_connector" if obj.len() == 1 && obj.contains_key("manifest") => {
+            match contract::validate_manifest(&args["manifest"]) {
+                Ok(()) => {
+                    json!({"valid":true,"scope":"structure only; explicit approval required"})
+                }
+                Err(e) => json!({"valid":false,"reason":e}),
+            }
         }
-        "test_connector" if obj.len()==2&&obj.contains_key("manifest")&&obj.contains_key("snapshot")=>{
-            let m=&args["manifest"];
-            let v=&args["snapshot"];
-            let result=contract::validate_manifest(m).and_then(|_|contract::validate_snapshot(v,m["id"].as_str().ok_or("invalid ID")?,&overview.scope)).and_then(|_|{
-                if v["end_ms"].as_u64().unwrap()-v["start_ms"].as_u64().unwrap()!=m["hours"].as_u64().unwrap()*3_600_000 {Err("window differs from manifest")}else{Ok(())}
-            });
-            match result{Ok(())=>json!({"valid":true,"scope":"synthetic contract test only; no live API accessed"}),Err(e)=>json!({"valid":false,"reason":e})}
+        "test_connector"
+            if obj.len() == 2 && obj.contains_key("manifest") && obj.contains_key("snapshot") =>
+        {
+            let m = &args["manifest"];
+            let v = &args["snapshot"];
+            let result = contract::validate_manifest(m)
+                .and_then(|_| {
+                    contract::validate_snapshot(
+                        v,
+                        m["id"].as_str().ok_or("invalid ID")?,
+                        &overview.scope,
+                    )
+                })
+                .and_then(|_| {
+                    if v["end_ms"].as_u64().unwrap() - v["start_ms"].as_u64().unwrap()
+                        != m["hours"].as_u64().unwrap() * 3_600_000
+                    {
+                        Err("window differs from manifest")
+                    } else {
+                        Ok(())
+                    }
+                });
+            match result {
+                Ok(()) => {
+                    json!({"valid":true,"scope":"synthetic contract test only; no live API accessed"})
+                }
+                Err(e) => json!({"valid":false,"reason":e}),
+            }
         }
-        "get_connector_status" if obj.len()==1=>{
-            let id=args["id"].as_str().filter(|s|contract::valid_id(s)).ok_or("invalid connector ID")?;
-            let summary=overview.summary();
-            let source=summary["sources"].as_array().and_then(|a|a.iter().find(|s|s["source"]==id));
+        "get_connector_status" if obj.len() == 1 => {
+            let id = args["id"]
+                .as_str()
+                .filter(|s| contract::valid_id(s))
+                .ok_or("invalid connector ID")?;
+            let summary = overview.summary();
+            let source = summary["sources"]
+                .as_array()
+                .and_then(|a| a.iter().find(|s| s["source"] == id));
             json!({"source":id,"snapshot":source,"status":if source.is_some(){"saved_source_status"}else{"not_installed"},"note":"No live check; restart after sync."})
         }
-        "get_connector_schema"|"discover_connector"|"generate_connector_template"|"validate_connector"|"test_connector"|"get_connector_status"=>return Err("invalid connector tool arguments"),
+        "get_connector_schema"
+        | "discover_connector"
+        | "generate_connector_template"
+        | "validate_connector"
+        | "test_connector"
+        | "get_connector_status" => return Err("invalid connector tool arguments"),
 
         "get_source_metrics" | "get_costs" | "get_performance" | "compare_models" => {
             if obj

@@ -45,7 +45,11 @@ impl Source {
                 Section::status(title, unconfigured),
             ),
         };
-        Self { id:id.into(), state, section }
+        Self {
+            id: id.into(),
+            state,
+            section,
+        }
     }
 
     fn summary(&self) -> Value {
