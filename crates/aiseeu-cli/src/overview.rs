@@ -217,6 +217,13 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
     let note = format!(
         "Sources may overlap and cover different periods. No cross-source totals or automatic attribution. {pricing}"
     );
+    let (openai_cost, openai_usage) = match super::connector::config(root,scope,"openai") {
+        Ok(_) => match super::openai_native::sections(root,scope) {
+            Ok((cost,usage)) => (Some(Ok(cost)),Some(Ok(usage))),
+            Err(e) => (Some(Err(e.clone())),Some(Err(e))),
+        },
+        Err(_) => (None,None),
+    };
     let sources = vec![
         Source::new(
             "local",
@@ -275,6 +282,10 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
             "Configured; no valid saved snapshot. Run aiseeu sync langsmith.",
             "Not configured or invalid. Run aiseeu connect langsmith.",
         ),
+        Source::new("openai","OpenAI reported billing",openai_cost,
+            "Configured; no valid saved snapshot. Run aiseeu sync openai.","Not configured or invalid. Run aiseeu connect openai."),
+        Source::new("openai-usage","OpenAI completions usage",openai_usage,
+            "Configured; no valid saved snapshot. Run aiseeu sync openai.","Not configured or invalid. Run aiseeu connect openai."),
     ];
     Overview {
         scope: scope.clone(),

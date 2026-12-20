@@ -63,6 +63,47 @@ fn validate_usage(usage: &[Value]) -> Result<u64, String> {
     Ok(requests)
 }
 
+pub(super) fn validate_projection(input: &Value, project: &str) -> Result<(i64, u64), String> {
+    fields(
+        input,
+        &[
+            "schema",
+            "openai_project",
+            "currency",
+            "start_ms",
+            "end_ms",
+            "snapshot_ms",
+            "costs",
+            "completions_usage",
+        ],
+    )?;
+    if field_str(input, "schema")? != "aiseeu-openai-billing-v1"
+        || field_str(input, "openai_project")? != project
+    {
+        return Err("OpenAI export schema or project mismatch".into());
+    }
+    let currency = field_str(input, "currency")?;
+    if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
+        return Err("invalid currency".into());
+    }
+    let start = integer(input, "start_ms")?;
+    let end = integer(input, "end_ms")?;
+    let snapshot = integer(input, "snapshot_ms")?;
+    if !start.is_multiple_of(DAY_MS)
+        || !end.is_multiple_of(DAY_MS)
+        || end <= start
+        || end - start > 31 * DAY_MS
+        || snapshot < end
+    {
+        return Err("invalid closed UTC daily interval".into());
+    }
+    let costs = array(input, "costs")?;
+    let usage = array(input, "completions_usage")?;
+    let billed = reported_cost(costs)?;
+    let requests = validate_usage(usage)?;
+    Ok((billed, requests))
+}
+
 pub fn dispatch(args: &[String]) -> Result<(), String> {
     let mut options = BTreeMap::new();
     let mut comparable = false;
@@ -108,43 +149,13 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
         return Err("OpenAI export exceeds byte limit".into());
     }
     let input: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid OpenAI export JSON")?;
-    fields(
-        &input,
-        &[
-            "schema",
-            "openai_project",
-            "currency",
-            "start_ms",
-            "end_ms",
-            "snapshot_ms",
-            "costs",
-            "completions_usage",
-        ],
-    )?;
-    if field_str(&input, "schema")? != "aiseeu-openai-billing-v1"
-        || field_str(&input, "openai_project")? != project
-    {
-        return Err("OpenAI export schema or project mismatch".into());
-    }
+    let (billed, requests) = validate_projection(&input, project)?;
     let currency = field_str(&input, "currency")?;
-    if currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase()) {
-        return Err("invalid currency".into());
-    }
     let start = integer(&input, "start_ms")?;
     let end = integer(&input, "end_ms")?;
     let snapshot = integer(&input, "snapshot_ms")?;
-    if !start.is_multiple_of(DAY_MS)
-        || !end.is_multiple_of(DAY_MS)
-        || end <= start
-        || end - start > 31 * DAY_MS
-        || snapshot < end
-    {
-        return Err("invalid closed UTC daily interval".into());
-    }
     let costs = array(&input, "costs")?;
     let usage = array(&input, "completions_usage")?;
-    let billed = reported_cost(costs)?;
-    let requests = validate_usage(usage)?;
     let (catalog, totals, unknown_provider) = super::billing::local_estimates(
         &scope,
         "openai",
