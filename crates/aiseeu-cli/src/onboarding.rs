@@ -113,7 +113,7 @@ fn private_dir(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn regular(path: &Path) -> Result<(), String> {
+pub(super) fn regular(path: &Path) -> Result<(), String> {
     let meta = fs::symlink_metadata(path).map_err(|_| fail("required workspace file missing"))?;
     if !meta.is_file() || meta.file_type().is_symlink() {
         return Err(fail("workspace file must be regular, not a symlink"));
@@ -128,7 +128,7 @@ fn regular(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn write_new(path: &Path, text: &str) -> Result<(), String> {
+pub(super) fn write_new(path: &Path, text: &str) -> Result<(), String> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -608,6 +608,12 @@ fn onboard(cwd: &Path, name: Option<&str>, apply: bool) -> Result<(), String> {
     }
     println!("Pricing and runtime evidence still require owner setup. Run aiseeu doctor.");
     Ok(())
+}
+
+pub(super) fn connector_workspace() -> Result<(PathBuf, Scope), String> {
+    let project = Project::load(&std::env::current_dir().map_err(|_| fail("working directory unavailable"))?)?;
+    let workspace = project.workspace();
+    Ok((workspace, project.scope))
 }
 
 pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {

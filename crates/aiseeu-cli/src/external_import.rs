@@ -39,7 +39,7 @@ fn optional_number(row: &Value, key: &str) -> Result<Option<u64>, String> {
     }
 }
 
-fn decode(value: &Value, scope: &Scope) -> Result<Vec<RuntimeEvidence>, String> {
+pub(super) fn decode(value: &Value, scope: &Scope) -> Result<Vec<RuntimeEvidence>, String> {
     if value["schema"] != "aiseeu.external-attempts.v1"
         || value["project"] != scope.project.as_str()
         || value["revision"] != scope.revision.as_str()

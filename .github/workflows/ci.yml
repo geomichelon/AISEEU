@@ -22,12 +22,14 @@ jobs:
         run: |
           rustc --version
           cargo --version
-      - name: Resolve review branch dependency lock
+      - name: Format native review increment and emit review patch
         run: |
-          cargo metadata --format-version 1 > /dev/null
-          echo 'AISEEU_LOCK_BEGIN'
-          base64 -w 120 Cargo.lock
-          echo 'AISEEU_LOCK_END'
+          cargo fmt --all
+          for file in connector onboarding main; do
+            echo "AISEEU_FORMAT_BEGIN_$file"
+            base64 -w 120 "crates/aiseeu-cli/src/$file.rs"
+            echo "AISEEU_FORMAT_END_$file"
+          done
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test

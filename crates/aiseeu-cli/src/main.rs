@@ -22,6 +22,7 @@ mod azure_billing;
 mod billing;
 mod billing_projection;
 mod cloud_metrics;
+mod connector;
 mod discovery;
 mod external_import;
 mod instrumentation;
@@ -56,6 +57,7 @@ Billing: billing estimate-replicate --file PATH --project ID --revision SHA --ca
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
+Connectors: connector list|status|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
@@ -334,6 +336,20 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "connector" || arg == "sync") {
+        let result = if args[0] == "sync" {
+            connector::dispatch(&args)
+        } else {
+            connector::dispatch(&args[1..])
+        };
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("connector: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "metrics") {
         return match cloud_metrics::dispatch(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
