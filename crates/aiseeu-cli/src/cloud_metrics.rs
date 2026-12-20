@@ -104,8 +104,7 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
     if bytes.len() as u64 > MAX_BYTES {
         return Err("cloud metric projection exceeds limit".into());
     }
-    let value: Value =
-        serde_json::from_slice(&bytes).map_err(|_| "invalid cloud metrics JSON")?;
+    let value: Value = serde_json::from_slice(&bytes).map_err(|_| "invalid cloud metrics JSON")?;
     fields(
         &value,
         &[
