@@ -26,6 +26,7 @@ mod external_import;
 mod instrumentation;
 mod onboarding;
 mod openai_billing;
+mod promptfoo;
 mod replicate_billing;
 mod source_adapters;
 mod source_cost;
@@ -50,6 +51,7 @@ Billing: billing reconcile-anthropic --file PATH --project ID --revision SHA --d
 Billing: billing reconcile-azure --file PATH --project ID --revision SHA --db PATH --catalog PATH --resource ARM_ID --provider ID [--confirm-comparable-scope]\n\
 Billing: billing reconcile-aws --file PATH --project ID --revision SHA --db PATH --catalog PATH --account ID [--confirm-comparable-scope]\n\
 Billing: billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\n\
+Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {
@@ -328,6 +330,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|arg| arg == "eval") {
+        return match promptfoo::dispatch(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("evaluation failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "billing") {
         return match billing::dispatch(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,

@@ -32,6 +32,10 @@ Project-scoped OpenAI Costs and Completions Usage pages can be normalized offlin
 
 A named-workspace projection supports offline imports or explicitly authorized bounded read-only extraction using the new Analytics beta API. `aiseeu billing reconcile-anthropic` reports aggregate model/type/token costs, usage and cache counters, data freshness and local estimate coverage, without claiming invoice finality. See [Anthropic Billing](docs/development/ANTHROPIC_BILLING.md); authenticated staging and MCP exposure remain gated.
 
+### Promptfoo quality evaluation (experimental)
+
+Import a reviewed Promptfoo EvaluateSummary v3 grid offline using the private projection helper, then run `aiseeu eval promptfoo` for pass/fail/error counts, score coverage, fresh-response p95 latency and reported estimate coverage by configuration. A baseline comparison requires an explicitly equivalent test suite. No model invocation, billed-cost claim, production trace attribution or MCP evaluation access is implied. See [Promptfoo evaluation](docs/development/PROMPTFOO_EVALUATION.md).
+
 ### Azure / Microsoft Foundry billing (experimental)
 
 Normalize a reviewed MCA ActualCost CSV offline and reconcile one Cognitive Services resource against stored Azure OpenAI or Azure AI Inference OTel estimates with `aiseeu billing reconcile-azure`. Signed charge groups remain separate from guarded Usage-only variance; no live Azure access, deployment-level allocation or final invoice is implied. See [Azure MCA billing](docs/development/AZURE_MCA_BILLING.md).
@@ -183,6 +187,7 @@ AISeeU will run independently using OpenTelemetry and local SQLite, or reuse the
 | Gemini, OpenAI, Anthropic, Replicate | Usage, price and opt-in benchmark evidence | Gemini pilot first, broader v0.3 |
 | LangChain | Optional instrumentation of chains, tools, retrieval and model attempts | v0.3+ |
 | Datadog / Langfuse | Read-only import of authorized telemetry | v0.4+ candidate adapters |
+| Promptfoo | Evaluation outcomes, score, latency and estimate coverage | Offline v3 review candidate |
 | Sentry, LangSmith, Phoenix | Additional sources | Demand-driven, verified per integration |
 | Git / GitHub | Source revision and optional CI context | Local first; remote later |
 | Codex / Claude Code | Read-only MCP clients | v0.1; Hermes and Cursor later candidates |

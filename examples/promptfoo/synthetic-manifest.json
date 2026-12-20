@@ -1,0 +1,21 @@
+{
+  "schema": "aiseeu-promptfoo-manifest-v1",
+  "project": "pilot",
+  "revision": "rev-1",
+  "run_id": "quality-1",
+  "test_indices": [0, 1, 2],
+  "configurations": [
+    {
+      "prompt_idx": 0,
+      "alias": "baseline",
+      "provider_id": "fixture:baseline",
+      "prompt_id": "fixture-prompt"
+    },
+    {
+      "prompt_idx": 1,
+      "alias": "candidate",
+      "provider_id": "fixture:candidate",
+      "prompt_id": "fixture-prompt"
+    }
+  ]
+}
