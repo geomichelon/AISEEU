@@ -26,6 +26,7 @@ mod cloud_metrics;
 mod connector;
 mod connector_builder;
 mod discovery;
+mod examples;
 mod external_import;
 mod instrumentation;
 mod langfuse;
@@ -66,6 +67,7 @@ Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
 Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
 Connectors: connector list|status|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
+Examples: examples; example run NAME [--here]\n\
 Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|ingest ID FILE --apply\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
@@ -345,6 +347,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let Some(result) = examples::dispatch(&args) {
+        return match result {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("example: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "connect") {
         return match connector::connect(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,

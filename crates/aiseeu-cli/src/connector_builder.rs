@@ -60,7 +60,7 @@ pub(super) fn ids(root: &Path) -> Result<Vec<String>, String> {
     ids.sort();
     Ok(ids)
 }
-fn install(root: &Path, scope: &Scope, manifest: &Value, apply: bool) -> Result<(), String> {
+pub(super) fn install(root: &Path, scope: &Scope, manifest: &Value, apply: bool) -> Result<(), String> {
     contract::validate_manifest(manifest)?;
     let id = field(manifest, "id")?;
     if manifest["endpoint"]
@@ -185,7 +185,7 @@ fn check_snapshot(m: &Value, v: &Value, scope: &Scope) -> Result<(), String> {
     }
     Ok(())
 }
-fn persist(root: &Path, scope: &Scope, m: &Value, v: &Value) -> Result<(), String> {
+pub(super) fn persist(root: &Path, scope: &Scope, m: &Value, v: &Value) -> Result<(), String> {
     check_snapshot(m, v, scope)?;
     let id = field(m, "id")?;
     let now = now_ms()?;

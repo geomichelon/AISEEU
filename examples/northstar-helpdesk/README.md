@@ -1,18 +1,36 @@
 # Northstar Helpdesk
 
-A small fictional Go support application for inspecting a retry policy, model costs and evidence linked to committed code. No Go compiler, API key, Python or real model call is needed for the lab.
+A fictional Go support application for inspecting retries, costs and committed code.
+No Go compiler, API key, Python, Bash or real model call is needed.
 
-1. Install the matching [AISeeU Community preview](https://github.com/geomichelon/AISEEU#install-aiseeu) (or the public Homebrew release once published).
-2. Extract the ZIP into a new folder outside other Git projects. Open Terminal in the extracted folder.
-3. Run:
+Install the matching [AISeeU Community preview](https://github.com/geomichelon/AISEEU#install-aiseeu)
+(or the public Homebrew release once published). Git must be installed.
+
+**Without downloading anything:** from a directory outside any Git repository, run:
 
 ```sh
-sh start.sh
+aiseeu example run northstar-helpdesk
+cd northstar-helpdesk
 aiseeu dashboard
 ```
 
-The starter creates a Git baseline, initializes a private AISeeU workspace, configures the included Go callsite, and sends two fictional attempts (a timeout followed by a successful retry) to a temporary loopback receiver. No external calls. The included rates are invented. Expected: two observed attempts, one timeout-related retry, USD 0.200004 known estimated cost and USD 0.100002 estimated retry cost. Real costs and verified savings are unknown.
+**From this ZIP:** extract into a fresh folder outside existing Git projects, open
+Terminal in that extracted folder and run:
 
-Try `aiseeu discover`, `aiseeu instrument --preview`, `aiseeu scan`, `aiseeu analyze`, and `aiseeu report --format markdown`. To use an installed coding agent, run `aiseeu integrate claude --apply` or `aiseeu integrate codex --apply`, restart it in this folder, and ask AISeeU for the evidence and a validation plan without editing code.
+```sh
+aiseeu example run northstar-helpdesk --here
+aiseeu dashboard
+```
 
-The starter is for a fresh extraction only and never overwrites an existing Git/AISeeU workspace. Review the small scripts before running.
+AISeeU initializes a Git baseline and private workspace, creates two fictional
+attempts (one timeout followed by a successful retry) and uses the included
+invented pricing catalog. The estimated total is USD 0.200004 and the estimated
+retry cost is USD 0.100002. No real charges or verified savings are implied.
+The dashboard and MCP explicitly mark the data as synthetic; provider sync is blocked.
+
+Try `aiseeu discover`, `aiseeu instrument --preview`, `aiseeu scan`, `aiseeu analyze`
+and `aiseeu report --format markdown`. For an installed coding agent run
+`aiseeu integrate claude --apply` or `aiseeu integrate codex --apply`, restart it
+in this folder, and ask for the evidence and a validation plan.
+
+Use a fresh folder for each run; the command never overwrites existing projects.

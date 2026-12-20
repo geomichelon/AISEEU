@@ -214,8 +214,13 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
     } else {
         "No valid local price catalog; estimates remain unknown."
     };
+    let provenance = if super::examples::is_offline(root) {
+        "Synthetic example only; all evidence is fictional. Provider sync is disabled. "
+    } else {
+        ""
+    };
     let note = format!(
-        "Sources may overlap and cover different periods. No cross-source totals or automatic attribution. {pricing}"
+        "{provenance}Sources may overlap and cover different periods. No cross-source totals or automatic attribution. {pricing}"
     );
     let (openai_cost, openai_usage) = match super::connector::config(root, scope, "openai") {
         Ok(_) => match super::openai_native::sections(root, scope) {

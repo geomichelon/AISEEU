@@ -946,6 +946,9 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let (root, scope) = super::onboarding::connector_workspace()?;
+    if args.first().is_some_and(|a| a == "sync") && super::examples::is_offline(&root) {
+        return Err("Synthetic example: provider sync is disabled. Use your own project.".into());
+    }
     match args {
         [a] if a == "status" => {
             for source in SOURCES {
