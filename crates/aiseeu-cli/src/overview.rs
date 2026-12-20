@@ -10,23 +10,8 @@ use aiseeu_infrastructure::sqlite::SqliteStore;
 use aiseeu_report::Report;
 use std::{collections::BTreeMap, fmt::Write, path::Path};
 
-pub(super) struct Section {
-    pub(super) title: String,
-    pub(super) detail: String,
-    pub(super) headers: Vec<&'static str>,
-    pub(super) rows: Vec<Vec<String>>,
-}
-
-impl Section {
-    fn status(title: &str, detail: &str) -> Self {
-        Self {
-            title: title.into(),
-            detail: detail.into(),
-            headers: vec![],
-            rows: vec![],
-        }
-    }
-}
+pub(super) use aiseeu_report::overview::Section;
+use aiseeu_report::overview::{Overview, Source};
 
 fn runtime(
     root: &Path,
@@ -219,13 +204,7 @@ fn render_html(scope: &Scope, note: &str, sections: &[Section], finding: &str) -
     html
 }
 
-pub(super) fn run(
-    root: &Path,
-    scope: &Scope,
-    report: Option<Report>,
-    dashboard: bool,
-    open: bool,
-) -> Result<(), String> {
+pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
     let path = root.join("pricing.catalog");
     let catalog = super::onboarding::regular(&path)
         .and_then(|_| super::load_catalog(path.to_str().ok_or("invalid catalog path")?))
@@ -238,82 +217,36 @@ pub(super) fn run(
     let note = format!(
         "Sources may overlap and cover different periods. No cross-source totals or automatic attribution. {pricing}"
     );
-    let mut sections = vec![
-        runtime(
-            root,
-            scope,
-            "Local runtime (OpenTelemetry / imported)",
-            "telemetry.sqlite",
-            catalog.as_ref(),
-        )
-        .unwrap_or_else(|_| {
-            Section::status(
-                "Local runtime (OpenTelemetry / imported)",
-                "Snapshot unavailable or rejected. Run aiseeu doctor.",
-            )
-        }),
+    let sources = vec![
+        Source::new("local", "Local runtime (OpenTelemetry / imported)",
+            Some(runtime(root, scope, "Local runtime (OpenTelemetry / imported)", "telemetry.sqlite", catalog.as_ref())),
+            "Snapshot unavailable or rejected. Run aiseeu doctor.", ""),
+        Source::new("datadog", "Datadog",
+            super::connector::config(root, scope, "datadog").ok().map(|_| runtime(root, scope, "Datadog", "connector-datadog.sqlite", catalog.as_ref())),
+            "Configured; no readable snapshot. Run aiseeu sync datadog.", "Not configured or invalid. Run aiseeu connect datadog."),
+        Source::new("google", "Google Cloud billing",
+            super::connector::config(root, scope, "google").ok().map(|_| billing(root, scope)),
+            "Configured; no valid saved billing snapshot. Run aiseeu sync google.", "Not configured or invalid. Run aiseeu connect google."),
+        Source::new("langfuse", "Langfuse",
+            super::connector::config(root, scope, "langfuse").ok().map(|_| super::langfuse::section(root, scope)),
+            "Configured; no valid saved snapshot. Run aiseeu sync langfuse.", "Not configured or invalid. Run aiseeu connect langfuse."),
+        Source::new("langsmith", "LangSmith",
+            super::connector::config(root, scope, "langsmith").ok().map(|_| super::langsmith::section(root, scope)),
+            "Configured; no valid saved snapshot. Run aiseeu sync langsmith.", "Not configured or invalid. Run aiseeu connect langsmith."),
     ];
-    if super::connector::config(root, scope, "datadog").is_ok() {
-        sections.push(
-            runtime(
-                root,
-                scope,
-                "Datadog",
-                "connector-datadog.sqlite",
-                catalog.as_ref(),
-            )
-            .unwrap_or_else(|_| {
-                Section::status(
-                    "Datadog",
-                    "Configured; no readable snapshot. Run aiseeu sync datadog.",
-                )
-            }),
-        );
-    } else {
-        sections.push(Section::status(
-            "Datadog",
-            "Not configured or invalid. Run aiseeu connect datadog.",
-        ));
-    }
-    if super::connector::config(root, scope, "google").is_ok() {
-        sections.push(billing(root, scope).unwrap_or_else(|_| {
-            Section::status(
-                "Google Cloud billing",
-                "Configured; no valid saved billing snapshot. Run aiseeu sync google.",
-            )
-        }));
-    } else {
-        sections.push(Section::status(
-            "Google Cloud billing",
-            "Not configured or invalid. Run aiseeu connect google.",
-        ));
-    }
-    if super::connector::config(root, scope, "langfuse").is_ok() {
-        sections.push(super::langfuse::section(root, scope).unwrap_or_else(|_| {
-            Section::status(
-                "Langfuse",
-                "Configured; no valid saved snapshot. Run aiseeu sync langfuse.",
-            )
-        }));
-    } else {
-        sections.push(Section::status(
-            "Langfuse",
-            "Not configured or invalid. Run aiseeu connect langfuse.",
-        ));
-    }
-    if super::connector::config(root, scope, "langsmith").is_ok() {
-        sections.push(super::langsmith::section(root, scope).unwrap_or_else(|_| {
-            Section::status(
-                "LangSmith",
-                "Configured; no valid saved snapshot. Run aiseeu sync langsmith.",
-            )
-        }));
-    } else {
-        sections.push(Section::status(
-            "LangSmith",
-            "Not configured or invalid. Run aiseeu connect langsmith.",
-        ));
-    }
+    Overview { scope: scope.clone(), note, sources }
+}
+
+pub(super) fn run(
+    root: &Path,
+    scope: &Scope,
+    report: Option<Report>,
+    dashboard: bool,
+    open: bool,
+) -> Result<(), String> {
+    let overview = collect(root, scope);
+    let note = overview.note;
+    let sections: Vec<_> = overview.sources.into_iter().map(|s| s.section).collect();
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {
         let html = render_html(scope, &note, &sections, &finding);
