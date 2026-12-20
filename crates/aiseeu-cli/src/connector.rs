@@ -14,7 +14,7 @@ use std::{
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const SOURCES: [&str; 2] = ["datadog", "google"];
+const SOURCES: [&str; 3] = ["datadog", "google", "langfuse"];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
     "schema",
@@ -42,7 +42,7 @@ fn region_host(region: &str) -> Result<&'static str, String> {
     }
 }
 
-fn token(name: &str) -> Result<String, String> {
+pub(super) fn token(name: &str) -> Result<String, String> {
     std::env::var(name)
         .ok()
         .filter(|v| !v.is_empty() && v.len() <= 8192 && v.bytes().all(|b| (33..=126).contains(&b)))
@@ -55,6 +55,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
+        "langfuse" => Ok(vec![("Authorization", format!("Bearer {}", token("LANGFUSE_SECRET_KEY")?))]),
         "google" => Ok(vec![(
             "Authorization",
             format!("Bearer {}", token("AISEEU_GOOGLE_ACCESS_TOKEN")?),
@@ -65,12 +66,12 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
-        return Err("native connectors currently support datadog and google".into());
+        return Err("native connectors currently support datadog, google and langfuse".into());
     }
     Ok(root.join(format!("connector-{source}.json")))
 }
 
-fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str, String> {
+pub(super) fn field<'a>(v: &'a Value, key: &str) -> Result<&'a str, String> {
     v.get(key)
         .and_then(Value::as_str)
         .ok_or_else(|| format!("missing {key}"))
@@ -115,6 +116,12 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
             identifier(v, "environment")?;
             6
         }
+        "langfuse" => {
+            super::langfuse::host(field(v, "region")?)?;
+            identifier(v, "remote_project")?;
+            identifier(v, "environment")?;
+            7
+        }
         "google" => {
             for key in ["query_project", "cloud_project"] {
                 if !gcp_id(field(v, key)?) {
@@ -142,7 +149,7 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
     Ok(())
 }
 
-fn load_json(path: &Path) -> Result<Value, String> {
+pub(super) fn load_json(path: &Path) -> Result<Value, String> {
     super::onboarding::regular(path)?;
     let mut bytes = Vec::new();
     std::fs::File::open(path)
@@ -208,6 +215,11 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
         "datadog" => {
             v["region"] = json!(prompt("Datadog region", "us")?);
             v["environment"] = json!(prompt("Authorized staging environment", "staging")?);
+        }
+        "langfuse" => {
+            v["region"] = json!(prompt("Langfuse Cloud region (eu/us/jp/hipaa)", "eu")?);
+            v["remote_project"] = json!(prompt("Langfuse project ID", "")?);
+            v["environment"] = json!(prompt("Authorized Langfuse environment", "default")?);
         }
         "google" => {
             v["query_project"] = json!(prompt("Google query job project ID", "")?);
@@ -275,14 +287,14 @@ fn request(
     serde_json::from_slice(&bytes).map_err(|_| "invalid provider JSON".into())
 }
 
-fn ms(value: &str) -> Result<u64, String> {
+pub(super) fn ms(value: &str) -> Result<u64, String> {
     let instant =
         OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid provider timestamp")?;
     u64::try_from(instant.unix_timestamp_nanos() / 1_000_000)
         .map_err(|_| "timestamp out of range".into())
 }
 
-fn iso(value: u64) -> Result<String, String> {
+pub(super) fn iso(value: u64) -> Result<String, String> {
     OffsetDateTime::from_unix_timestamp(
         (value / 1000)
             .try_into()
@@ -572,6 +584,7 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
                 summary.inserted, summary.duplicates, value["skipped_rows"]
             );
         }
+        "langfuse" => super::langfuse::sync(root, scope, &cfg, &auth, start, end)?,
         "google" => {
             let body = google_query(&cfg, start, end)?;
             let path = format!(
@@ -651,14 +664,15 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
                 };
                 println!("  {}. {source} — {status}", i + 1);
             }
-            match prompt("Select 1 (Datadog) or 2 (Google Cloud)", "")?.as_str() {
+            match prompt("Select 1 (Datadog), 2 (Google Cloud), or 3 (Langfuse)", "")?.as_str() {
                 "1" => "datadog".to_string(),
                 "2" => "google".to_string(),
+                "3" => "langfuse".to_string(),
                 _ => return Err("no source selected".into()),
             }
         }
         [source] => source.clone(),
-        _ => return Err("use aiseeu connect [datadog|google]".into()),
+        _ => return Err("use aiseeu connect [datadog|google|langfuse]".into()),
     };
     if config(&root, &scope, &source).is_err() {
         add(&root, &scope, &source)?;
@@ -712,6 +726,9 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
 
 fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     let cfg = config(root, scope, source)?;
+    if source == "langfuse" {
+        return super::langfuse::print_report(root, scope);
+    }
     if source == "datadog" {
         let db = root.join("connector-datadog.sqlite");
         super::onboarding::regular(&db)?;
@@ -775,7 +792,7 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
         println!(
-            "Native: datadog (attempt telemetry), google (BigQuery billing). Other adapters remain legacy/experimental."
+            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics). Other adapters remain legacy/experimental."
         );
         return Ok(());
     }

@@ -10,11 +10,11 @@ use aiseeu_infrastructure::sqlite::SqliteStore;
 use aiseeu_report::Report;
 use std::{collections::BTreeMap, fmt::Write, path::Path};
 
-struct Section {
-    title: String,
-    detail: String,
-    headers: Vec<&'static str>,
-    rows: Vec<Vec<String>>,
+pub(super) struct Section {
+    pub(super) title: String,
+    pub(super) detail: String,
+    pub(super) headers: Vec<&'static str>,
+    pub(super) rows: Vec<Vec<String>>,
 }
 
 impl Section {
@@ -287,6 +287,13 @@ pub(super) fn run(
             "Google Cloud billing",
             "Not configured or invalid. Run aiseeu connect google.",
         ));
+    }
+    if super::connector::config(root, scope, "langfuse").is_ok() {
+        sections.push(super::langfuse::section(root, scope).unwrap_or_else(|_| {
+            Section::status("Langfuse", "Configured; no valid saved snapshot. Run aiseeu sync langfuse.")
+        }));
+    } else {
+        sections.push(Section::status("Langfuse", "Not configured or invalid. Run aiseeu connect langfuse."));
     }
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {
