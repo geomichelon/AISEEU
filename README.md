@@ -17,16 +17,19 @@ coding agent. Built in Rust, open source under Apache-2.0.
 On macOS 15+ with Apple Silicon and Homebrew:
 
 ```sh
-brew install geomichelon/tap/aiseeu
+brew install --cask geomichelon/tap/aiseeu
 aiseeu --version
 aiseeu demo
 ```
 
 If you previously added the tap before the formula was published, run `brew update` first.
-For future updates: `brew update && brew upgrade geomichelon/tap/aiseeu`.
+For future updates: `brew update && brew upgrade --cask geomichelon/tap/aiseeu`.
 
-No Rust, Python, SQL or model API key is required for the installed binary and offline examples.
-Git is required for project initialization.
+The Cask installs the precompiled CLI without a source build or an Xcode dependency for AISeeU installation. No Rust, Python, SQL or model API key is required. Git is required for project initialization.
+
+[Cask CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) verified provenance, installation, version, demo, examples and uninstall on macOS ARM64. A clean Mac without current Xcode remains to be tested. The archive is not Apple Developer ID notarized.
+
+If the formula is already installed, uninstall it first with `brew uninstall --formula geomichelon/tap/aiseeu`. Do not install both packages at once. The formula remains an alternative for hosts with compatible developer tools; project data is not removed.
 
 For Linux x86-64 (Ubuntu 22.04 tested), or to download the macOS executable directly, see the
 [release assets and checksums](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2).
