@@ -55,7 +55,10 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
         ]),
-        "langfuse" => Ok(vec![("Authorization", format!("Bearer {}", token("LANGFUSE_SECRET_KEY")?))]),
+        "langfuse" => Ok(vec![(
+            "Authorization",
+            format!("Bearer {}", token("LANGFUSE_SECRET_KEY")?),
+        )]),
         "google" => Ok(vec![(
             "Authorization",
             format!("Bearer {}", token("AISEEU_GOOGLE_ACCESS_TOKEN")?),

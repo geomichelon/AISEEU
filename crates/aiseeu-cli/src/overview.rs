@@ -290,10 +290,16 @@ pub(super) fn run(
     }
     if super::connector::config(root, scope, "langfuse").is_ok() {
         sections.push(super::langfuse::section(root, scope).unwrap_or_else(|_| {
-            Section::status("Langfuse", "Configured; no valid saved snapshot. Run aiseeu sync langfuse.")
+            Section::status(
+                "Langfuse",
+                "Configured; no valid saved snapshot. Run aiseeu sync langfuse.",
+            )
         }));
     } else {
-        sections.push(Section::status("Langfuse", "Not configured or invalid. Run aiseeu connect langfuse."));
+        sections.push(Section::status(
+            "Langfuse",
+            "Not configured or invalid. Run aiseeu connect langfuse.",
+        ));
     }
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {

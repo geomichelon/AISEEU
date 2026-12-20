@@ -111,9 +111,14 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(langfuse.status.success());
     let cfg: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(root.0.join(".aiseeu/connector-langfuse.json")).unwrap(),
-    ).unwrap();
+    )
+    .unwrap();
     assert!(!cfg.to_string().contains("synthetic-langfuse-key"));
-    assert!(cli(&root.0, &["connector", "test", "langfuse"], "").status.success());
+    assert!(
+        cli(&root.0, &["connector", "test", "langfuse"], "")
+            .status
+            .success()
+    );
     let snapshot = serde_json::json!({
         "schema":"aiseeu.langfuse-generations.v1","project":cfg["project"],"revision":cfg["revision"],
         "region":"eu","remote_project":"remote-project","environment":"staging",
@@ -121,7 +126,12 @@ fn wizard_is_private_local_and_revision_pinned() {
         "rows":[{"model":"test-model","duration_ms":100,"error_level":true,
                  "total_tokens":25,"positive_cost_micros":30000}]
     });
-    fs::write(root.0.join(".aiseeu/langfuse-00000000000000002000-00000000000000001000.json"),snapshot.to_string()).unwrap();
+    fs::write(
+        root.0
+            .join(".aiseeu/langfuse-00000000000000002000-00000000000000001000.json"),
+        snapshot.to_string(),
+    )
+    .unwrap();
     let analysis = cli(&root.0, &["analyze"], "");
     assert!(analysis.status.success());
     let output = String::from_utf8_lossy(&analysis.stdout);
