@@ -15,7 +15,9 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Verify offline AWS CUR 2.0 / Bedrock billing projection and reconciliation ([contract](docs/development/AWS_CUR2_BILLING.md)); validate live Athena, CloudWatch model metrics and billing attribution separately.
 - [ ] Add authenticated read-only BigQuery extraction and aggregate evidence through MCP. Keep billed amounts separate from estimated per-attempt attribution.
 - [ ] Verify offline Promptfoo v3 quality-result projection, independent Rust reporting and paired equivalent-test outcomes ([contract](docs/development/PROMPTFOO_EVALUATION.md)); validate real evaluations, cross-run regression, quality gates and MCP exposure separately.
-- [ ] Evaluate Phoenix/OpenInference interoperability as the next source of trace and evaluation evidence.
+- [ ] Verify offline Phoenix/OpenInference trace and annotation projection, same-span quality coverage and replay/source isolation ([contract](docs/development/PHOENIX_OPENINFERENCE.md)); validate real Phoenix export and stored evidence linkage separately.
+- [ ] Add AWS CloudWatch and Azure Monitor operational metrics adapters as separate aggregate evidence (no per-attempt inference).
+- [ ] Design scoped read-only MCP billing and quality evidence exposure after connector contracts are validated.
 
 ## Integrated alpha.2 candidate
 
