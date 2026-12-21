@@ -42,6 +42,27 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Alpha.4 development — Connector Hub and AI Model Registry
+
+The development branch introduces an interactive, **offline local dashboard**:
+run `aiseeu dashboard` in an initialized project, search connectors and
+observed model groups, and select sources to prepare a terminal connection plan.
+The new **Add connector** form creates and exports a declarative manifest from
+the same Rust templates used by the CLI and MCP. No browser credentials,
+automatic network requests or hidden shell execution.
+
+The current development slice exports a draft; use the existing Rust
+`aiseeu connector validate FILE`, `aiseeu connector preview FILE SAMPLE`,
+and explicit `aiseeu connector install FILE --apply` to validate and install.
+Claude Code and Codex can assist through the existing Connector Builder tools and
+the new paginated `get_model_registry` MCP tool. The registry lists **observed**
+named models with original source/window and metric meanings; no global model
+availability catalog or cross-source cost totals are inferred.
+
+Direct UI activation, live credentials and provider-catalog discovery remain
+planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
+The published Homebrew version remains separate from the development version.
+
 ## Try two example projects — no scripts or downloads required
 
 Install AISeeU once. In Terminal, from a folder outside existing Git projects:
@@ -187,3 +208,4 @@ AISeeU is not an inference gateway, does not automatically change application co
 does not treat missing evidence as zero, and does not claim verified savings or final
 invoice totals. Customer credentials remain local and prompts/responses are not retained
 by the native evidence contracts. See [LICENSE](LICENSE).
+

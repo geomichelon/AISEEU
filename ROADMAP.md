@@ -26,6 +26,23 @@ See [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md) for th
 
 All are Community targets; progress requires review and CI, with live authorization and end-user acceptance tracked separately. Keep the existing alpha.2 package immutable.
 
+## Alpha.4 — visual Community workflow
+
+First development slice (requires CI and review; not a published release):
+
+- [ ] Searchable connector list with category, saved state, credential variable name and selection-based terminal plan.
+- [ ] Searchable AI Model Registry built from named observed evidence; preserve source, window, group dimensions, missing metrics and cost semantics.
+- [ ] Add Connector form using the Rust manifest templates; map JSON pointers, scope, bounded pagination, status and optional multimodal counters; preview and export a draft.
+- [ ] Existing CLI/MCP validation and redacted sample preview; explicit installation and sync; read-only paginated model registry tool.
+- [ ] Community browser and MCP acceptance on a real existing project.
+
+Next increment:
+
+- [ ] Local authenticated UI control plane with explicit per-action confirmation, OS credential storage, no browser secret persistence, and narrowly scoped native connection forms.
+- [ ] Import/edit manifests in the UI, offline schema/contract test results, connection test and sync progress.
+- [ ] Provider catalog availability and committed-code detected model IDs as distinct evidence classes, never inferred from usage.
+- [ ] Community connector registry with versioned manifests, licensing, security review and explicit installation; multi-project Pro and Okovia Cloud remain future products.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project
@@ -241,4 +258,5 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
+
 

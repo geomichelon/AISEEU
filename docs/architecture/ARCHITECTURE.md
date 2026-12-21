@@ -888,3 +888,31 @@ Technical references (living docs; pin tested versions during discovery):
 ### Universal Connector Engine (alpha.3 development)
 
 The pure `aiseeu-report::universal` component validates declarative pointer mappings and projects bounded response pages into scoped snapshot v2 aggregates. The CLI exclusively owns authorized HTTPS GET transport, registration and persistence; MCP exposes in-memory synthetic preview and read-only hub status. Snapshot v1 remains supported. Explicit remote scope and closed window checks, duplicate ID rejection, opaque cursor limits, integer units and unknown-on-missing aggregation prevent unsupported attribution. Raw pages and IDs are discarded; no arbitrary execution or automatic installation. See [Universal Connector Engine](../development/UNIVERSAL_CONNECTOR.md) for exact limits, security assumptions and commands.
+
+
+
+### Alpha.4 visual Community workflow
+
+The Connector Hub and AI Model Registry are two presentation views over the
+existing application/use-case and validated source evidence contracts, not a
+gateway. The first slice preserves the private static HTML dashboard: no
+listener, no remote assets, no network access, executable JavaScript pinned by
+a CSP hash, escaped evidence, no browser-stored credentials. UI selection
+prepares a terminal command plan and never claims a live connection.
+
+The form builds drafts from the Rust manifest templates and exports a local
+file. Rust CLI validation, offline sample transformation, explicit install,
+and authorized sync remain the authoritative operations. The existing MCP
+builder remains read-only; the new paged model registry reads source groups
+without combining overlapping windows or treating opaque pricing IDs as models.
+Available, detected and observed models are distinct concepts. Only observed
+named groups are populated in this slice.
+
+A future local control plane must authenticate loopback requests, prevent
+cross-origin and CSRF/DNS rebinding attacks, use OS-managed credentials without
+persisting them in the browser, bind to one approved workspace, and execute only
+typed, allowlisted use cases with explicit user approval. Never execute
+shell strings or arbitrary transformations from an agent or manifest. The
+Community registry will use reviewed, versioned declarative manifests.
+
+See [the developer guide](../development/CONNECTOR_HUB.md).

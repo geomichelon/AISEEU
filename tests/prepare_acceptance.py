@@ -14,7 +14,7 @@ from unittest.mock import patch
 from smoke_otlp import run_receiver
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "aiseeu 0.1.0-alpha.3"
+VERSION = "aiseeu 0.1.0-alpha.4"
 
 
 def digest(path):
@@ -144,3 +144,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

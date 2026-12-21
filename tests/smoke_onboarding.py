@@ -77,7 +77,7 @@ def main():
 
         empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
                            ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
-        assert len(empty[2]["result"]["tools"]) == 23
+        assert len(empty[2]["result"]["tools"]) == 24
         assert payload(empty, 3)["code_analysis_status"] == "unavailable"
         assert payload(empty, 4)["status"] == "unavailable"
         assert empty[5]["result"]["isError"]
@@ -112,6 +112,18 @@ def main():
         assert "0.240000" in page and "0.200004" in page
         assert "0.440004" not in page
         assert "default-src 'none'" in page
+        assert "connect-src 'none'" in page and "AI Model Registry" in page
+        assert "Add connector" in page and 'id="download-draft"' in page
+        import base64
+        import re
+        script = re.search(r"<script>(.*?)</script>", page, re.S).group(1)
+        digest_js = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        assert f"script-src 'sha256-{digest_js}'" in page
+        registry = payload(mcp_calls([("get_model_registry", {"limit": 1})]), 3)
+        assert registry["schema_version"] == "aiseeu.model-registry.v1"
+        assert registry["total"] >= 1 and len(registry["rows"]) == 1
+        assert registry["rows"][0][1] == "local"
+        assert "Google Cloud billing" not in str(registry["rows"])
         if os.name == "posix":
             assert dashboards[0].stat().st_mode & 0o077 == 0
         raw = run("report", "--format", "json").stdout
@@ -375,3 +387,4 @@ def smoke_downloadable_examples():
 if __name__ == "__main__":
     main()
     smoke_downloadable_examples()
+

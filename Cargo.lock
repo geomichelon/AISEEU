@@ -13,14 +13,14 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-application"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-domain",
 ]
 
 [[package]]
 name = "aiseeu-cli"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -38,11 +38,11 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-domain"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 
 [[package]]
 name = "aiseeu-go"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-infrastructure"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-mcp"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-report",
  "serde_json",
@@ -76,7 +76,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-otlp"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -90,7 +90,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-report"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -1691,3 +1691,4 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+
