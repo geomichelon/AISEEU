@@ -12,6 +12,7 @@
   }
   let busy = false, selected = null, snapshot = null, page = null, validated = null;
   let discoveredIds = new Set();
+  let auditBefore = null;
   const api = async (data) => {
     const response = await fetch("/api", {
       method: "POST", credentials: "omit", cache: "no-store",
@@ -70,7 +71,12 @@
     $("add-link").hidden=!data.permissions.can_preview;
     if (!data.permissions.can_manage) $("manage").hidden=true;
     $("install").hidden=!data.permissions.can_manage;
-    set("role-notice",data.permissions.can_manage?"Local management session. Changes and provider requests require approval.":data.permissions.can_preview?"Developer session: draft and preview only; management is restricted.":"Viewer session: read-only saved evidence and discovery. This is a local capability, not an individual account.");
+    $("team").hidden=!data.permissions.can_list_members;
+    $("team-link").hidden=!data.permissions.can_list_members;
+    $("team-create-panel").hidden=!data.permissions.can_manage_members;
+    if (!data.permissions.can_manage_members) clearInvite();
+    set("role-notice",data.permissions.identity_scope==="local_project_member"?
+      "Project member: "+data.permissions.member_id+" · Local credentials; role rechecked by the server on every request.":data.permissions.can_manage?"Local management session. Changes and provider requests require approval.":data.permissions.can_preview?"Developer session: draft and preview only; management is restricted.":"Viewer session: read-only saved evidence and discovery. This is a local capability, not an individual account.");
     $("workspace").hidden=false;
     $("connector-rows").replaceChildren();
     for (const item of data.hub.connectors) {
@@ -142,6 +148,71 @@
     set("detected-model-status",`${value.references.length} references · ${coverage.attempted_files}/${coverage.eligible_files} eligible files attempted · ${coverage.failed_files} failed · ${coverage.excluded_generated_or_vendor_paths} generated/vendor paths excluded${coverage.partial?" · Partial scan":""}. ${value.limitations}`);
     filter("detected-model-search","detected-model-rows");
   }
+  function clearInvite() {
+    set("team-invite","");
+    $("team-invite-panel").hidden=true;
+  }
+  function showInvite(value) {
+    set("team-invite",value.session_url);
+    $("team-invite-panel").hidden=false;
+    set("team-status","Credential issued for "+value.member_id+". Expires in 24 hours.");
+  }
+  async function refreshMembers() {
+    const data=await api({op:"team_list"});
+    $("team-rows").replaceChildren();
+    for (const member of data.members) {
+      const row=document.createElement("tr");
+      cell(row,member.id); cell(row,member.role);
+      cell(row,!member.active?"Revoked":member.expired?"Expired":"Active");
+      cell(row,member.active?new Date(member.expires_at*1000).toLocaleString():"—");
+      const actions=cell(row,"");
+      if (snapshot.permissions.can_manage_members && member.active) {
+        const role=document.createElement("select");
+        for (const name of ["viewer","developer","admin"]) {
+          const option=document.createElement("option");option.value=name;option.textContent=name;role.append(option);
+        }
+        role.value=member.role;
+        actions.append(role);
+        const button=(label,handler)=>{
+          const el=document.createElement("button");el.type="button";el.textContent=label;
+          el.addEventListener("click",()=>run("team-status",handler));actions.append(el);
+        };
+        button("Set role",async()=>{
+          clearInvite();
+          if(!confirm("Change role for "+member.id+"?"))return;
+          const result=await api({op:"team_set_role",id:member.id,role:role.value,approved:true});
+          await refreshMembers();await loadAudit(null);set("team-status",result.message);
+        });
+        button("Rotate",async()=>{
+          clearInvite();
+          if(!confirm("Invalidate the previous credential and issue a new one for "+member.id+"?"))return;
+          const result=await api({op:"team_rotate",id:member.id,approved:true});
+          showInvite(result);await refreshMembers();await loadAudit(null);
+        });
+        button("Revoke",async()=>{
+          clearInvite();
+          if(!confirm("Revoke access for "+member.id+"?"))return;
+          const result=await api({op:"team_revoke",id:member.id,approved:true});
+          await refreshMembers();await loadAudit(null);set("team-status",result.message);
+        });
+      }
+      $("team-rows").append(row);
+    }
+  }
+  async function loadAudit(before) {
+    const data=await api({op:"team_audit",before});
+    $("audit-rows").replaceChildren();
+    for (const entry of data.entries) {
+      const row=document.createElement("tr");
+      cell(row,new Date(entry.timestamp*1000).toLocaleString());cell(row,entry.actor);
+      cell(row,entry.role);cell(row,entry.action);cell(row,entry.target??"—");
+      cell(row,entry.outcome);cell(row,entry.correlation??entry.seq);
+      $("audit-rows").append(row);
+    }
+    auditBefore=data.next_before;
+    $("audit-older").disabled=auditBefore==null;
+    set("audit-status",data.entries.length+" events · "+(before==null?"latest":"older"));
+  }
   function manage(item) {
     if (!snapshot.permissions.can_manage) return;
     if (busy && selected && selected.id !== item.id) return;
@@ -165,6 +236,19 @@
       }
     }
   }
+  $("team-refresh").addEventListener("click",()=>run("team-status",async()=>{clearInvite();await refreshMembers();}));
+  $("team-clear-invite").addEventListener("click",clearInvite);
+  $("team-create").addEventListener("click",()=>run("team-status",async()=>{
+    clearInvite();
+    if (!snapshot.permissions.can_manage_members) return;
+    const id=$("team-member-id").value.trim(), role=$("team-member-role").value;
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(id)) throw Error("Invalid member ID.");
+    if (!confirm("Issue a private 24-hour credential for "+id+"?")) return;
+    const result=await api({op:"team_create",id,role,approved:true});
+    showInvite(result);$("team-member-id").value="";await refreshMembers();await loadAudit(null);
+  }));
+  $("audit-latest").addEventListener("click",()=>run("audit-status",()=>loadAudit(null)));
+  $("audit-older").addEventListener("click",()=>run("audit-status",async()=>{if(auditBefore!=null)await loadAudit(auditBefore);}));
   $("refresh").addEventListener("click",()=>run("session",refresh));
   $("rescan").addEventListener("click",()=>run("discovery-status",discover));
   $("search").addEventListener("input",()=>filter("search","connector-rows"));
@@ -248,5 +332,9 @@
     await refresh();
     try { await discover(); }
     catch (error) { set("discovery-status", "Discovery unavailable: "+error.message); }
+    if(snapshot.permissions.can_list_members) {
+      try { await refreshMembers();await loadAudit(null); }
+      catch (error) { set("team-status",error.message); }
+    }
   });
 })();

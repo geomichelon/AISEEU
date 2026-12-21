@@ -68,7 +68,7 @@ Billing: billing estimate-replicate --file PATH --project ID --revision SHA --ca
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
-Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open|--live [--role owner|admin|developer|viewer]]\n\
+Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open|--live [--team|--role owner|admin|developer|viewer]]\n\
 Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
 Examples: examples; example run NAME [--here]\n\
 Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|history ID|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
@@ -353,12 +353,13 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|arg| arg == "dashboard")
         && args.get(1).is_some_and(|arg| arg == "--live")
     {
-        let role = match args.as_slice() {
-            [_, _] => Ok(dashboard_live::Role::Owner),
-            [_, _, flag, role] if flag == "--role" => dashboard_live::Role::parse(role),
-            _ => Err("usage: dashboard --live [--role owner|admin|developer|viewer]".into()),
+        let mode = match args.as_slice() {
+            [_, _] => Ok((dashboard_live::Role::Owner, false)),
+            [_, _, flag] if flag == "--team" => Ok((dashboard_live::Role::Owner, true)),
+            [_, _, flag, role] if flag == "--role" => dashboard_live::Role::parse(role).map(|role| (role, false)),
+            _ => Err("usage: dashboard --live [--team|--role owner|admin|developer|viewer]".into()),
         };
-        return match role.and_then(dashboard_live::serve) {
+        return match mode.and_then(|(role, team)| dashboard_live::serve(role, team)) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("dashboard: {error}");

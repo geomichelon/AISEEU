@@ -89,7 +89,29 @@ Server-side permissions deny disallowed API operations even if a browser is
 modified. These are **local session capabilities, not individual user accounts or
 full team RBAC**: the process owner can start another process with another role.
 Authenticated team membership, project-level identity, revocation and audit are
-separate milestones. Do not expose the loopback server remotely.
+separate milestones for remote/shared execution. Do not expose the loopback server remotely.
+
+### Local project members (alpha.4 development)
+
+```sh
+aiseeu dashboard --live --team
+```
+
+The machine owner receives a private owner link and can issue, rotate or revoke
+individual project-member credentials from the Team panel, and change each
+member's role. Admin can list members and inspect the operation audit; only
+Owner can change membership. Member credentials expire after 24 hours and
+are persisted only as SHA-256 digests of random 256-bit tokens in the private
+`.aiseeu/team.sqlite`. Each request resolves current membership and role.
+The audit records actor, role, action, outcome, revision and membership target
+without request payloads or tokens. Membership, revocation and audit survive
+process restart; the owner session is ephemeral.
+
+This is a local project credential mechanism, not remote team hosting,
+password login, verified human identity or SSO. The OS owner remains trusted
+and can use the standalone CLI/MCP or recover the local workspace. The live
+team listener stays on loopback, and only one team server may hold the workspace
+lock. A team-enabled workspace requires the team dashboard mode.
 
 ## Try two example projects — no scripts or downloads required
 

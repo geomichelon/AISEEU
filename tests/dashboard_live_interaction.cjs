@@ -9,7 +9,7 @@ const script = fs.readFileSync(path.join(root, "dashboard_live.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "dashboard_live.html"), "utf8");
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
-async function testRole(role) {
+async function testRole(role, team=false) {
   const nodes = new Map();
   const calls = [];
   class Element {
@@ -30,6 +30,8 @@ async function testRole(role) {
   const get = id => { assert(nodes.has(id), "Missing DOM element: " + id); return nodes.get(id); };
   const document = {getElementById: get, createElement: () => new Element()};
   const permissions = {role, can_manage: role === "owner" || role === "admin", can_preview: role !== "viewer"};
+  if (team) Object.assign(permissions,{identity_scope:"local_project_member",member_id:role==="owner"?"local-owner":"member-01",
+    can_list_members:role==="owner"||role==="admin",can_manage_members:role==="owner",can_view_audit:role==="owner"||role==="admin"});
   const discovery = {
     integrations: [
       {integration: "openai", category: "provider", manifest: "package.json", suggested_connector: "openai"},
@@ -60,14 +62,34 @@ async function testRole(role) {
       case "status": value=status; break;
       case "discover": value=discovery; break;
       case "validate": value={message:"Validated locally"}; break;
+      case "team_list": value={members:[{id:"member-02",role:"viewer",active:true,expired:false,expires_at:2000000000}]};break;
+      case "team_audit": value={entries:[{seq:2,timestamp:1700000000,actor:"member-02",role:"viewer",action:"configure",target:null,outcome:"denied",correlation:1}],next_before:null};break;
+      case "team_create": value={member_id:data.id,expires_at:2000000000,session_url:"http://127.0.0.1:1234/#"+"b".repeat(64)};break;
       default: throw Error("Unexpected operation " + data.op);
     }
     return {ok:true,json:async()=>value};
   };
   vm.runInNewContext(script,{document,fetch,location:{hash:"#"+"a".repeat(64),pathname:"/"},
-    history:{replaceState(){}},confirm:()=>false});
+    history:{replaceState(){}},confirm:()=>team});
   await settle(); await settle();
-  assert.deepEqual(calls,["status","discover"]);
+  assert.deepEqual(calls,permissions.can_list_members?["status","discover","team_list","team_audit"]:["status","discover"]);
+  assert.equal(get("team").hidden,!permissions.can_list_members);
+  assert.equal(get("team-create-panel").hidden,!permissions.can_manage_members);
+  if (team) assert.match(get("role-notice").textContent,/Project member:/);
+  if (permissions.can_list_members) {
+    assert.match(get("team-rows").children[0].textContent,/member-02.*viewer/);
+    assert.match(get("audit-rows").children[0].textContent,/member-02.*denied/);
+  }
+  if (permissions.can_manage_members) {
+    get("team-member-id").value="example";get("team-member-role").value="developer";
+    get("team-create").emit("click");await settle();await settle();
+    assert(calls.includes("team_create"));
+    assert.equal(get("team-invite-panel").hidden,false);
+    assert.match(get("team-invite").textContent,/127\.0\.0\.1/);
+    get("team-clear-invite").emit("click");
+    assert.equal(get("team-invite").textContent,"");
+    assert.equal(get("team-invite-panel").hidden,true);
+  }
   assert.equal(get("workspace").hidden,false);
   assert.match(get("session").textContent,new RegExp("Local role: "+role));
   assert.equal(get("builder").hidden,!permissions.can_preview);
@@ -104,6 +126,9 @@ async function testRole(role) {
   assert(!calls.some(op=>["configure","install","sync","preflight"].includes(op)));
 }
 (async()=>{
-  for (const role of ["owner","admin","developer","viewer"]) await testRole(role);
+  for (const role of ["owner","admin","developer","viewer"]) {
+    await testRole(role);
+    await testRole(role,true);
+  }
   console.log("Live dashboard discovery and role UI contract passed.");
 })().catch(error=>{console.error(error);process.exitCode=1;});

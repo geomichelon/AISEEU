@@ -15,10 +15,12 @@ from smoke_code import git
 
 
 @contextmanager
-def session(binary, repo, env, role=None):
+def session(binary, repo, env, role=None, team=False):
     args = [str(binary), "dashboard", "--live"]
     if role is not None:
         args += ["--role", role]
+    if team:
+        args += ["--team"]
     server = subprocess.Popen(args, cwd=repo, env=env, stdout=subprocess.PIPE,
                               stderr=subprocess.PIPE, text=True)
     try:

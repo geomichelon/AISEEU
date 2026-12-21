@@ -986,3 +986,44 @@ permissions from trusted identity rather than request fields. Test cross-project
 isolation, role changes, revocation, concurrent operations and audit integrity
 before exposing team functionality remotely. Do not claim multi-user support
 from session-local role selection.
+
+
+#### Local project member authorization and audit (alpha.4)
+
+The optional team mode extends the existing opt-in live adapter, preserving
+the same ephemeral loopback listener, Host/Origin/session-header checks,
+body limits, approval requirements and project/revision validation.
+An ephemeral process-owner capability is the administrative bootstrap and
+recovery mechanism. Owner issues random 256-bit bearer credentials associated
+with explicit member IDs and roles; only SHA-256 digests, never plaintext
+credentials, are persisted. A token has a 24-hour expiry, and rotation
+replaces the digest; revocation removes it and disables the member. The
+server resolves the member and current role from trusted storage on each
+request, before operation dispatch. Client body fields cannot elevate it.
+
+A dedicated project-scoped SQLite adapter in `aiseeu-infrastructure::team`
+stores membership and audit independently of telemetry. A private kernel
+lock prevents concurrent team servers in the same workspace. Strict schema,
+project metadata, checked file permissions and bounded rows protect local
+configuration; no new dependencies beyond the existing SQLite and crypto
+components are introduced. The server denies ordinary live mode after this
+database exists; the host OS remains the trust boundary. Role updates and
+revocation are serialized with other operations by the local request gate.
+
+Owner alone changes membership. Admin can view member/audit metadata and
+perform approved connector management; Developer can draft and preview
+without provider access; Viewer is read-only. Audit starts are durable before
+dispatch and terminal events correlate by sequence; denied authenticated
+actions are tracked. Logs contain only allowlisted actions, actor/member
+identifiers, role, member target, revision, timestamp and outcome. No raw
+token, payload, provider data or error strings. Audit writes fail closed
+before operations when unavailable or at capacity, and a failed terminal
+audit is reported as an ambiguous outcome rather than silently succeeding.
+
+The mode provides individual local credentials and role enforcement across
+the live HTTP adapter, not remote or externally verified human identity.
+Standalone CLI/MCP and the trusted OS owner remain outside this security
+boundary; no claim of tamper-evident audit, OS isolation, SSO or distributed
+RBAC is made. Future shared-service authorization must authenticate external
+principals and enforce the same project/resource/action policy across all
+shared execution surfaces and provide secure audit retention/export.

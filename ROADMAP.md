@@ -52,12 +52,18 @@ Discovery and local access increment (candidate; verify CI and independent revie
 - [x] Four local capability roles: owner/admin (approved management), developer
   (draft/validate/preview), viewer (read-only); deny disallowed HTTP operations
   before dispatch; validate cross-session and role-escalation rejection.
-- [ ] Multi-user project authorization: authenticated principals, membership,
-  invitation/revocation, project-scoped policy, least privilege, tamper-resistant
-  audit and consistent enforcement across every shared CLI/MCP/API front door.
-  Local role selection is not identity proof or OS-level isolation.
-- [ ] Bounded committed-code literal model references with file/line evidence
-  and coverage, displayed separately from observed groups; verify candidate CI.
+- [x] Bounded committed-code literal model references with file/line evidence
+  and coverage, displayed separately from observed groups
+  ([CI](https://github.com/geomichelon/AISEEU/actions/runs/50926169995)).
+- [ ] Local project member credential mode: owner-issued, expiring random bearer
+  credentials, hashed persistence, role changes, rotation/revocation, distinct
+  owner/admin permissions, scope binding and private operation audit. Candidate
+  requires CI, threat review and real local acceptance.
+- [ ] Shared multi-user service authorization: authenticated external principals,
+  membership, invitation and revocation across devices, project-scoped policy,
+  least privilege, tamper-resistant audit and consistent enforcement across every
+  shared CLI/MCP/API front door. Local project credentials are not verified
+  human identities or OS-level isolation.
 - [ ] Provider availability/catalog, custom or dynamically resolved model IDs,
   and correlation of code references to observed telemetry (not inferred).
 

@@ -178,3 +178,62 @@ membership plus project-scoped permissions on every shared execution surface.
 Only then can role administration, per-user attribution and revocation be
 advertised as team RBAC. Do not treat a UI restriction or possession of the
 local session URL as a human identity.
+
+
+## Local project member mode
+
+Start `aiseeu dashboard --live --team` in an initialized trusted project.
+The terminal owner URL authorizes the Owner role for this process. The Team
+panel lets Owner issue named member credentials (Admin, Developer or Viewer),
+update roles, rotate credentials or revoke access. Admin can inspect members
+and audit, but cannot grant or revoke membership. Developer and Viewer have
+their existing least-privilege report permissions and no Team administration.
+
+An issued member URL contains a 256-bit random bearer credential in the
+fragment, displayed once to Owner. It is intended for the named local member,
+not for sharing across the Internet. The browser removes the fragment and
+holds the credential in memory. The member identifier is owner-assigned,
+not identity-provider verified. The server authenticates by comparing the
+digest of the supplied token to the active, unexpired membership record for
+this project; role changes are resolved on every request. Rotation invalidates
+the old token and issues a new 24-hour credential; revocation invalidates the
+credential and does not delete audit history. Revoked member IDs cannot be
+silently reassigned. Restart rotates the ephemeral owner credential; active
+member credentials remain valid until expiry/revocation/rotation, but reconnect
+using the new local listener address.
+
+| Operation | Owner | Admin | Developer | Viewer |
+| --- | --- | --- | --- | --- |
+| Read evidence, discover and models | Yes | Yes | Yes | Yes |
+| Draft, validate and preview connectors | Yes | Yes | Yes | No |
+| Approved connector management | Yes | Yes | No | No |
+| View members and audit | Yes | Yes | No | No |
+| Issue, rotate, change role, revoke member credentials | Yes | No | No | No |
+
+The private SQLite database binds to the configured project identity and
+holds a maximum of 64 member records (including revoked ones). The database
+and lock file are private, regular and not hard-linked; one running team
+server holds a kernel file lock. A workspace with a team database refuses the
+ordinary live mode, and already-running ordinary dashboard operations are
+rejected when the team database appears. The current Git revision and original
+workspace scope are still checked before each operation.
+
+The audit records authenticated requests with actor, role, allowlisted action,
+member target (for membership operations), revision, timestamp and paired
+start/final outcome or denial. No credential, connector request settings,
+manifest/sample, provider response or error details are logged. Audit is
+append-only through the dashboard API, limited to 100,000 rows; when capacity
+or storage is unavailable, new actions are not dispatched. If a terminal
+audit write fails after an operation, review saved state before retrying.
+The OS owner can alter files, so this is not tamper-evident enterprise auditing.
+Invalid/expired tokens have no verified principal and are rejected without
+attribution. Requests already in flight finish before a role/revocation
+change in the same server; the gate serializes operations.
+
+**Boundary:** the server binds only to loopback. The trusted OS owner can start
+team mode, access private workspace files and use the standalone CLI/MCP.
+This increment does not authorize operations from a remote machine, verify
+human identity, provide SSO, restrict someone who already has OS-level access,
+or audit CLI/MCP invocations. Multi-machine shared services need a distinct
+authentication and authorization layer, independent security review and
+tamper-evident audit. Do not expose this experimental listener remotely.
