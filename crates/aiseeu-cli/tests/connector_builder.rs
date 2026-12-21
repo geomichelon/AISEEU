@@ -264,6 +264,10 @@ fn universal_connector_projects_without_network_and_shares_hub() {
     let hub = run(&["connector", "hub", "--json"], "");
     assert!(hub.contains("custom-media"));
     assert!(hub.contains("saved_snapshot"));
+    let history: Value =
+        serde_json::from_str(&run(&["connector", "history", "custom-media"], "")).unwrap();
+    assert_eq!(history["entries"][0]["origin"], "owner_sample");
+    assert_eq!(history["entries"][0]["model_groups"], 1);
     let report = run(&["connector", "report", "custom-media"], "");
     assert!(report.contains("Output images: 2"));
     let requests = [

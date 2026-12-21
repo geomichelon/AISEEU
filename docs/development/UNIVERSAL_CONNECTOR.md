@@ -63,6 +63,15 @@ MCP tools `get_connector_schema`, `generate_connector_template`, `validate_conne
 Only use synthetic or redacted data with an agent. The MCP server never installs or
 syncs sources. Restart the server after syncing to view new snapshots.
 
+## Snapshot history
+
+Run `aiseeu connector history custom-media` for the latest 50 matching local
+builder snapshots, their windows, origin and model-group counts. Each snapshot
+is revalidated against the approved manifest and current revision. Overlapping
+windows are never summed, invalid snapshots are counted separately, and older
+entries are explicitly marked truncated. Native connector history and automatic
+checkpoints are not included in this increment.
+
 ## Multimodal evidence
 
 Snapshot v2 adds optional integer counters `output_images`, `output_video_ms`,

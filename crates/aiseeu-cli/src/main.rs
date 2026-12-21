@@ -70,7 +70,7 @@ Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--b
 Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
 Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
 Examples: examples; example run NAME [--here]\n\
-Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
+Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|history ID|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {

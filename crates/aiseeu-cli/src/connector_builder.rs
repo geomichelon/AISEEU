@@ -241,6 +241,19 @@ fn mapped_sync(
     start: u64,
     end: u64,
 ) -> Result<Value, String> {
+    collect_mapped(m, scope, start, end, |url, query, limit| {
+        get_json(url, query, auth, limit)
+    })
+}
+
+fn collect_mapped(
+    m: &Value,
+    scope: &Scope,
+    start: u64,
+    end: u64,
+    mut get: impl FnMut(&str, &[(&str, String)], u64) -> Result<(Value, u64), String>,
+) -> Result<Value, String> {
+    contract::validate_manifest(m)?;
     let q = &m["query"];
     let mut query = vec![
         (
@@ -254,7 +267,7 @@ fn mapped_sync(
     let mut seen = std::collections::BTreeSet::new();
     let mut remaining = universal::MAX_BYTES;
     for _ in 0..universal::page_limit(m) {
-        let (page, bytes) = get_json(field(m, "endpoint")?, &query, auth, remaining)?;
+        let (page, bytes) = get(field(m, "endpoint")?, &query, remaining)?;
         remaining = remaining.checked_sub(bytes).ok_or("response byte limit")?;
         let cursor = universal::next_cursor(m, &page)?.map(str::to_owned);
         pages.push(page);
@@ -308,12 +321,8 @@ pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
     };
     persist(root, scope, &m, &v)
 }
-fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
-    let m = installed(root, scope, id)?;
-    let saved = load_json(&latest_window_snapshot(
-        root,
-        &format!("builder-snapshot-{id}-"),
-    )?)?;
+fn checked_saved(path: &Path, scope: &Scope, m: &Value) -> Result<Value, String> {
+    let saved = load_json(path)?;
     let mapped = m["driver"] == "https-json-map";
     let expected_schema = if mapped {
         "aiseeu.connector-saved.v2"
@@ -331,12 +340,74 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
             ))
         || saved["project"] != scope.project
         || saved["revision"] != scope.revision
-        || saved["manifest_digest"] != digest(&m)
+        || saved["manifest_digest"] != digest(m)
     {
         return Err("snapshot registration mismatch".into());
     }
+    check_snapshot(m, &saved["snapshot"], scope)?;
+    Ok(saved)
+}
+
+pub(super) fn history(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    let m = installed(root, scope, id)?;
+    let prefix = format!("builder-snapshot-{id}-");
+    let mut paths = Vec::new();
+    for (index, entry) in std::fs::read_dir(root)
+        .map_err(|_| "workspace unavailable")?
+        .enumerate()
+    {
+        if index >= 10000 {
+            return Err("workspace entry limit".into());
+        }
+        let entry = entry.map_err(|_| "workspace entry unavailable")?;
+        let name = entry.file_name();
+        let Some((end, saved)) = name
+            .to_str()
+            .and_then(|n| n.strip_prefix(&prefix))
+            .and_then(|n| n.strip_suffix(".json"))
+            .and_then(|n| n.split_once('-'))
+        else {
+            continue;
+        };
+        if end.len() == 20
+            && saved.len() == 20
+            && end.bytes().all(|b| b.is_ascii_digit())
+            && saved.bytes().all(|b| b.is_ascii_digit())
+        {
+            paths.push(entry.path());
+        }
+    }
+    paths.sort_unstable();
+    paths.reverse();
+    let total = paths.len();
+    let mut entries = Vec::new();
+    let mut rejected = 0;
+    for path in paths.iter().take(50) {
+        match checked_saved(path, scope, &m) {
+            Ok(saved) => {
+                let v = &saved["snapshot"];
+                entries.push(json!({
+                    "start_ms":v["start_ms"],"end_ms":v["end_ms"],
+                    "origin":saved["origin"].as_str().unwrap_or("legacy_unspecified"),
+                    "sampling":v["sampling"],"model_groups":v["rows"].as_array().map(Vec::len)
+                }));
+            }
+            Err(_) => rejected += 1,
+        }
+    }
+    Ok(json!({
+        "schema":"aiseeu.connector-history.v1","source":id,"project":scope.project,
+        "revision":scope.revision,"entries":entries,"rejected":rejected,"matching_files":total,
+        "truncated":total>50,
+        "note":"Latest 50 matching snapshots, validated against installed manifest and revision. Overlapping windows are not summed."
+    }))
+}
+
+fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
+    let m = installed(root, scope, id)?;
+    let path = latest_window_snapshot(root, &format!("builder-snapshot-{id}-"))?;
+    let saved = checked_saved(&path, scope, &m)?;
     let v = &saved["snapshot"];
-    check_snapshot(&m, v, scope)?;
     let rows = v["rows"].as_array().ok_or("invalid rows")?;
     let mut headers = vec!["Provider", "Model", "Model requests", "Estimated cost"];
     let more = [
@@ -446,6 +517,11 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
             let (root,scope)=super::onboarding::connector_workspace()?;
             install(&root,&scope,&load_json(Path::new(path))?,!flags.is_empty())
         })()),
+        [a,id] if a=="history"=>Some((||{
+            let (root,scope)=super::onboarding::connector_workspace()?;
+            println!("{}",history(&root,&scope,id)?);
+            Ok(())
+        })()),
         [a,manifest,sample] if a=="preview"=>Some((||{
             let (_,scope)=super::onboarding::connector_workspace()?;
             let v=universal::project(&load_json(Path::new(manifest))?,&load_json(Path::new(sample))?,&scope)?;
@@ -471,6 +547,40 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mapped_transport_uses_only_approved_endpoint_and_cursor() {
+        let mut m = universal::template("custom-fixture");
+        m["pagination"] = json!({"cursor":"/next","parameter":"cursor","max_pages":2});
+        let scope = Scope {
+            project: "pilot".into(),
+            revision: "a".repeat(40),
+        };
+        let mut calls = 0;
+        let result = collect_mapped(&m, &scope, 3_600_000, 7_200_000, |url, query, limit| {
+            assert_eq!(url, "https://example.invalid/events");
+            assert_eq!(query[0], ("project", "your-project".to_owned()));
+            assert_eq!(query[1], ("from_ms", "3600000".to_owned()));
+            assert_eq!(query[2], ("to_ms", "7200000".to_owned()));
+            calls += 1;
+            if calls == 1 {
+                assert_eq!(limit, universal::MAX_BYTES);
+                assert_eq!(query.len(), 3);
+                Ok((json!({"data":[],"next":"opaque-cursor"}), 64))
+            } else {
+                assert_eq!(limit, universal::MAX_BYTES - 64);
+                assert_eq!(query[3], ("cursor", "opaque-cursor".to_owned()));
+                Ok((json!({"data":[],"next":null}), 64))
+            }
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(result["rows"], json!([]));
+        let rejected = collect_mapped(&m, &scope, 3_600_000, 7_200_000, |_, _, _| {
+            Ok((json!({"data":[],"next":"repeat"}), 64))
+        });
+        assert!(rejected.is_err());
+    }
+
     #[test]
     fn cloudflare_projection_does_not_infer_other_metrics() {
         let mut m = contract::template("cloudflare", "cloudflare-analytics").unwrap();
