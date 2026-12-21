@@ -180,6 +180,14 @@ fn call_project(
             let v = &args["snapshot"];
             let result = contract::validate_manifest(m)
                 .and_then(|_| {
+                    let expected = if m["driver"] == "https-json-map" {
+                        contract::SNAPSHOT_V2
+                    } else {
+                        contract::SNAPSHOT
+                    };
+                    if v["schema"] != expected {
+                        return Err("snapshot version differs from manifest driver");
+                    }
                     contract::validate_snapshot(
                         v,
                         m["id"].as_str().ok_or("invalid ID")?,
@@ -202,9 +210,17 @@ fn call_project(
                 Err(e) => json!({"valid":false,"reason":e}),
             }
         }
-        "preview_connector_mapping" if obj.len() == 2 && obj.contains_key("manifest") && obj.contains_key("sample") => {
-            match aiseeu_report::universal::project(&args["manifest"], &args["sample"], &overview.scope) {
-                Ok(v) => json!({"valid":true,"snapshot":v,"scope":"synthetic offline projection; no provider contacted or file saved"}),
+        "preview_connector_mapping"
+            if obj.len() == 2 && obj.contains_key("manifest") && obj.contains_key("sample") =>
+        {
+            match aiseeu_report::universal::project(
+                &args["manifest"],
+                &args["sample"],
+                &overview.scope,
+            ) {
+                Ok(v) => {
+                    json!({"valid":true,"snapshot":v,"scope":"synthetic offline projection; no provider contacted or file saved"})
+                }
                 Err(e) => json!({"valid":false,"reason":e}),
             }
         }

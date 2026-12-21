@@ -5,8 +5,8 @@ use super::native_billing::{get_json, money, now_ms};
 use aiseeu_domain::Scope;
 use aiseeu_report::{
     connector_contract as contract,
-    universal,
     overview::{Section, Source},
+    universal,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -207,7 +207,13 @@ pub(super) fn persist(root: &Path, scope: &Scope, m: &Value, v: &Value) -> Resul
     persist_origin(root, scope, m, v, "provider_get")
 }
 
-fn persist_origin(root: &Path, scope: &Scope, m: &Value, v: &Value, origin: &str) -> Result<(), String> {
+fn persist_origin(
+    root: &Path,
+    scope: &Scope,
+    m: &Value,
+    v: &Value,
+    origin: &str,
+) -> Result<(), String> {
     check_snapshot(m, v, scope)?;
     let id = field(m, "id")?;
     let now = now_ms()?;
@@ -237,7 +243,10 @@ fn mapped_sync(
 ) -> Result<Value, String> {
     let q = &m["query"];
     let mut query = vec![
-        (field(q, "scope")?, field(&m["mapping"], "scope_value")?.into()),
+        (
+            field(q, "scope")?,
+            field(&m["mapping"], "scope_value")?.into(),
+        ),
         (field(q, "start_ms")?, start.to_string()),
         (field(q, "end_ms")?, end.to_string()),
     ];
@@ -306,10 +315,20 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
         &format!("builder-snapshot-{id}-"),
     )?)?;
     let mapped = m["driver"] == "https-json-map";
-    let expected_schema = if mapped {"aiseeu.connector-saved.v2"} else {"aiseeu.connector-saved.v1"};
-    if saved.as_object().is_none_or(|o| o.len() != if mapped {6} else {5})
+    let expected_schema = if mapped {
+        "aiseeu.connector-saved.v2"
+    } else {
+        "aiseeu.connector-saved.v1"
+    };
+    if saved
+        .as_object()
+        .is_none_or(|o| o.len() != if mapped { 6 } else { 5 })
         || saved["schema"] != expected_schema
-        || (mapped && !matches!(saved["origin"].as_str(),Some("provider_get" | "owner_sample")))
+        || (mapped
+            && !matches!(
+                saved["origin"].as_str(),
+                Some("provider_get" | "owner_sample")
+            ))
         || saved["project"] != scope.project
         || saved["revision"] != scope.revision
         || saved["manifest_digest"] != digest(&m)

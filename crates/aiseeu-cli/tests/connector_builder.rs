@@ -210,8 +210,12 @@ fn reviewed_manifest_and_cloudflare_share_local_evidence() {
 #[test]
 fn universal_connector_projects_without_network_and_shares_hub() {
     use serde_json::{Value, json};
-    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let root = Temp(std::env::temp_dir().join(format!("aiseeu-map-{}-{stamp}", std::process::id())));
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        Temp(std::env::temp_dir().join(format!("aiseeu-map-{}-{stamp}", std::process::id())));
     fs::create_dir(&root.0).unwrap();
     git(&root.0, &["init", "-q"]);
     fs::write(root.0.join("README.md"), "fixture").unwrap();
@@ -219,11 +223,19 @@ fn universal_connector_projects_without_network_and_shares_hub() {
     git(&root.0, &["commit", "-qm", "fixture"]);
     let run = |args: &[&str], input: &str| {
         let out = cli(&root.0, args, input);
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         String::from_utf8(out.stdout).unwrap()
     };
-    run(&["init","--project","fixture"], "");
-    let mut m: Value = serde_json::from_str(&run(&["connector","template","custom-media","https-json-map"], "")).unwrap();
+    run(&["init", "--project", "fixture"], "");
+    let mut m: Value = serde_json::from_str(&run(
+        &["connector", "template", "custom-media", "https-json-map"],
+        "",
+    ))
+    .unwrap();
     m["endpoint"] = json!("https://fixture.example.com/events");
     m["mapping"]["output_images"] = json!("/images");
     m["mapping"]["estimated_usd_micros"] = json!("/cost_micros");
@@ -232,15 +244,27 @@ fn universal_connector_projects_without_network_and_shares_hub() {
     ]}]});
     fs::write(root.0.join("manifest.json"), m.to_string()).unwrap();
     fs::write(root.0.join("sample.json"), sample.to_string()).unwrap();
-    let preview = run(&["connector","preview","manifest.json","sample.json"], "");
+    let preview = run(
+        &["connector", "preview", "manifest.json", "sample.json"],
+        "",
+    );
     assert!(preview.contains("output_images"));
     assert!(!preview.contains("PRIVATE-DO-NOT-SAVE"));
-    run(&["connector","install","manifest.json","--apply"], "");
-    run(&["connector","ingest-sample","custom-media","sample.json","--apply"], "");
-    let hub = run(&["connector","hub","--json"], "");
+    run(&["connector", "install", "manifest.json", "--apply"], "");
+    run(
+        &[
+            "connector",
+            "ingest-sample",
+            "custom-media",
+            "sample.json",
+            "--apply",
+        ],
+        "",
+    );
+    let hub = run(&["connector", "hub", "--json"], "");
     assert!(hub.contains("custom-media"));
     assert!(hub.contains("saved_snapshot"));
-    let report = run(&["connector","report","custom-media"], "");
+    let report = run(&["connector", "report", "custom-media"], "");
     assert!(report.contains("Output images: 2"));
     let requests = [
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
@@ -248,16 +272,28 @@ fn universal_connector_projects_without_network_and_shares_hub() {
         json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"preview_connector_mapping","arguments":{"manifest":m,"sample":sample}}}),
         json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_connector_hub","arguments":{}}})
     ].iter().map(Value::to_string).collect::<Vec<_>>().join("\n")+"\n";
-    let output = run(&["mcp","serve"], &requests);
+    let output = run(&["mcp", "serve"], &requests);
     assert!(output.contains("output_images"));
     assert!(output.contains("custom-media"));
     assert!(!output.contains("PRIVATE-DO-NOT-SAVE"));
-    let revision = String::from_utf8(Command::new("git").current_dir(&root.0).args(["rev-parse","HEAD"]).output().unwrap().stdout).unwrap();
-    fs::write(root.0.join("requirements.txt"),"openai==1.0.0\n").unwrap();
-    git(&root.0,&["add","requirements.txt"]);
-    git(&root.0,&["commit","-qm","increment"]);
-    let delta: Value = serde_json::from_str(&run(&["discover","--since",revision.trim(),"--format","json"], "")).unwrap();
-    assert_eq!(delta["incremental"]["changed_paths"],1);
-    assert_eq!(delta["coverage"]["go_complete"],false);
+    let revision = String::from_utf8(
+        Command::new("git")
+            .current_dir(&root.0)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    fs::write(root.0.join("requirements.txt"), "openai==1.0.0\n").unwrap();
+    git(&root.0, &["add", "requirements.txt"]);
+    git(&root.0, &["commit", "-qm", "increment"]);
+    let delta: Value = serde_json::from_str(&run(
+        &["discover", "--since", revision.trim(), "--format", "json"],
+        "",
+    ))
+    .unwrap();
+    assert_eq!(delta["incremental"]["changed_paths"], 1);
+    assert_eq!(delta["coverage"]["go_complete"], false);
     assert!(delta["configure_command"].is_null());
 }

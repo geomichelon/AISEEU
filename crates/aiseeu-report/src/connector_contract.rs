@@ -7,7 +7,12 @@ use std::collections::BTreeSet;
 pub const MANIFEST: &str = "aiseeu.connector-manifest.v1";
 pub const SNAPSHOT: &str = "aiseeu.connector-snapshot.v1";
 pub const SNAPSHOT_V2: &str = "aiseeu.connector-snapshot.v2";
-pub const MEDIA_METRICS: [&str; 4] = ["output_images", "output_video_ms", "output_audio_ms", "compute_ms"];
+pub const MEDIA_METRICS: [&str; 4] = [
+    "output_images",
+    "output_video_ms",
+    "output_audio_ms",
+    "compute_ms",
+];
 pub const METRICS: [&str; 8] = [
     "provider",
     "model",
@@ -82,9 +87,7 @@ pub fn template(id: &str, driver: &str) -> Result<Value, &'static str> {
         ("cloudflare", "cloudflare-analytics") => Ok(
             json!({"schema":MANIFEST,"id":id,"driver":driver,"account_id":"00000000000000000000000000000000","gateway":"replace-me","hours":1}),
         ),
-        (id, "https-json-map") if id.starts_with("custom-") => {
-            Ok(crate::universal::template(id))
-        }
+        (id, "https-json-map") if id.starts_with("custom-") => Ok(crate::universal::template(id)),
         (id, "https-json") if id.starts_with("custom-") => Ok(
             json!({"schema":MANIFEST,"id":id,"driver":driver,"endpoint":"https://example.invalid/metrics","credential_env":null,"hours":1}),
         ),
@@ -126,7 +129,20 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
             }
         }
         Some("https-json-map") if id.starts_with("custom-") => {
-            if !fields(v, &["schema", "id", "driver", "endpoint", "credential_env", "hours", "mapping", "query", "pagination"]) {
+            if !fields(
+                v,
+                &[
+                    "schema",
+                    "id",
+                    "driver",
+                    "endpoint",
+                    "credential_env",
+                    "hours",
+                    "mapping",
+                    "query",
+                    "pagination",
+                ],
+            ) {
                 return Err("manifest: missing or unexpected https-json-map fields");
             }
             if v["endpoint"].as_str().is_none_or(|s| !endpoint(s)) {
@@ -272,7 +288,7 @@ pub fn schema_info() -> Value {
         "credential_env":{"nullable":true,"pattern":"^AISEEU_CUSTOM_[A-Z0-9_]*_TOKEN$","max_length":96,"description":"Environment variable name only; never the credential value."},
         "snapshot_fields":["schema","connector","project","revision","start_ms","end_ms","sampling","rows"],
         "units":{"p95_ms":"milliseconds","estimated_usd_micros":"nonnegative integer USD millionths encoded as string; null unknown","requests":"count; source-declared or sampled"},
-        "example_snapshot":{"schema":SNAPSHOT,"connector":"custom-example","project":"YOUR_PROJECT","revision":"YOUR_COMMIT","start_ms":3600000,"end_ms":7200000,"sampling":"unknown","rows":[{"provider":"example","model":"example","requests":42,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":null}]},"limits":{"rows":999,"hours":24},"rules":["Use custom-<name> for custom connectors. All fields required; unavailable metrics null. No prompt/response fields, arbitrary code or secrets.","HTTPS endpoint must return the canonical snapshot; use explicit project/revision/window query parameters.","MCP only generates and validates data in memory; user reviews manifest and explicitly installs via CLI. No network or file changes by MCP."]})
+        "example_snapshot":{"schema":SNAPSHOT,"connector":"custom-example","project":"YOUR_PROJECT","revision":"YOUR_COMMIT","start_ms":3600000,"end_ms":7200000,"sampling":"unknown","rows":[{"provider":"example","model":"example","requests":42,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":null}]},"limits":{"rows":999,"hours":24},"rules":["Use custom-<name> for custom connectors. All fields required; unavailable metrics null. No prompt/response fields, arbitrary code or secrets.","https-json must return the canonical snapshot; https-json-map projects scoped event records locally.","MCP only generates and validates data in memory; user reviews manifest and explicitly installs via CLI. No network or file changes by MCP."]})
 }
 
 #[cfg(test)]

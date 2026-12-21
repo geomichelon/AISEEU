@@ -12,23 +12,23 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2024"
 rust-version = "1.89"
 license = "Apache-2.0"
 repository = "https://github.com/geomichelon/AISEEU"
 
 [workspace.dependencies]
-aiseeu-domain = { path = "crates/aiseeu-domain", version = "=0.1.0-alpha.2" }
-aiseeu-application = { path = "crates/aiseeu-application", version = "=0.1.0-alpha.2" }
-aiseeu-infrastructure = { path = "crates/aiseeu-infrastructure", version = "=0.1.0-alpha.2" }
+aiseeu-domain = { path = "crates/aiseeu-domain", version = "=0.1.0-alpha.3" }
+aiseeu-application = { path = "crates/aiseeu-application", version = "=0.1.0-alpha.3" }
+aiseeu-infrastructure = { path = "crates/aiseeu-infrastructure", version = "=0.1.0-alpha.3" }
 
-aiseeu-otlp = { path = "crates/aiseeu-otlp", version = "=0.1.0-alpha.2" }
+aiseeu-otlp = { path = "crates/aiseeu-otlp", version = "=0.1.0-alpha.3" }
 
-aiseeu-go = { path = "crates/aiseeu-go", version = "=0.1.0-alpha.2" }
+aiseeu-go = { path = "crates/aiseeu-go", version = "=0.1.0-alpha.3" }
 
-aiseeu-report = { path = "crates/aiseeu-report", version = "=0.1.0-alpha.2" }
-aiseeu-mcp = { path = "crates/aiseeu-mcp", version = "=0.1.0-alpha.2" }
+aiseeu-report = { path = "crates/aiseeu-report", version = "=0.1.0-alpha.3" }
+aiseeu-mcp = { path = "crates/aiseeu-mcp", version = "=0.1.0-alpha.3" }
 serde_json = "=1.0.157"
 
 [workspace.lints.rust]

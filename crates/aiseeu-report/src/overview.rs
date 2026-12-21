@@ -83,7 +83,18 @@ impl Overview {
                 "unavailable" => format!("aiseeu connector test {id}; then aiseeu sync {id}"),
                 _ => format!("aiseeu sync {id}"),
             };
-            Some(json!({"id":id,"state":source.state,"rows":source.section.rows.len(),"next":next}))
+            let credential = match id {
+                "datadog" => "DD_API_KEY, DD_APP_KEY",
+                "google" => "AISEEU_GOOGLE_ACCESS_TOKEN",
+                "langfuse" => "LANGFUSE_SECRET_KEY",
+                "langsmith" => "LANGSMITH_API_KEY",
+                "openai" => "OPENAI_ADMIN_KEY",
+                "anthropic" => "ANTHROPIC_ANALYTICS_KEY",
+                "replicate" => "REPLICATE_API_TOKEN",
+                "cloudflare" => "CLOUDFLARE_API_TOKEN",
+                _ => "credential_env in reviewed manifest (optional)",
+            };
+            Some(json!({"id":id,"state":source.state,"rows":source.section.rows.len(),"next":next,"credential":credential}))
         }).collect();
         json!({"schema":"aiseeu.connector-hub.v1","project":self.scope.project,"revision":self.scope.revision,"connectors":connectors,"custom":"aiseeu connector template custom-NAME https-json-map","note":"Local saved state only. No credentials read, network accessed or commands executed. Review commands before running."})
     }

@@ -59,12 +59,26 @@ fn pointer(s: &str) -> bool {
         && s[1..].split('/').count() <= 8
         && s[1..].split('/').all(|part| {
             !part.is_empty()
-                && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
                 && !matches!(
                     part.to_ascii_lowercase().as_str(),
-                    "prompt" | "prompts" | "completion" | "input" | "output" | "messages"
-                        | "text" | "content" | "logs" | "error" | "secret" | "token" | "authorization"
-                        | "password" | "api_key"
+                    "prompt"
+                        | "prompts"
+                        | "completion"
+                        | "input"
+                        | "output"
+                        | "messages"
+                        | "text"
+                        | "content"
+                        | "logs"
+                        | "error"
+                        | "secret"
+                        | "token"
+                        | "authorization"
+                        | "password"
+                        | "api_key"
                 )
         })
 }
@@ -75,17 +89,24 @@ fn optional_pointer(v: &Value) -> bool {
 
 fn parameter(v: &Value) -> bool {
     v.as_str().is_some_and(|s| {
-        !s.is_empty()
-            && s.len() <= 48
-            && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        !s.is_empty() && s.len() <= 48 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
     })
 }
 
 pub fn validate_mapping(m: &Value) -> Result<(), &'static str> {
     let map = &m["mapping"];
     let mut keys = vec![
-        "rows", "event_id", "scope", "scope_value", "timestamp_ms", "provider", "model",
-        "status", "success_values", "failure_values", "latency_ms",
+        "rows",
+        "event_id",
+        "scope",
+        "scope_value",
+        "timestamp_ms",
+        "provider",
+        "model",
+        "status",
+        "success_values",
+        "failure_values",
+        "latency_ms",
     ];
     keys.extend(COUNTERS);
     if !fields(map, &keys) {
@@ -106,7 +127,10 @@ pub fn validate_mapping(m: &Value) -> Result<(), &'static str> {
     }
     let mut statuses = BTreeSet::new();
     for key in ["success_values", "failure_values"] {
-        let values = map[key].as_array().filter(|a| a.len() <= 16).ok_or("mapping: invalid status values")?;
+        let values = map[key]
+            .as_array()
+            .filter(|a| a.len() <= 16)
+            .ok_or("mapping: invalid status values")?;
         for v in values {
             if !label(v) || !statuses.insert(v.as_str().unwrap()) {
                 return Err("mapping: invalid or overlapping status values");
@@ -132,7 +156,9 @@ pub fn validate_mapping(m: &Value) -> Result<(), &'static str> {
             || !page["cursor"].as_str().is_some_and(pointer)
             || !parameter(&page["parameter"])
             || !params.insert(page["parameter"].as_str().unwrap())
-            || page["max_pages"].as_u64().is_none_or(|n| !(1..=MAX_PAGES as u64).contains(&n)))
+            || page["max_pages"]
+                .as_u64()
+                .is_none_or(|n| !(1..=MAX_PAGES as u64).contains(&n)))
     {
         return Err("pagination: invalid cursor, parameter or page bound");
     }
@@ -147,7 +173,9 @@ pub fn next_cursor<'a>(m: &Value, page: &'a Value) -> Result<Option<&'a str>, &'
     if m["pagination"].is_null() {
         return Ok(None);
     }
-    let path = m["pagination"]["cursor"].as_str().ok_or("invalid cursor pointer")?;
+    let path = m["pagination"]["cursor"]
+        .as_str()
+        .ok_or("invalid cursor pointer")?;
     let value = page.pointer(path).ok_or("pagination cursor missing")?;
     if value.is_null() {
         return Ok(None);
@@ -157,7 +185,8 @@ pub fn next_cursor<'a>(m: &Value, page: &'a Value) -> Result<Option<&'a str>, &'
         .filter(|s| {
             !s.is_empty()
                 && s.len() <= 256
-                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._~-=".contains(&b))
+                && s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._~-=".contains(&b))
         })
         .map(Some)
         .ok_or("invalid opaque cursor; URLs are not supported")
@@ -170,13 +199,21 @@ fn read<'a>(map: &Value, row: &'a Value, key: &str) -> Option<&'a Value> {
 fn number(map: &Value, row: &Value, key: &str) -> Result<Option<u64>, &'static str> {
     match read(map, row, key) {
         None | Some(Value::Null) => Ok(None),
-        Some(v) => v.as_u64().filter(|n| *n <= i64::MAX as u64).map(Some).ok_or("invalid mapped integer metric"),
+        Some(v) => v
+            .as_u64()
+            .filter(|n| *n <= i64::MAX as u64)
+            .map(Some)
+            .ok_or("invalid mapped integer metric"),
     }
 }
 
 fn add(a: &mut Option<u64>, b: Option<u64>) -> Result<(), &'static str> {
     *a = match (*a, b) {
-        (Some(x), Some(y)) => Some(x.checked_add(y).filter(|n| *n <= i64::MAX as u64).ok_or("metric aggregate overflow")?),
+        (Some(x), Some(y)) => Some(
+            x.checked_add(y)
+                .filter(|n| *n <= i64::MAX as u64)
+                .ok_or("metric aggregate overflow")?,
+        ),
         _ => None,
     };
     Ok(())
@@ -190,7 +227,12 @@ struct Group {
 }
 impl Default for Group {
     fn default() -> Self {
-        Self { requests:0, failures:Some(0), latencies:Some(Vec::new()), counters:[Some(0); COUNTERS.len()] }
+        Self {
+            requests: 0,
+            failures: Some(0),
+            latencies: Some(Vec::new()),
+            counters: [Some(0); COUNTERS.len()],
+        }
     }
 }
 
@@ -203,11 +245,16 @@ pub fn project(m: &Value, sample: &Value, scope: &Scope) -> Result<Value, &'stat
     }
     let start = sample["start_ms"].as_u64().ok_or("invalid sample start")?;
     let end = sample["end_ms"].as_u64().ok_or("invalid sample end")?;
-    if start == 0 || end.checked_sub(start) != Some(m["hours"].as_u64().unwrap() * 3_600_000)
-        || end > 253_402_300_799_000 {
+    if start == 0
+        || end.checked_sub(start) != Some(m["hours"].as_u64().unwrap() * 3_600_000)
+        || end > 253_402_300_799_000
+    {
         return Err("sample window differs from manifest");
     }
-    let pages = sample["pages"].as_array().filter(|p| !p.is_empty() && p.len() <= page_limit(m)).ok_or("invalid page count")?;
+    let pages = sample["pages"]
+        .as_array()
+        .filter(|p| !p.is_empty() && p.len() <= page_limit(m))
+        .ok_or("invalid page count")?;
     if sample.to_string().len() as u64 > MAX_BYTES {
         return Err("sample exceeds byte limit");
     }
@@ -217,10 +264,15 @@ pub fn project(m: &Value, sample: &Value, scope: &Scope) -> Result<Value, &'stat
     let mut groups = BTreeMap::<&str, Group>::new();
     for (index, page) in pages.iter().enumerate() {
         let cursor = next_cursor(m, page)?;
-        if cursor.is_some() != (index + 1 < pages.len()) || cursor.is_some_and(|c| !cursors.insert(c)) {
+        if cursor.is_some() != (index + 1 < pages.len())
+            || cursor.is_some_and(|c| !cursors.insert(c))
+        {
             return Err("incomplete or repeated pagination");
         }
-        let rows = page.pointer(map["rows"].as_str().unwrap()).and_then(Value::as_array).ok_or("mapped rows are not an array")?;
+        let rows = page
+            .pointer(map["rows"].as_str().unwrap())
+            .and_then(Value::as_array)
+            .ok_or("mapped rows are not an array")?;
         for row in rows {
             if read(map, row, "scope") != Some(&map["scope_value"]) {
                 return Err("foreign or missing event scope");
@@ -229,18 +281,28 @@ pub fn project(m: &Value, sample: &Value, scope: &Scope) -> Result<Value, &'stat
             if timestamp < start || timestamp >= end {
                 return Err("event outside approved window");
             }
-            let id = read(map, row, "event_id").filter(|v| label(v)).and_then(Value::as_str).ok_or("invalid event ID")?;
+            let id = read(map, row, "event_id")
+                .filter(|v| label(v))
+                .and_then(Value::as_str)
+                .ok_or("invalid event ID")?;
             if !seen.insert(id) || seen.len() > MAX_EVENTS {
                 return Err("duplicate event ID or event bound exceeded");
             }
-            let model = read(map, row, "model").filter(|v| label(v)).and_then(Value::as_str).ok_or("invalid model label")?;
+            let model = read(map, row, "model")
+                .filter(|v| label(v))
+                .and_then(Value::as_str)
+                .ok_or("invalid model label")?;
             let group = groups.entry(model).or_default();
             group.requests += 1;
             let status = read(map, row, "status");
             let failed = status.and_then(|v| {
-                if map["failure_values"].as_array().unwrap().contains(v) { Some(1) }
-                else if map["success_values"].as_array().unwrap().contains(v) { Some(0) }
-                else { None }
+                if map["failure_values"].as_array().unwrap().contains(v) {
+                    Some(1)
+                } else if map["success_values"].as_array().unwrap().contains(v) {
+                    Some(0)
+                } else {
+                    None
+                }
             });
             add(&mut group.failures, failed)?;
             let latency = number(map, row, "latency_ms")?;
@@ -261,7 +323,8 @@ pub fn project(m: &Value, sample: &Value, scope: &Scope) -> Result<Value, &'stat
     for (model, mut group) in groups {
         let p95 = group.latencies.as_mut().and_then(|v| {
             v.sort_unstable();
-            v.get((v.len() * 95).div_ceil(100).saturating_sub(1)).copied()
+            v.get((v.len() * 95).div_ceil(100).saturating_sub(1))
+                .copied()
         });
         let mut row = json!({"provider":map["provider"],"model":model,"requests":group.requests,"failures":group.failures,"p95_ms":p95});
         for (index, key) in COUNTERS.iter().enumerate() {
@@ -282,7 +345,10 @@ pub fn project(m: &Value, sample: &Value, scope: &Scope) -> Result<Value, &'stat
 mod tests {
     use super::*;
     fn scope() -> Scope {
-        Scope { project:"fixture".into(), revision:"a".repeat(40) }
+        Scope {
+            project: "fixture".into(),
+            revision: "a".repeat(40),
+        }
     }
     fn fixture() -> (Value, Value) {
         let mut m = template("custom-fixture");
@@ -293,37 +359,37 @@ mod tests {
             {"data":[{"id":"a","project":"your-project","created_ms":4000000,"model":"image-model","status":"succeeded","latency_ms":50,"images":2,"estimated_micros":10000,"prompt":"PRIVATE"}],"next":"abc"},
             {"data":[{"id":"b","project":"your-project","created_ms":5000000,"model":"image-model","status":"failed","latency_ms":100,"images":0,"estimated_micros":20000}],"next":null}
         ]});
-        (m,sample)
+        (m, sample)
     }
     #[test]
     fn projects_paginated_multimodal_metrics_only() {
-        let (m,s) = fixture();
-        let result = project(&m,&s,&scope()).unwrap();
+        let (m, s) = fixture();
+        let result = project(&m, &s, &scope()).unwrap();
         let r = &result["rows"][0];
-        assert_eq!(r["requests"],2);
-        assert_eq!(r["failures"],1);
-        assert_eq!(r["p95_ms"],100);
-        assert_eq!(r["output_images"],2);
-        assert_eq!(r["estimated_usd_micros"],"30000");
+        assert_eq!(r["requests"], 2);
+        assert_eq!(r["failures"], 1);
+        assert_eq!(r["p95_ms"], 100);
+        assert_eq!(r["output_images"], 2);
+        assert_eq!(r["estimated_usd_micros"], "30000");
         assert!(r["input_tokens"].is_null());
         assert!(!result.to_string().contains("PRIVATE"));
     }
     #[test]
     fn rejects_scope_duplicates_cursor_and_preserves_unknown() {
-        let (m,s) = fixture();
+        let (m, s) = fixture();
         let mut bad = s.clone();
         bad["pages"][1]["data"][0]["project"] = json!("other");
-        assert!(project(&m,&bad,&scope()).is_err());
+        assert!(project(&m, &bad, &scope()).is_err());
         bad = s.clone();
         bad["pages"][1]["data"][0]["id"] = json!("a");
-        assert!(project(&m,&bad,&scope()).is_err());
+        assert!(project(&m, &bad, &scope()).is_err());
         bad = s.clone();
         bad["pages"][1]["next"] = json!("abc");
-        assert!(project(&m,&bad,&scope()).is_err());
+        assert!(project(&m, &bad, &scope()).is_err());
         bad = s;
         bad["pages"][1]["data"][0]["images"] = Value::Null;
         bad["pages"][1]["data"][0]["status"] = json!("canceled");
-        let result = project(&m,&bad,&scope()).unwrap();
+        let result = project(&m, &bad, &scope()).unwrap();
         assert!(result["rows"][0]["output_images"].is_null());
         assert!(result["rows"][0]["failures"].is_null());
         let mut unsafe_m = m;

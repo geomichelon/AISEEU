@@ -973,7 +973,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             let hub = super::overview::collect(&root, &scope).connector_hub();
             println!("AISeeU Connector Hub — local saved state, no network");
             for item in hub["connectors"].as_array().into_iter().flatten() {
-                println!("{} — {} — {}", field(item,"id")?,field(item,"state")?,field(item,"next")?);
+                println!("{} — {} — credentials: {} — {}", field(item,"id")?,field(item,"state")?,field(item,"credential")?,field(item,"next")?);
             }
             println!("Create a custom connector: {}", field(&hub, "custom")?);
             Ok(())

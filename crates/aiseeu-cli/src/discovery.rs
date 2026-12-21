@@ -72,13 +72,41 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     let root = repo_root(path)?;
     let revision = head(&root)?;
     let changed = if let Some(base) = since {
-        if base.len() != revision.len() || !base.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+        if base.len() != revision.len()
+            || !base
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        {
             return Err("provide a full lowercase committed ancestor SHA".into());
         }
-        git(&root, &["merge-base", "--is-ancestor", base, &revision], 128)?;
-        let raw = git(&root, &["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", base, &revision, "--"], MAX_TREE)?;
-        Some(raw.split_terminator('\0').map(str::to_owned).collect::<std::collections::BTreeSet<_>>())
-    } else { None };
+        git(
+            &root,
+            &["merge-base", "--is-ancestor", base, &revision],
+            128,
+        )?;
+        let raw = git(
+            &root,
+            &[
+                "diff",
+                "--name-only",
+                "-z",
+                "--no-renames",
+                "--no-ext-diff",
+                "--no-textconv",
+                base,
+                &revision,
+                "--",
+            ],
+            MAX_TREE,
+        )?;
+        Some(
+            raw.split_terminator('\0')
+                .map(str::to_owned)
+                .collect::<std::collections::BTreeSet<_>>(),
+        )
+    } else {
+        None
+    };
     // Tree entries, not working tree files; never follow symlinks or submodules.
     let tree = git(&root, &["ls-tree", "-r", "-z", &revision], MAX_TREE)?;
     let mut manifests = Vec::new();
@@ -179,8 +207,11 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             Err(_) => go_failures += 1,
         }
     }
-    let go_complete =
-        since.is_none() && go_count <= MAX_GO_FILES && go_skipped == 0 && go_failures == 0 && !marker_overflow;
+    let go_complete = since.is_none()
+        && go_count <= MAX_GO_FILES
+        && go_skipped == 0
+        && go_failures == 0
+        && !marker_overflow;
     let selection = automatic_selection(&scan, go_complete);
     let candidates: Vec<_> = scan
         .candidates
