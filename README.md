@@ -27,7 +27,7 @@ For future updates: `brew update && brew upgrade --cask geomichelon/tap/aiseeu`.
 
 The Cask installs the precompiled CLI without a source build or an Xcode dependency for AISeeU installation. No Rust, Python, SQL or model API key is required. Git is required for project initialization.
 
-[Cask CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) verified provenance, installation, version, demo, examples and uninstall on macOS ARM64. A clean Mac without current Xcode remains to be tested. The archive is not Apple Developer ID notarized.
+[Cask CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) verified provenance, installation, version, demo, examples and uninstall on macOS ARM64. A clean Mac without current Xcode remains to be tested. The alpha.2 archive is not Apple Developer ID notarized. Alpha.3 is under development; the maintainer-only [Apple signing and notarization procedure](docs/development/APPLE_NOTARIZATION.md) describes the planned signed distribution. Do not disable Gatekeeper.
 
 If the formula is already installed, uninstall it first with `brew uninstall --formula geomichelon/tap/aiseeu`. Do not install both packages at once. The formula remains an alternative for hosts with compatible developer tools; project data is not removed.
 
@@ -35,6 +35,12 @@ For Linux x86-64 (Ubuntu 22.04 tested), or to download the macOS executable dire
 [release assets and checksums](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2).
 The artifacts include licensing, dependency notices and SBOM evidence; verify checksums and
 [provenance](docs/development/PROVENANCE.md) before using direct downloads.
+
+Alpha.3 development adds a native Replicate connector for an explicitly selected
+set of predictions. It is not available in the alpha.2 release. See
+[the developer preview](docs/development/NATIVE_REPLICATE.md) for its scope.
+
+Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
 ## Try two example projects — no scripts or downloads required
 

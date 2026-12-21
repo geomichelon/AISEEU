@@ -3,6 +3,7 @@
 
 pub mod connector_contract;
 pub mod overview;
+pub mod universal;
 
 use aiseeu_application::{
     code::{Link, analyze},

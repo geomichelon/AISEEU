@@ -46,6 +46,7 @@ fn cli(path: &Path, args: &[&str], input: &str) -> std::process::Output {
         .env("LANGFUSE_SECRET_KEY", "synthetic-langfuse-key")
         .env("LANGSMITH_API_KEY", "synthetic-langsmith-key")
         .env("OPENAI_ADMIN_KEY", "synthetic-openai-administration-key")
+        .env("REPLICATE_API_TOKEN", "synthetic-replicate-key")
         .env(
             "ANTHROPIC_ANALYTICS_KEY",
             "synthetic-anthropic-administration-key",
@@ -327,4 +328,70 @@ fn wizard_is_private_local_and_revision_pinned() {
     assert!(!cli(&root.0, &["sync"], "no\n").status.success());
     git(&root.0, &["commit", "--allow-empty", "-qm", "new revision"]);
     assert!(!cli(&root.0, &["connector", "status"], "").status.success());
+}
+
+#[test]
+fn replicate_selected_predictions_are_local_and_scoped() {
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root =
+        Temp(std::env::temp_dir().join(format!("aiseeu-replicate-{}-{stamp}", std::process::id())));
+    fs::create_dir(&root.0).unwrap();
+    git(&root.0, &["init", "-q"]);
+    fs::write(root.0.join("README.md"), "synthetic\n").unwrap();
+    git(&root.0, &["add", "README.md"]);
+    git(&root.0, &["commit", "-qm", "fixture"]);
+    assert!(
+        cli(&root.0, &["init", "--project", "northstar"], "")
+            .status
+            .success()
+    );
+    let id = "syntheticprediction123";
+    let added = cli(&root.0, &["connect", "replicate"], &format!("{id}\n"));
+    assert!(
+        added.status.success(),
+        "{}",
+        String::from_utf8_lossy(&added.stderr)
+    );
+    let cfg: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root.0.join(".aiseeu/connector-replicate.json")).unwrap(),
+    )
+    .unwrap();
+    assert!(!cfg.to_string().contains("synthetic-replicate-key"));
+    assert!(
+        cli(&root.0, &["connector", "test", "replicate"], "")
+            .status
+            .success()
+    );
+    let snapshot = serde_json::json!({
+        "schema":"aiseeu-replicate-predictions-v1","project":cfg["project"],"revision":cfg["revision"],
+        "snapshot_ms":4000,
+        "predictions":[{"id":id,"model":"fixture/image","version":"abc","status":"succeeded",
+            "created_ms":1000,"started_ms":2000,"completed_ms":3000,
+            "predict_us":1000000,"total_us":2000000,"billing_mode":"unknown","output_units":null}]
+    });
+    let path = root
+        .0
+        .join(".aiseeu/replicate-00000000000000004000-00000000000000004000.json");
+    fs::write(&path, snapshot.to_string()).unwrap();
+    let report = cli(&root.0, &["connector", "report", "replicate"], "");
+    assert!(
+        report.status.success(),
+        "{}",
+        String::from_utf8_lossy(&report.stderr)
+    );
+    let output = String::from_utf8_lossy(&report.stdout);
+    assert!(output.contains("fixture/image"));
+    assert!(output.contains("1000000"));
+    assert!(output.contains("unknown"));
+    let mut outside = snapshot;
+    outside["predictions"][0]["id"] = serde_json::json!("unapprovedprediction123");
+    fs::write(path, outside.to_string()).unwrap();
+    assert!(
+        !cli(&root.0, &["connector", "report", "replicate"], "")
+            .status
+            .success()
+    );
 }

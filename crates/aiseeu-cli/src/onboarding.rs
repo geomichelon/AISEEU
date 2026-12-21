@@ -628,6 +628,19 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         [a, options @ ..] if a == "instrument" => {
             Some(cwd().and_then(|p| super::instrumentation::dispatch(&p, options)))
         }
+        [a, flag, base] if a == "discover" && flag == "--since" => Some(cwd().and_then(|p| {
+            super::discovery::inspect_since(&p, Some(base)).map(|d| d.render("text"))
+        })),
+        [a, flag, base, fmt, format]
+            if a == "discover"
+                && flag == "--since"
+                && fmt == "--format"
+                && matches!(format.as_str(), "text" | "json") =>
+        {
+            Some(cwd().and_then(|p| {
+                super::discovery::inspect_since(&p, Some(base)).map(|d| d.render(format))
+            }))
+        }
         [a] if a == "discover" => {
             Some(cwd().and_then(|p| super::discovery::inspect(&p).map(|d| d.render("text"))))
         }

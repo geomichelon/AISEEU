@@ -77,7 +77,7 @@ def main():
 
         empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
                            ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
-        assert len(empty[2]["result"]["tools"]) == 21
+        assert len(empty[2]["result"]["tools"]) == 23
         assert payload(empty, 3)["code_analysis_status"] == "unavailable"
         assert payload(empty, 4)["status"] == "unavailable"
         assert empty[5]["result"]["isError"]
@@ -144,7 +144,7 @@ def main():
             ("get_source_health", {}),
         ])
         summary = payload(unified, 3)
-        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage", "anthropic", "anthropic-usage", "cloudflare"}
+        assert {s["source"] for s in summary["sources"]} == {"local", "google", "datadog", "langfuse", "langsmith", "openai", "openai-usage", "anthropic", "anthropic-usage", "cloudflare", "replicate"}
         assert summary["code_analysis_status"] == "finding"
         assert "0.240000" in json.dumps(payload(unified, 4))
         assert "0.200004" in json.dumps(payload(unified, 5))

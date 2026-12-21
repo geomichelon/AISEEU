@@ -25,6 +25,7 @@ mod billing_projection;
 mod cloud_metrics;
 mod connector;
 mod connector_builder;
+mod credentials;
 mod discovery;
 mod examples;
 mod external_import;
@@ -39,6 +40,7 @@ mod overview;
 mod phoenix_quality;
 mod promptfoo;
 mod replicate_billing;
+mod replicate_native;
 mod source_adapters;
 mod source_cost;
 
@@ -51,7 +53,7 @@ code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go .
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
-Discovery: discover [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
+Discovery: discover [--since COMMIT] [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
 Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--syntax lexical|tree-sitter] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
@@ -65,10 +67,10 @@ Billing: billing estimate-replicate --file PATH --project ID --revision SHA --ca
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
-Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
-Connectors: connector list|status|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
+Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
+Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
 Examples: examples; example run NAME [--here]\n\
-Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|ingest ID FILE --apply\n\
+Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|history ID|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
 
 fn display_cost(amount: Option<u64>) -> String {

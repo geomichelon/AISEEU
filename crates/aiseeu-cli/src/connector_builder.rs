@@ -6,6 +6,7 @@ use aiseeu_domain::Scope;
 use aiseeu_report::{
     connector_contract as contract,
     overview::{Section, Source},
+    universal,
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -185,6 +186,14 @@ fn cf_project(
     Ok(snapshot)
 }
 fn check_snapshot(m: &Value, v: &Value, scope: &Scope) -> Result<(), String> {
+    let expected = if m["driver"] == "https-json-map" {
+        contract::SNAPSHOT_V2
+    } else {
+        contract::SNAPSHOT
+    };
+    if v["schema"] != expected {
+        return Err("snapshot version differs from installed driver".into());
+    }
     contract::validate_snapshot(v, field(m, "id")?, scope)?;
     if v["end_ms"].as_u64().unwrap() - v["start_ms"].as_u64().unwrap()
         != m["hours"].as_u64().unwrap() * 3_600_000
@@ -195,11 +204,25 @@ fn check_snapshot(m: &Value, v: &Value, scope: &Scope) -> Result<(), String> {
     Ok(())
 }
 pub(super) fn persist(root: &Path, scope: &Scope, m: &Value, v: &Value) -> Result<(), String> {
+    persist_origin(root, scope, m, v, "provider_get")
+}
+
+fn persist_origin(
+    root: &Path,
+    scope: &Scope,
+    m: &Value,
+    v: &Value,
+    origin: &str,
+) -> Result<(), String> {
     check_snapshot(m, v, scope)?;
     let id = field(m, "id")?;
     let now = now_ms()?;
     let end = v["end_ms"].as_u64().unwrap();
-    let wrapper = json!({"schema":"aiseeu.connector-saved.v1","project":scope.project,"revision":scope.revision,"manifest_digest":digest(m),"snapshot":v});
+    let mut wrapper = json!({"schema":"aiseeu.connector-saved.v1","project":scope.project,"revision":scope.revision,"manifest_digest":digest(m),"snapshot":v});
+    if m["driver"] == "https-json-map" {
+        wrapper["schema"] = json!("aiseeu.connector-saved.v2");
+        wrapper["origin"] = json!(origin);
+    }
     super::onboarding::write_new(
         &root.join(format!("builder-snapshot-{id}-{end:020}-{now:020}.json")),
         &wrapper.to_string(),
@@ -211,6 +234,60 @@ pub(super) fn preflight(root: &Path, scope: &Scope, id: &str) -> Result<(), Stri
     auth(&installed(root, scope, id)?)?;
     Ok(())
 }
+fn mapped_sync(
+    m: &Value,
+    scope: &Scope,
+    auth: &[(&str, String)],
+    start: u64,
+    end: u64,
+) -> Result<Value, String> {
+    collect_mapped(m, scope, start, end, |url, query, limit| {
+        get_json(url, query, auth, limit)
+    })
+}
+
+fn collect_mapped(
+    m: &Value,
+    scope: &Scope,
+    start: u64,
+    end: u64,
+    mut get: impl FnMut(&str, &[(&str, String)], u64) -> Result<(Value, u64), String>,
+) -> Result<Value, String> {
+    contract::validate_manifest(m)?;
+    let q = &m["query"];
+    let mut query = vec![
+        (
+            field(q, "scope")?,
+            field(&m["mapping"], "scope_value")?.into(),
+        ),
+        (field(q, "start_ms")?, start.to_string()),
+        (field(q, "end_ms")?, end.to_string()),
+    ];
+    let mut pages = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut remaining = universal::MAX_BYTES;
+    for _ in 0..universal::page_limit(m) {
+        let (page, bytes) = get(field(m, "endpoint")?, &query, remaining)?;
+        remaining = remaining.checked_sub(bytes).ok_or("response byte limit")?;
+        let cursor = universal::next_cursor(m, &page)?.map(str::to_owned);
+        pages.push(page);
+        let Some(cursor) = cursor else {
+            return universal::project(
+                m,
+                &json!({"start_ms":start,"end_ms":end,"pages":pages}),
+                scope,
+            )
+            .map_err(str::to_owned);
+        };
+        if !seen.insert(cursor.clone()) || remaining == 0 {
+            return Err("repeated cursor or response byte limit".into());
+        }
+        query.truncate(3);
+        query.push((field(&m["pagination"], "parameter")?, cursor));
+    }
+    Err("page limit reached before terminal cursor; no snapshot saved".into())
+}
+
 pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
     let m = installed(root, scope, id)?;
     let auth = auth(&m)?;
@@ -226,6 +303,8 @@ pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
             &cf_query(&m, start, end)?,
         )?;
         cf_project(&raw, &m, scope, start, end)?
+    } else if m["driver"] == "https-json-map" {
+        mapped_sync(&m, scope, &auth, start, end)?
     } else {
         let query = [
             ("connector", id.into()),
@@ -242,22 +321,93 @@ pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
     };
     persist(root, scope, &m, &v)
 }
-fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
-    let m = installed(root, scope, id)?;
-    let saved = load_json(&latest_window_snapshot(
-        root,
-        &format!("builder-snapshot-{id}-"),
-    )?)?;
-    if saved.as_object().is_none_or(|o| o.len() != 5)
-        || saved["schema"] != "aiseeu.connector-saved.v1"
+fn checked_saved(path: &Path, scope: &Scope, m: &Value) -> Result<Value, String> {
+    let saved = load_json(path)?;
+    let mapped = m["driver"] == "https-json-map";
+    let expected_schema = if mapped {
+        "aiseeu.connector-saved.v2"
+    } else {
+        "aiseeu.connector-saved.v1"
+    };
+    if saved
+        .as_object()
+        .is_none_or(|o| o.len() != if mapped { 6 } else { 5 })
+        || saved["schema"] != expected_schema
+        || (mapped
+            && !matches!(
+                saved["origin"].as_str(),
+                Some("provider_get" | "owner_sample")
+            ))
         || saved["project"] != scope.project
         || saved["revision"] != scope.revision
-        || saved["manifest_digest"] != digest(&m)
+        || saved["manifest_digest"] != digest(m)
     {
         return Err("snapshot registration mismatch".into());
     }
+    check_snapshot(m, &saved["snapshot"], scope)?;
+    Ok(saved)
+}
+
+pub(super) fn history(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    let m = installed(root, scope, id)?;
+    let prefix = format!("builder-snapshot-{id}-");
+    let mut paths = Vec::new();
+    for (index, entry) in std::fs::read_dir(root)
+        .map_err(|_| "workspace unavailable")?
+        .enumerate()
+    {
+        if index >= 10000 {
+            return Err("workspace entry limit".into());
+        }
+        let entry = entry.map_err(|_| "workspace entry unavailable")?;
+        let name = entry.file_name();
+        let Some((end, saved)) = name
+            .to_str()
+            .and_then(|n| n.strip_prefix(&prefix))
+            .and_then(|n| n.strip_suffix(".json"))
+            .and_then(|n| n.split_once('-'))
+        else {
+            continue;
+        };
+        if end.len() == 20
+            && saved.len() == 20
+            && end.bytes().all(|b| b.is_ascii_digit())
+            && saved.bytes().all(|b| b.is_ascii_digit())
+        {
+            paths.push(entry.path());
+        }
+    }
+    paths.sort_unstable();
+    paths.reverse();
+    let total = paths.len();
+    let mut entries = Vec::new();
+    let mut rejected = 0;
+    for path in paths.iter().take(50) {
+        match checked_saved(path, scope, &m) {
+            Ok(saved) => {
+                let v = &saved["snapshot"];
+                entries.push(json!({
+                    "start_ms":v["start_ms"],"end_ms":v["end_ms"],
+                    "origin":saved["origin"].as_str().unwrap_or("legacy_unspecified"),
+                    "sampling":v["sampling"],"model_groups":v["rows"].as_array().map(Vec::len)
+                }));
+            }
+            Err(_) => rejected += 1,
+        }
+    }
+    Ok(json!({
+        "schema":"aiseeu.connector-history.v1","source":id,"project":scope.project,
+        "revision":scope.revision,"entries":entries,"rejected":rejected,"matching_files":total,
+        "truncated":total>50,
+        "note":"Latest 50 matching snapshots, validated against installed manifest and revision. Overlapping windows are not summed."
+    }))
+}
+
+fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
+    let m = installed(root, scope, id)?;
+    let path = latest_window_snapshot(root, &format!("builder-snapshot-{id}-"))?;
+    let saved = checked_saved(&path, scope, &m)?;
     let v = &saved["snapshot"];
-    check_snapshot(&m, v, scope)?;
     let rows = v["rows"].as_array().ok_or("invalid rows")?;
     let mut headers = vec!["Provider", "Model", "Model requests", "Estimated cost"];
     let more = [
@@ -265,6 +415,10 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
         ("p95_ms", "p95 latency"),
         ("input_tokens", "Input tokens"),
         ("output_tokens", "Output tokens"),
+        ("output_images", "Output images"),
+        ("output_video_ms", "Output video (ms)"),
+        ("output_audio_ms", "Output audio (ms)"),
+        ("compute_ms", "Compute time (ms)"),
     ]
     .into_iter()
     .filter(|(k, _)| rows.iter().any(|r| !r[*k].is_null()))
@@ -300,13 +454,17 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
         .collect();
     let provenance = if super::examples::is_offline(root) {
         "Synthetic fixture only; no provider contacted. "
+    } else if saved["origin"] == "owner_sample" {
+        "Owner-supplied sample; provider response not verified. "
+    } else if saved["origin"] == "provider_get" {
+        "Read-only provider GET; remote scope owner-approved. "
     } else {
         ""
     };
     Ok(Section {
         title: format!("{id} — connector evidence"),
         detail: format!(
-            "{provenance}Window {} to {} (exclusive); sampling: {}. External source-declared aggregates; estimated USD only, not invoice. Empty or unknown is not proof of zero or health. No source revision attribution.",
+            "{provenance}Window {} to {} (exclusive); sampling: {}. External observed aggregates; estimated USD only, not invoice. Missing mapped metrics remain unknown. Empty or unknown is not proof of zero or health. No source revision attribution.",
             iso(v["start_ms"].as_u64().unwrap())?,
             iso(v["end_ms"].as_u64().unwrap())?,
             field(v, "sampling")?
@@ -359,9 +517,28 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
             let (root,scope)=super::onboarding::connector_workspace()?;
             install(&root,&scope,&load_json(Path::new(path))?,!flags.is_empty())
         })()),
+        [a,id] if a=="history"=>Some((||{
+            let (root,scope)=super::onboarding::connector_workspace()?;
+            println!("{}",history(&root,&scope,id)?);
+            Ok(())
+        })()),
+        [a,manifest,sample] if a=="preview"=>Some((||{
+            let (_,scope)=super::onboarding::connector_workspace()?;
+            let v=universal::project(&load_json(Path::new(manifest))?,&load_json(Path::new(sample))?,&scope)?;
+            println!("{}",serde_json::to_string_pretty(&v).map_err(|_|"projection render failed")?);
+            Ok(())
+        })()),
+        [a,id,path,flag] if a=="ingest-sample"&&flag=="--apply"=>Some((||{
+            let (root,scope)=super::onboarding::connector_workspace()?;
+            let m=installed(&root,&scope,id)?;
+            let v=universal::project(&m,&load_json(Path::new(path))?,&scope)?;
+            persist_origin(&root,&scope,&m,&v,"owner_sample")
+        })()),
         [a,id,path,flag] if a=="ingest"&&flag=="--apply"=>Some((||{
             let (root,scope)=super::onboarding::connector_workspace()?;
-            persist(&root,&scope,&installed(&root,&scope,id)?,&load_json(Path::new(path))?)
+            let m=installed(&root,&scope,id)?;
+            if m["driver"]=="https-json-map"{return Err("use connector ingest-sample for mapped sources".into());}
+            persist(&root,&scope,&m,&load_json(Path::new(path))?)
         })()),
         _=>None
     }
@@ -370,6 +547,40 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mapped_transport_uses_only_approved_endpoint_and_cursor() {
+        let mut m = universal::template("custom-fixture");
+        m["pagination"] = json!({"cursor":"/next","parameter":"cursor","max_pages":2});
+        let scope = Scope {
+            project: "pilot".into(),
+            revision: "a".repeat(40),
+        };
+        let mut calls = 0;
+        let result = collect_mapped(&m, &scope, 3_600_000, 7_200_000, |url, query, limit| {
+            assert_eq!(url, "https://example.invalid/events");
+            assert_eq!(query[0], ("project", "your-project".to_owned()));
+            assert_eq!(query[1], ("from_ms", "3600000".to_owned()));
+            assert_eq!(query[2], ("to_ms", "7200000".to_owned()));
+            calls += 1;
+            if calls == 1 {
+                assert_eq!(limit, universal::MAX_BYTES);
+                assert_eq!(query.len(), 3);
+                Ok((json!({"data":[],"next":"opaque-cursor"}), 64))
+            } else {
+                assert_eq!(limit, universal::MAX_BYTES - 64);
+                assert_eq!(query[3], ("cursor", "opaque-cursor".to_owned()));
+                Ok((json!({"data":[],"next":null}), 64))
+            }
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(result["rows"], json!([]));
+        let rejected = collect_mapped(&m, &scope, 3_600_000, 7_200_000, |_, _, _| {
+            Ok((json!({"data":[],"next":"repeat"}), 64))
+        });
+        assert!(rejected.is_err());
+    }
+
     #[test]
     fn cloudflare_projection_does_not_infer_other_metrics() {
         let mut m = contract::template("cloudflare", "cloudflare-analytics").unwrap();

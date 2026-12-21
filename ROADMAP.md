@@ -12,9 +12,11 @@ Status: alpha implementation in development; checked items identify verified dev
 
 ## Alpha.3 — adopter experience and local connector evolution
 
+See [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md) for the bounded mapped driver, media counters, offline previews, hub, optional macOS Keychain lookup and changed-path discovery. Live provider acceptance, automatic incremental checkpoints and full release readiness remain separate gates.
+
 [Issue #30](https://github.com/geomichelon/AISEEU/issues/30) records the first authenticated Connector Builder smoke session and its limitations. Manifest generation, structural validation and synthetic contract testing succeeded; no actual provider connection or staging acceptance was performed.
 
-- [ ] Apple Developer ID signing/notarization and final-artifact attestations; validate Gatekeeper on a clean Mac.
+- [ ] Apple Developer ID signing/notarization and final-artifact attestations; validate Gatekeeper on a clean Mac. See [maintainer setup](docs/development/APPLE_NOTARIZATION.md).
 - [ ] Field-specific manifest errors and public credential naming rules; repair native/local MCP status scope and Replicate usage/help.
 - [ ] Native Rust Replicate connector with explicit scope membership, bounded read-only retrieval, independent lifecycle/timing metrics, and known/unknown pricing coverage. No consumer backend changes or deployment required.
 - [ ] Versioned multimodal evidence (verified media and compute units; separate estimates and billed amounts).
@@ -22,7 +24,7 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Local Connector Hub, guided setup, credential guidance and OS-managed secrets, explicit sync approvals and clear connectivity states.
 - [ ] Incremental project discovery and source/window-aware history with bounded checkpoints.
 
-All are Community targets, not yet implemented or publicly validated. Keep the existing alpha.2 package immutable.
+All are Community targets; progress requires review and CI, with live authorization and end-user acceptance tracked separately. Keep the existing alpha.2 package immutable.
 
 ## Immediate release priority: unified Community experience
 

@@ -6,6 +6,13 @@ use std::collections::BTreeSet;
 
 pub const MANIFEST: &str = "aiseeu.connector-manifest.v1";
 pub const SNAPSHOT: &str = "aiseeu.connector-snapshot.v1";
+pub const SNAPSHOT_V2: &str = "aiseeu.connector-snapshot.v2";
+pub const MEDIA_METRICS: [&str; 4] = [
+    "output_images",
+    "output_video_ms",
+    "output_audio_ms",
+    "compute_ms",
+];
 pub const METRICS: [&str; 8] = [
     "provider",
     "model",
@@ -28,7 +35,7 @@ pub fn valid_id(id: &str) -> bool {
         })
 }
 
-fn fields(v: &Value, keys: &[&str]) -> bool {
+pub(crate) fn fields(v: &Value, keys: &[&str]) -> bool {
     v.as_object()
         .is_some_and(|o| o.len() == keys.len() && keys.iter().all(|k| o.contains_key(*k)))
 }
@@ -80,6 +87,7 @@ pub fn template(id: &str, driver: &str) -> Result<Value, &'static str> {
         ("cloudflare", "cloudflare-analytics") => Ok(
             json!({"schema":MANIFEST,"id":id,"driver":driver,"account_id":"00000000000000000000000000000000","gateway":"replace-me","hours":1}),
         ),
+        (id, "https-json-map") if id.starts_with("custom-") => Ok(crate::universal::template(id)),
         (id, "https-json") if id.starts_with("custom-") => Ok(
             json!({"schema":MANIFEST,"id":id,"driver":driver,"endpoint":"https://example.invalid/metrics","credential_env":null,"hours":1}),
         ),
@@ -91,8 +99,11 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
         .as_str()
         .filter(|s| valid_id(s))
         .ok_or("invalid connector ID")?;
-    if v["schema"] != MANIFEST || v["hours"].as_u64().is_none_or(|n| !(1..=24).contains(&n)) {
-        return Err("unsupported schema or hours outside 1..24");
+    if v["schema"] != MANIFEST {
+        return Err("schema: unsupported manifest version");
+    }
+    if v["hours"].as_u64().is_none_or(|n| !(1..=24).contains(&n)) {
+        return Err("hours: expected an integer in 1..24");
     }
     match v["driver"].as_str() {
         Some("cloudflare-analytics") if id == "cloudflare" => {
@@ -117,6 +128,33 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
                 return Err("invalid Cloudflare account or gateway");
             }
         }
+        Some("https-json-map") if id.starts_with("custom-") => {
+            if !fields(
+                v,
+                &[
+                    "schema",
+                    "id",
+                    "driver",
+                    "endpoint",
+                    "credential_env",
+                    "hours",
+                    "mapping",
+                    "query",
+                    "pagination",
+                ],
+            ) {
+                return Err("manifest: missing or unexpected https-json-map fields");
+            }
+            if v["endpoint"].as_str().is_none_or(|s| !endpoint(s)) {
+                return Err("endpoint: HTTPS DNS host and path required");
+            }
+            if !v["credential_env"].is_null()
+                && v["credential_env"].as_str().is_none_or(|s| !token_name(s))
+            {
+                return Err("credential_env: use AISEEU_CUSTOM_*_TOKEN or null; see schema");
+            }
+            crate::universal::validate_mapping(v)?;
+        }
         Some("https-json") if id.starts_with("custom-") => {
             if !fields(
                 v,
@@ -128,18 +166,25 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
                     "credential_env",
                     "hours",
                 ],
-            ) || v["endpoint"].as_str().is_none_or(|s| !endpoint(s))
-                || (!v["credential_env"].is_null()
-                    && v["credential_env"].as_str().is_none_or(|s| !token_name(s)))
+            ) {
+                return Err("manifest: missing or unexpected https-json fields");
+            }
+            if v["endpoint"].as_str().is_none_or(|s| !endpoint(s)) {
+                return Err(
+                    "endpoint: HTTPS DNS host and path required; no query, port or credentials",
+                );
+            }
+            if !v["credential_env"].is_null()
+                && v["credential_env"].as_str().is_none_or(|s| !token_name(s))
             {
-                return Err("invalid HTTPS endpoint or credential name");
+                return Err("credential_env: use AISEEU_CUSTOM_*_TOKEN or null; see schema");
             }
         }
         _ => return Err("unsupported connector driver"),
     }
     Ok(())
 }
-fn label(v: &Value) -> bool {
+pub(crate) fn label(v: &Value) -> bool {
     v.as_str().is_some_and(|s| {
         !s.is_empty()
             && s.len() <= 128
@@ -148,6 +193,7 @@ fn label(v: &Value) -> bool {
     })
 }
 pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'static str> {
+    let media = v["schema"] == SNAPSHOT_V2 && id.starts_with("custom-");
     if !fields(
         v,
         &[
@@ -160,7 +206,7 @@ pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'sta
             "sampling",
             "rows",
         ],
-    ) || v["schema"] != SNAPSHOT
+    ) || (v["schema"] != SNAPSHOT && !media)
         || v["connector"] != id
         || !valid_id(id)
         || v["project"] != scope.project
@@ -188,9 +234,13 @@ pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'sta
         .as_array()
         .filter(|a| a.len() < 1000)
         .ok_or("invalid or truncated row count")?;
+    let mut keys = METRICS.to_vec();
+    if media {
+        keys.extend(MEDIA_METRICS);
+    }
     let mut groups = BTreeSet::new();
     for r in rows {
-        if !fields(r, &METRICS)
+        if !fields(r, &keys)
             || !label(&r["provider"])
             || !label(&r["model"])
             || !groups.insert((r["provider"].as_str(), r["model"].as_str()))
@@ -200,6 +250,13 @@ pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'sta
         for k in &METRICS[2..7] {
             if !r[*k].is_null() && r[*k].as_u64().is_none_or(|n| n > i64::MAX as u64) {
                 return Err("invalid metric counter");
+            }
+        }
+        if media {
+            for k in MEDIA_METRICS {
+                if !r[k].is_null() && r[k].as_u64().is_none_or(|n| n > i64::MAX as u64) {
+                    return Err("invalid media metric");
+                }
             }
         }
         if let (Some(f), Some(n)) = (r["failures"].as_u64(), r["requests"].as_u64())
@@ -227,10 +284,11 @@ pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'sta
     Ok(())
 }
 pub fn schema_info() -> Value {
-    json!({"manifest_version":MANIFEST,"snapshot_version":SNAPSHOT,"drivers":["https-json","cloudflare-analytics"],"metric_fields":METRICS,
+    json!({"manifest_version":MANIFEST,"snapshot_version":SNAPSHOT,"drivers":["https-json","cloudflare-analytics","https-json-map"],"mapped_snapshot_version":SNAPSHOT_V2,"media_metrics":MEDIA_METRICS,"universal":crate::universal::schema_info(),"metric_fields":METRICS,
+        "credential_env":{"nullable":true,"pattern":"^AISEEU_CUSTOM_[A-Z0-9_]*_TOKEN$","max_length":96,"description":"Environment variable name only; never the credential value."},
         "snapshot_fields":["schema","connector","project","revision","start_ms","end_ms","sampling","rows"],
         "units":{"p95_ms":"milliseconds","estimated_usd_micros":"nonnegative integer USD millionths encoded as string; null unknown","requests":"count; source-declared or sampled"},
-        "example_snapshot":{"schema":SNAPSHOT,"connector":"custom-example","project":"YOUR_PROJECT","revision":"YOUR_COMMIT","start_ms":3600000,"end_ms":7200000,"sampling":"unknown","rows":[{"provider":"example","model":"example","requests":42,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":null}]},"limits":{"rows":999,"hours":24},"rules":["Use custom-<name> for custom connectors. All fields required; unavailable metrics null. No prompt/response fields, arbitrary code or secrets.","HTTPS endpoint must return the canonical snapshot; use explicit project/revision/window query parameters.","MCP only generates and validates data in memory; user reviews manifest and explicitly installs via CLI. No network or file changes by MCP."]})
+        "example_snapshot":{"schema":SNAPSHOT,"connector":"custom-example","project":"YOUR_PROJECT","revision":"YOUR_COMMIT","start_ms":3600000,"end_ms":7200000,"sampling":"unknown","rows":[{"provider":"example","model":"example","requests":42,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":null}]},"limits":{"rows":999,"hours":24},"rules":["Use custom-<name> for custom connectors. All fields required; unavailable metrics null. No prompt/response fields, arbitrary code or secrets.","https-json must return the canonical snapshot; https-json-map projects scoped event records locally.","MCP only generates and validates data in memory; user reviews manifest and explicitly installs via CLI. No network or file changes by MCP."]})
 }
 
 #[cfg(test)]
@@ -241,10 +299,18 @@ mod tests {
         let mut v = template("custom-fixture", "https-json").unwrap();
         validate_manifest(&v).unwrap();
         v["endpoint"] = json!("https://example.invalid@evil.invalid/path");
-        assert!(validate_manifest(&v).is_err());
+        assert!(validate_manifest(&v).unwrap_err().starts_with("endpoint:"));
         v["endpoint"] = json!("https://example.invalid/metrics");
         v["credential_env"] = json!("OPENAI_ADMIN_KEY");
-        assert!(validate_manifest(&v).is_err());
+        assert!(
+            validate_manifest(&v)
+                .unwrap_err()
+                .starts_with("credential_env:")
+        );
+        v["credential_env"] = json!("AISEEU_CUSTOM_REPLICATE_TOKEN");
+        validate_manifest(&v).unwrap();
+        v["hours"] = json!(25);
+        assert!(validate_manifest(&v).unwrap_err().starts_with("hours:"));
         assert!(template("../bad", "https-json").is_err());
         assert!(template("openai", "https-json").is_err());
     }
