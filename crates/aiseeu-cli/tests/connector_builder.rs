@@ -176,6 +176,7 @@ fn reviewed_manifest_and_cloudflare_share_local_evidence() {
     );
     let result = run(&["analyze"], "");
     assert!(result.contains("cloudflare") && result.contains("custom-fixture"));
+    assert!(run(&["billing", "estimate-replicate", "--help"], "").contains("Usage:"));
     let requests = [
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"fixture","version":"1"}}}),
         json!({"jsonrpc":"2.0","method":"notifications/initialized"}),
@@ -183,12 +184,23 @@ fn reviewed_manifest_and_cloudflare_share_local_evidence() {
         json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate_connector","arguments":{"manifest":manifest}}}),
         json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_costs","arguments":{"source":"cloudflare"}}}),
         json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"get_connector_status","arguments":{"id":"custom-fixture"}}}),
+        json!({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_connector_status","arguments":{"id":"local"}}}),
+        json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_connector_status","arguments":{"id":"google"}}}),
     ];
     let input = requests
         .iter()
         .map(|r| format!("{r}\n"))
         .collect::<String>();
     let out = run(&["mcp", "serve"], &input);
+    for id in [6, 7] {
+        let reply = out
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .find(|reply| reply["id"] == id)
+            .unwrap();
+        assert!(reply.get("error").is_none(), "{reply}");
+        assert!(reply.get("result").is_some(), "{reply}");
+    }
     assert!(out.contains("generate_connector_template"));
     assert!(out.contains("saved_snapshot"));
     assert!(out.contains("0.250000"));

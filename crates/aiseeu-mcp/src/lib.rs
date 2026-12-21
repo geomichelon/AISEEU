@@ -202,8 +202,10 @@ fn call_project(
         "get_connector_status" if obj.len() == 1 => {
             let id = args["id"]
                 .as_str()
-                .filter(|s| contract::valid_id(s))
-                .ok_or("invalid connector ID")?;
+                .filter(|s| {
+                    contract::valid_id(s) || overview.sources.iter().any(|source| source.id == *s)
+                })
+                .ok_or("unknown connector ID; use discover_connector for source IDs")?;
             let summary = overview.summary();
             let source = summary["sources"]
                 .as_array()

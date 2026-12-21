@@ -91,8 +91,11 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
         .as_str()
         .filter(|s| valid_id(s))
         .ok_or("invalid connector ID")?;
-    if v["schema"] != MANIFEST || v["hours"].as_u64().is_none_or(|n| !(1..=24).contains(&n)) {
-        return Err("unsupported schema or hours outside 1..24");
+    if v["schema"] != MANIFEST {
+        return Err("schema: unsupported manifest version");
+    }
+    if v["hours"].as_u64().is_none_or(|n| !(1..=24).contains(&n)) {
+        return Err("hours: expected an integer in 1..24");
     }
     match v["driver"].as_str() {
         Some("cloudflare-analytics") if id == "cloudflare" => {
@@ -128,11 +131,16 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
                     "credential_env",
                     "hours",
                 ],
-            ) || v["endpoint"].as_str().is_none_or(|s| !endpoint(s))
-                || (!v["credential_env"].is_null()
-                    && v["credential_env"].as_str().is_none_or(|s| !token_name(s)))
+            ) {
+                return Err("manifest: missing or unexpected https-json fields");
+            }
+            if v["endpoint"].as_str().is_none_or(|s| !endpoint(s)) {
+                return Err("endpoint: HTTPS DNS host and path required; no query, port or credentials");
+            }
+            if !v["credential_env"].is_null()
+                && v["credential_env"].as_str().is_none_or(|s| !token_name(s))
             {
-                return Err("invalid HTTPS endpoint or credential name");
+                return Err("credential_env: use AISEEU_CUSTOM_*_TOKEN or null; see schema");
             }
         }
         _ => return Err("unsupported connector driver"),
@@ -228,6 +236,7 @@ pub fn validate_snapshot(v: &Value, id: &str, scope: &Scope) -> Result<(), &'sta
 }
 pub fn schema_info() -> Value {
     json!({"manifest_version":MANIFEST,"snapshot_version":SNAPSHOT,"drivers":["https-json","cloudflare-analytics"],"metric_fields":METRICS,
+        "credential_env":{"nullable":true,"pattern":"^AISEEU_CUSTOM_[A-Z0-9_]*_TOKEN$","max_length":96,"description":"Environment variable name only; never the credential value."},
         "snapshot_fields":["schema","connector","project","revision","start_ms","end_ms","sampling","rows"],
         "units":{"p95_ms":"milliseconds","estimated_usd_micros":"nonnegative integer USD millionths encoded as string; null unknown","requests":"count; source-declared or sampled"},
         "example_snapshot":{"schema":SNAPSHOT,"connector":"custom-example","project":"YOUR_PROJECT","revision":"YOUR_COMMIT","start_ms":3600000,"end_ms":7200000,"sampling":"unknown","rows":[{"provider":"example","model":"example","requests":42,"failures":null,"p95_ms":null,"input_tokens":null,"output_tokens":null,"estimated_usd_micros":null}]},"limits":{"rows":999,"hours":24},"rules":["Use custom-<name> for custom connectors. All fields required; unavailable metrics null. No prompt/response fields, arbitrary code or secrets.","HTTPS endpoint must return the canonical snapshot; use explicit project/revision/window query parameters.","MCP only generates and validates data in memory; user reviews manifest and explicitly installs via CLI. No network or file changes by MCP."]})
@@ -241,10 +250,14 @@ mod tests {
         let mut v = template("custom-fixture", "https-json").unwrap();
         validate_manifest(&v).unwrap();
         v["endpoint"] = json!("https://example.invalid@evil.invalid/path");
-        assert!(validate_manifest(&v).is_err());
+        assert!(validate_manifest(&v).unwrap_err().starts_with("endpoint:"));
         v["endpoint"] = json!("https://example.invalid/metrics");
         v["credential_env"] = json!("OPENAI_ADMIN_KEY");
-        assert!(validate_manifest(&v).is_err());
+        assert!(validate_manifest(&v).unwrap_err().starts_with("credential_env:"));
+        v["credential_env"] = json!("AISEEU_CUSTOM_REPLICATE_TOKEN");
+        validate_manifest(&v).unwrap();
+        v["hours"] = json!(25);
+        assert!(validate_manifest(&v).unwrap_err().starts_with("hours:"));
         assert!(template("../bad", "https-json").is_err());
         assert!(template("openai", "https-json").is_err());
     }

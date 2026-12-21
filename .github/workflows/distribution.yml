@@ -8,6 +8,10 @@ on:
         description: "Attest native candidates (approved main commit only)"
         type: boolean
         default: false
+      notarize:
+        description: "Sign and notarize macOS candidate (main, attest=true, protected environment)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +19,9 @@ permissions:
 jobs:
   candidate:
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 60
+    # Only the explicitly requested official macOS build receives Apple environment secrets.
+    environment: ${{ github.event_name == 'workflow_dispatch' && inputs.notarize && inputs.attest && github.ref == 'refs/heads/main' && github.repository == 'geomichelon/AISEEU' && matrix.target == 'aarch64-apple-darwin' && 'apple-notarization' || 'unsigned-ci' }}
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +34,9 @@ jobs:
       TARGET: ${{ matrix.target }}
       MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
+      - name: Reject invalid notarization request
+        if: github.event_name == 'workflow_dispatch' && inputs.notarize && (!inputs.attest || github.ref != 'refs/heads/main' || github.repository != 'geomichelon/AISEEU')
+        run: exit 1
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
@@ -38,6 +47,17 @@ jobs:
           python-version: '3.12'
       - name: Native locked release build
         run: cargo build --release --locked -p aiseeu-cli --target "$TARGET"
+      - name: Sign and notarize macOS binary before packaging
+        if: github.event_name == 'workflow_dispatch' && inputs.notarize && inputs.attest && github.ref == 'refs/heads/main' && github.repository == 'geomichelon/AISEEU' && matrix.target == 'aarch64-apple-darwin'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash scripts/notarize_macos.sh "target/$TARGET/release/aiseeu" "$RUNNER_TEMP/aiseeu-notarization.json"
       - name: Install checksum-pinned CycloneDX generator
         shell: bash
         run: |
@@ -100,7 +120,15 @@ jobs:
           brew test geomichelon/aiseeu-ci/aiseeu
           "$(brew --prefix geomichelon/aiseeu-ci/aiseeu)/bin/aiseeu" --version
           python3 scripts/render_homebrew.py --archive "$archive" --output "$RUNNER_TEMP/aiseeu-dist/aiseeu.rb"
-      - name: Store unsigned development candidate (not a GitHub Release)
+      - name: Verify signed candidate and preserve notarization evidence
+        if: github.event_name == 'workflow_dispatch' && inputs.notarize && matrix.target == 'aarch64-apple-darwin'
+        shell: bash
+        run: |
+          binary=$(find "$RUNNER_TEMP/aiseeu-unpacked" -name aiseeu -type f)
+          codesign --verify --strict --verbose=2 "$binary"
+          python3 scripts/verify_notarization.py "$binary" "$RUNNER_TEMP/aiseeu-notarization.json"
+          cp "$RUNNER_TEMP/aiseeu-notarization.json" "$RUNNER_TEMP/aiseeu-dist/APPLE-NOTARIZATION.json"
+      - name: Store development candidate (not a GitHub Release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aiseeu-candidate-${{ matrix.target }}
@@ -145,6 +173,17 @@ jobs:
           echo "archive=candidate/$archive" >> "$GITHUB_OUTPUT"
           echo "binary=candidate/$binary" >> "$GITHUB_OUTPUT"
           echo "sbom=candidate/$sbom" >> "$GITHUB_OUTPUT"
+      - name: Require Apple evidence for notarized macOS candidate
+        if: inputs.notarize && matrix.target == 'aarch64-apple-darwin'
+        env:
+          BINARY: ${{ steps.artifact.outputs.binary }}
+        run: |
+          python3 - "$BINARY" <<'PY'
+          import hashlib, json, pathlib, sys
+          evidence = json.loads(pathlib.Path("candidate/APPLE-NOTARIZATION.json").read_text())
+          assert evidence["status"] == "Accepted"
+          assert evidence["binary_sha256"] == hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest()
+          PY
       - name: Attest archive build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
         with:

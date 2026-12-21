@@ -27,7 +27,7 @@ For future updates: `brew update && brew upgrade --cask geomichelon/tap/aiseeu`.
 
 The Cask installs the precompiled CLI without a source build or an Xcode dependency for AISeeU installation. No Rust, Python, SQL or model API key is required. Git is required for project initialization.
 
-[Cask CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) verified provenance, installation, version, demo, examples and uninstall on macOS ARM64. A clean Mac without current Xcode remains to be tested. The archive is not Apple Developer ID notarized.
+[Cask CI](https://github.com/geomichelon/homebrew-tap/actions/runs/50696640108) verified provenance, installation, version, demo, examples and uninstall on macOS ARM64. A clean Mac without current Xcode remains to be tested. The alpha.2 archive is not Apple Developer ID notarized. Alpha.3 is under development; the maintainer-only [Apple signing and notarization procedure](docs/development/APPLE_NOTARIZATION.md) describes the planned signed distribution. Do not disable Gatekeeper.
 
 If the formula is already installed, uninstall it first with `brew uninstall --formula geomichelon/tap/aiseeu`. Do not install both packages at once. The formula remains an alternative for hosts with compatible developer tools; project data is not removed.
 
