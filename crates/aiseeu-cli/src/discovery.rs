@@ -183,7 +183,11 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     for &(path, language) in model_files.iter().take(models::MAX_FILES) {
         model_attempts += 1;
         let object = format!("{revision}:{path}");
-        match git(&root, &["cat-file", "blob", &object], models::MAX_FILE_BYTES) {
+        match git(
+            &root,
+            &["cat-file", "blob", &object],
+            models::MAX_FILE_BYTES,
+        ) {
             Ok(text) => {
                 let (references, truncated) = models::scan(&text, language);
                 model_truncated |= truncated;
@@ -408,7 +412,10 @@ impl Discovery {
         {
             println!(
                 "Model literal: {} / {} ({}:{})",
-                reference["provider_hint"], reference["model"], reference["file"], reference["line"]
+                reference["provider_hint"],
+                reference["model"],
+                reference["file"],
+                reference["line"]
             );
         }
         println!(

@@ -111,10 +111,17 @@ const KNOWN: &[(&str, &[&str])] = &[
     ),
     (
         "mistral",
-        &["mistral-large-latest", "mistral-small-latest", "codestral-latest"],
+        &[
+            "mistral-large-latest",
+            "mistral-small-latest",
+            "codestral-latest",
+        ],
     ),
     ("deepseek", &["deepseek-chat", "deepseek-reasoner"]),
-    ("cohere", &["command-r", "command-r-plus", "embed-english-v3.0"]),
+    (
+        "cohere",
+        &["command-r", "command-r-plus", "embed-english-v3.0"],
+    ),
 ];
 
 fn known(value: &str) -> Option<(&'static str, &'static str)> {
@@ -144,8 +151,17 @@ pub fn excluded(path: &str) -> bool {
     path.split('/').any(|part| {
         matches!(
             part,
-            ".aiseeu" | ".git" | "node_modules" | "vendor" | "target" | "dist" | "build"
-                | ".venv" | "venv" | "__pycache__" | ".next"
+            ".aiseeu"
+                | ".git"
+                | "node_modules"
+                | "vendor"
+                | "target"
+                | "dist"
+                | "build"
+                | ".venv"
+                | "venv"
+                | "__pycache__"
+                | ".next"
         )
     })
 }
@@ -155,8 +171,16 @@ fn key(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase().replace('_', "");
     matches!(
         normalized.as_str(),
-        "model" | "modelid" | "modelname" | "defaultmodel" | "defaultmodelid"
-            | "llmmodel" | "imagemodel" | "videomodel" | "embeddingmodel" | "audiomodel"
+        "model"
+            | "modelid"
+            | "modelname"
+            | "defaultmodel"
+            | "defaultmodelid"
+            | "llmmodel"
+            | "imagemodel"
+            | "videomodel"
+            | "embeddingmodel"
+            | "audiomodel"
             | "speechmodel"
     )
 }
@@ -224,8 +248,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
             let mut valid = !triple && c != b'`';
             while i < bytes.len() {
                 if bytes[i] == c
-                    && (!triple
-                        || (bytes.get(i + 1) == Some(&c) && bytes.get(i + 2) == Some(&c)))
+                    && (!triple || (bytes.get(i + 1) == Some(&c) && bytes.get(i + 2) == Some(&c)))
                 {
                     end = Some(i);
                     i += delimiter;
@@ -247,7 +270,9 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
             let value = end.filter(|_| valid).map(|n| &text[content_start..n]);
             if matches!(state, State::Assignment)
                 && let Some((provider, model)) = value.and_then(known)
-                && !refs.iter().any(|r: &ModelReference| r.line == literal_line && r.model == model)
+                && !refs
+                    .iter()
+                    .any(|r: &ModelReference| r.line == literal_line && r.model == model)
             {
                 if refs.len() < MAX_PER_FILE {
                     refs.push(ModelReference {
@@ -278,9 +303,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
             };
             continue;
         }
-        state = if matches!(state, State::Key)
-            && (c == b':' || (c == b'=' && next != Some(b'=')))
-        {
+        state = if matches!(state, State::Key) && (c == b':' || (c == b'=' && next != Some(b'='))) {
             State::Assignment
         } else {
             State::None
@@ -313,7 +336,9 @@ const json = {"model_id": "black-forest-labs/flux-dev"};
         let (refs, truncated) = scan(source, "typescript");
         assert!(!truncated);
         assert_eq!(
-            refs.iter().map(|r| (r.provider, r.model, r.line)).collect::<Vec<_>>(),
+            refs.iter()
+                .map(|r| (r.provider, r.model, r.line))
+                .collect::<Vec<_>>(),
             [
                 ("openai", "gpt-4o", 4),
                 ("google", "gemini-3-pro-image-preview", 4),
@@ -332,7 +357,10 @@ model = "gpt-4o\u0020"
 model = "deepseek-chat"
 "#;
         let (refs, _) = scan(source, "python");
-        assert_eq!(refs.iter().map(|r| r.model).collect::<Vec<_>>(), ["claude-sonnet-4-5", "deepseek-chat"]);
+        assert_eq!(
+            refs.iter().map(|r| r.model).collect::<Vec<_>>(),
+            ["claude-sonnet-4-5", "deepseek-chat"]
+        );
     }
 
     #[test]
