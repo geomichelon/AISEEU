@@ -122,24 +122,64 @@ impl Overview {
             let model = headers.iter().position(|h| *h == "Model");
             let Some(model) = model else { continue };
             for row in &source.section.rows {
-                let Some(name) = row.get(model).filter(|n| {
-                    !n.is_empty() && n.as_str() != "unknown" && n.as_str() != "—"
-                }) else {
+                let Some(name) = row
+                    .get(model)
+                    .filter(|n| !n.is_empty() && n.as_str() != "unknown" && n.as_str() != "—")
+                else {
                     continue;
                 };
                 let selected = |names: &[&str]| {
-                    let values = headers.iter().zip(row).filter(|(h, _)| names.contains(h))
-                        .map(|(h, v)| format!("{h}: {v}")).collect::<Vec<_>>();
-                    if values.is_empty() { "unknown".into() } else { values.join(" · ") }
+                    let values = headers
+                        .iter()
+                        .zip(row)
+                        .filter(|(h, _)| names.contains(h))
+                        .map(|(h, v)| format!("{h}: {v}"))
+                        .collect::<Vec<_>>();
+                    if values.is_empty() {
+                        "unknown".into()
+                    } else {
+                        values.join(" · ")
+                    }
                 };
                 rows.push(vec![
                     name.clone(),
                     source.id.clone(),
                     selected(&["Provider", "Version", "Profile", "Resolution", "Run type"]),
-                    selected(&["Attempts", "Predictions", "Model requests", "Runs", "Generations"]),
-                    selected(&["Failures", "Failed", "Canceled", "Aborted", "ERROR level", "Error", "Unknown outcomes", "Unknown status"]),
-                    selected(&["p95 latency", "p95 completed", "Compute p95 (us)", "Total p95 (us)", "Queue p95 (ms)", "Latency coverage"]),
-                    selected(&["Estimated cost", "Reported cost", "Positive reported cost", "LLM estimated cost", "Currency", "Cost type", "Token type", "Cost coverage"]),
+                    selected(&[
+                        "Attempts",
+                        "Predictions",
+                        "Model requests",
+                        "Runs",
+                        "Generations",
+                    ]),
+                    selected(&[
+                        "Failures",
+                        "Failed",
+                        "Canceled",
+                        "Aborted",
+                        "ERROR level",
+                        "Error",
+                        "Unknown outcomes",
+                        "Unknown status",
+                    ]),
+                    selected(&[
+                        "p95 latency",
+                        "p95 completed",
+                        "Compute p95 (us)",
+                        "Total p95 (us)",
+                        "Queue p95 (ms)",
+                        "Latency coverage",
+                    ]),
+                    selected(&[
+                        "Estimated cost",
+                        "Reported cost",
+                        "Positive reported cost",
+                        "LLM estimated cost",
+                        "Currency",
+                        "Cost type",
+                        "Token type",
+                        "Cost coverage",
+                    ]),
                     source.section.detail.clone(),
                 ]);
             }
@@ -247,22 +287,36 @@ impl Overview {
     }
 }
 
-
 #[cfg(test)]
 mod registry_tests {
     use super::*;
 
     #[test]
     fn registry_keeps_source_groups_and_unknowns_separate() {
-        let source = |id: &str, cost: &str| Source::new(id, id, Some(Ok(Section {
-            title: id.into(), detail: format!("{id} window"),
-            headers: vec!["Model", "Model requests", "Estimated cost"],
-            rows: vec![vec!["same-model".into(), "2".into(), cost.into()],
-                       vec!["unknown".into(), "9".into(), "unknown".into()]],
-        })), "", "");
+        let source = |id: &str, cost: &str| {
+            Source::new(
+                id,
+                id,
+                Some(Ok(Section {
+                    title: id.into(),
+                    detail: format!("{id} window"),
+                    headers: vec!["Model", "Model requests", "Estimated cost"],
+                    rows: vec![
+                        vec!["same-model".into(), "2".into(), cost.into()],
+                        vec!["unknown".into(), "9".into(), "unknown".into()],
+                    ],
+                })),
+                "",
+                "",
+            )
+        };
         let view = Overview {
-            scope: Scope { project: "fixture".into(), revision: "rev".into() },
-            note: "fixture".into(), sources: vec![source("local", "USD 0.1"), source("custom-demo", "unknown")],
+            scope: Scope {
+                project: "fixture".into(),
+                revision: "rev".into(),
+            },
+            note: "fixture".into(),
+            sources: vec![source("local", "USD 0.1"), source("custom-demo", "unknown")],
         };
         let registry = view.model_registry();
         assert_eq!(registry.rows.len(), 2);

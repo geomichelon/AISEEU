@@ -210,7 +210,12 @@ fn render_html(scope: &Scope, note: &str, sections: &[Section], finding: &str) -
                 if hub {
                     let command = row.last().map(String::as_str).unwrap_or("");
                     if !command.is_empty() {
-                        let _ = write!(html, "<td><input type=\"checkbox\" aria-label=\"Select {}\" data-command=\"{}\"></td>", escape(&row[0]), escape(command));
+                        let _ = write!(
+                            html,
+                            "<td><input type=\"checkbox\" aria-label=\"Select {}\" data-command=\"{}\"></td>",
+                            escape(&row[0]),
+                            escape(command)
+                        );
                     } else {
                         html.push_str("<td>—</td>");
                     }
@@ -411,7 +416,8 @@ pub(super) fn run(
                             Some("empty_snapshot") => "Configured / empty",
                             Some("unavailable") => "Unavailable / no valid snapshot",
                             _ => "Not configured / invalid",
-                        }.into();
+                        }
+                        .into();
                     }
                     item[*key]
                         .as_str()
@@ -501,4 +507,3 @@ mod tests {
         assert!(html.contains("default-src 'none'"));
     }
 }
-

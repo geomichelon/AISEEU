@@ -155,15 +155,19 @@ fn call_project(
     let result = match name {
         "get_connector_hub" if obj.is_empty() => overview.connector_hub(),
         "get_model_registry" => {
-            if obj.keys().any(|k| !["offset", "limit"].contains(&k.as_str())) {
+            if obj
+                .keys()
+                .any(|k| !["offset", "limit"].contains(&k.as_str()))
+            {
                 return Err("unexpected arguments");
             }
-            let bounded = |key: &str, default: u64, min: u64, max: u64| {
-                match obj.get(key) {
-                    None => Ok(default as usize),
-                    Some(v) => v.as_u64().filter(|n| (min..=max).contains(n))
-                        .map(|n| n as usize).ok_or("invalid pagination"),
-                }
+            let bounded = |key: &str, default: u64, min: u64, max: u64| match obj.get(key) {
+                None => Ok(default as usize),
+                Some(v) => v
+                    .as_u64()
+                    .filter(|n| (min..=max).contains(n))
+                    .map(|n| n as usize)
+                    .ok_or("invalid pagination"),
             };
             overview.model_registry_page(
                 bounded("offset", 0, 0, 100000)?,
@@ -490,4 +494,3 @@ fn serve_inner(
         }
     }
 }
-
