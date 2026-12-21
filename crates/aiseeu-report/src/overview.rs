@@ -72,6 +72,22 @@ impl Overview {
             "sources":self.sources.iter().map(Source::summary).collect::<Vec<_>>()})
     }
 
+    pub fn connector_hub(&self) -> Value {
+        let connectors: Vec<_> = self.sources.iter().filter_map(|source| {
+            let id = match source.id.as_str() {
+                "local" | "connector-registry" | "openai-usage" | "anthropic-usage" => return None,
+                id => id,
+            };
+            let next = match source.state {
+                "not_configured_or_invalid" => format!("aiseeu connect {id}"),
+                "unavailable" => format!("aiseeu connector test {id}; then aiseeu sync {id}"),
+                _ => format!("aiseeu sync {id}"),
+            };
+            Some(json!({"id":id,"state":source.state,"rows":source.section.rows.len(),"next":next}))
+        }).collect();
+        json!({"schema":"aiseeu.connector-hub.v1","project":self.scope.project,"revision":self.scope.revision,"connectors":connectors,"custom":"aiseeu connector template custom-NAME https-json-map","note":"Local saved state only. No credentials read, network accessed or commands executed. Review commands before running."})
+    }
+
     pub fn page(
         &self,
         source: &str,

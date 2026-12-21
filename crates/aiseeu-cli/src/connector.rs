@@ -51,10 +51,7 @@ fn region_host(region: &str) -> Result<&'static str, String> {
 }
 
 pub(super) fn token(name: &str) -> Result<String, String> {
-    std::env::var(name)
-        .ok()
-        .filter(|v| !v.is_empty() && v.len() <= 8192 && v.bytes().all(|b| (33..=126).contains(&b)))
-        .ok_or_else(|| format!("provide {name} via your local credential manager or environment"))
+    super::credentials::read(name)
 }
 
 fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
@@ -972,6 +969,19 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         return Err("Synthetic example: provider sync is disabled. Use your own project.".into());
     }
     match args {
+        [a] if a == "hub" => {
+            let hub = super::overview::collect(&root, &scope).connector_hub();
+            println!("AISeeU Connector Hub — local saved state, no network");
+            for item in hub["connectors"].as_array().into_iter().flatten() {
+                println!("{} — {} — {}", field(item,"id")?,field(item,"state")?,field(item,"next")?);
+            }
+            println!("Create a custom connector: {}", field(&hub, "custom")?);
+            Ok(())
+        }
+        [a,flag] if a == "hub" && flag == "--json" => {
+            println!("{}", super::overview::collect(&root, &scope).connector_hub());
+            Ok(())
+        }
         [a] if a == "status" => {
             for source in SOURCES {
                 println!("{source}: {}",if config(&root,&scope,source).is_ok() {"configured (not proof of live connection)"} else {"not configured or invalid"});

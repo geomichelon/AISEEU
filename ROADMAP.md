@@ -12,6 +12,8 @@ Status: alpha implementation in development; checked items identify verified dev
 
 ## Alpha.3 — adopter experience and local connector evolution
 
+See [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md) for the bounded mapped driver, media counters, offline previews, hub, optional macOS Keychain lookup and changed-path discovery. Live provider acceptance, automatic incremental checkpoints and full release readiness remain separate gates.
+
 [Issue #30](https://github.com/geomichelon/AISEEU/issues/30) records the first authenticated Connector Builder smoke session and its limitations. Manifest generation, structural validation and synthetic contract testing succeeded; no actual provider connection or staging acceptance was performed.
 
 - [ ] Apple Developer ID signing/notarization and final-artifact attestations; validate Gatekeeper on a clean Mac. See [maintainer setup](docs/development/APPLE_NOTARIZATION.md).

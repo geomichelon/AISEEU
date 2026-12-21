@@ -883,3 +883,8 @@ Technical references (living docs; pin tested versions during discovery):
 
 **Next step:** approve the v0.1 scope and start discovery, create the minimal Rust workspace and fixture, then implement the slice in a reviewable branch. Do not migrate existing SDKs, expose billing data, implement paid features, or add a full scanner before proving the first finding.
 
+
+
+### Universal Connector Engine (alpha.3 development)
+
+The pure `aiseeu-report::universal` component validates declarative pointer mappings and projects bounded response pages into scoped snapshot v2 aggregates. The CLI exclusively owns authorized HTTPS GET transport, registration and persistence; MCP exposes in-memory synthetic preview and read-only hub status. Snapshot v1 remains supported. Explicit remote scope and closed window checks, duplicate ID rejection, opaque cursor limits, integer units and unknown-on-missing aggregation prevent unsupported attribution. Raw pages and IDs are discarded; no arbitrary execution or automatic installation. See [Universal Connector Engine](../development/UNIVERSAL_CONNECTOR.md) for exact limits, security assumptions and commands.

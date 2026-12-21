@@ -119,6 +119,7 @@ fn project_tools() -> Value {
     };
     list.extend([
         tool("get_project_overview", "Discover source IDs, snapshot state, evidence coverage and limitations.", empty()),
+        tool("get_connector_hub", "Read saved connector state and suggested CLI commands; no secret or network access.", empty()),
         tool("get_source_health", "Read saved source status; not a live connectivity check.", empty()),
         tool("get_source_metrics", "Page all observed metrics for one source, without combining sources.", page()),
         tool("get_costs", "Page one source's cost and coverage evidence; estimates are not invoices.", page()),
@@ -129,9 +130,10 @@ fn project_tools() -> Value {
         tool("get_code_analysis", "Read selected committed-code evidence and its coverage, not raw source.", empty()),
         tool("get_connector_schema","Read the versioned connector manifest and canonical snapshot contract.",empty()),
         tool("discover_connector","Discover supported connector drivers and project source status; no external discovery.",empty()),
-        tool("generate_connector_template","Generate an in-memory manifest draft. No file written or network.",schema(json!({"id":{"type":"string","maxLength":48},"driver":{"type":"string","enum":["https-json","cloudflare-analytics"]}}), &["id","driver"])),
+        tool("generate_connector_template","Generate an in-memory manifest draft. No file written or network.",schema(json!({"id":{"type":"string","maxLength":48},"driver":{"type":"string","enum":["https-json","cloudflare-analytics","https-json-map"]}}), &["id","driver"])),
         tool("validate_connector","Validate manifest structure only; not a security audit or installation.",schema(json!({"manifest":{"type":"object"}}), &["manifest"])),
         tool("test_connector","Validate a synthetic canonical snapshot against given manifest and current project. No provider contacted.",schema(json!({"manifest":{"type":"object"},"snapshot":{"type":"object"}}), &["manifest","snapshot"])),
+        tool("preview_connector_mapping","Transform synthetic redacted sample pages in memory; no network or writes.",schema(json!({"manifest":{"type":"object"},"sample":{"type":"object"}}), &["manifest","sample"])),
         tool("get_connector_status","Read installed source snapshot status, not live connectivity.",schema(json!({"id":{"type":"string","maxLength":48}}), &["id"])) ,
     ]);
     all
@@ -150,6 +152,7 @@ fn call_project(
     let finding = report.and_then(Report::finding);
     use aiseeu_report::connector_contract as contract;
     let result = match name {
+        "get_connector_hub" if obj.is_empty() => overview.connector_hub(),
         "get_connector_schema" | "discover_connector" if obj.is_empty() => {
             let mut info = contract::schema_info();
             if name == "discover_connector" {
@@ -199,6 +202,12 @@ fn call_project(
                 Err(e) => json!({"valid":false,"reason":e}),
             }
         }
+        "preview_connector_mapping" if obj.len() == 2 && obj.contains_key("manifest") && obj.contains_key("sample") => {
+            match aiseeu_report::universal::project(&args["manifest"], &args["sample"], &overview.scope) {
+                Ok(v) => json!({"valid":true,"snapshot":v,"scope":"synthetic offline projection; no provider contacted or file saved"}),
+                Err(e) => json!({"valid":false,"reason":e}),
+            }
+        }
         "get_connector_status" if obj.len() == 1 => {
             let id = args["id"]
                 .as_str()
@@ -217,6 +226,7 @@ fn call_project(
         | "generate_connector_template"
         | "validate_connector"
         | "test_connector"
+        | "preview_connector_mapping"
         | "get_connector_status" => return Err("invalid connector tool arguments"),
 
         "get_source_metrics" | "get_costs" | "get_performance" | "compare_models" => {

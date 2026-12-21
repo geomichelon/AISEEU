@@ -77,7 +77,7 @@ def main():
 
         empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
                            ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
-        assert len(empty[2]["result"]["tools"]) == 21
+        assert len(empty[2]["result"]["tools"]) == 23
         assert payload(empty, 3)["code_analysis_status"] == "unavailable"
         assert payload(empty, 4)["status"] == "unavailable"
         assert empty[5]["result"]["isError"]

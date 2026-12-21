@@ -349,8 +349,20 @@ pub(super) fn run(
     open: bool,
 ) -> Result<(), String> {
     let overview = collect(root, scope);
+    let hub = overview.connector_hub();
+    let hub_rows = hub["connectors"].as_array().into_iter().flatten().map(|item| {
+        ["id","state","rows","next"].iter().map(|key| {
+            item[*key].as_str().map(str::to_owned).unwrap_or_else(|| item[*key].to_string())
+        }).collect()
+    }).collect();
     let note = overview.note;
-    let sections: Vec<_> = overview.sources.into_iter().map(|s| s.section).collect();
+    let mut sections: Vec<_> = overview.sources.into_iter().map(|s| s.section).collect();
+    sections.insert(0, Section {
+        title: "Connector Hub".into(),
+        detail: "Saved connection state only. Run the suggested commands manually in your terminal. To add a custom source: aiseeu connector template custom-NAME https-json-map".into(),
+        headers: vec!["Connector","State","Rows","Next command"],
+        rows: hub_rows,
+    });
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {
         let html = render_html(scope, &note, &sections, &finding);

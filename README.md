@@ -40,6 +40,8 @@ Alpha.3 development adds a native Replicate connector for an explicitly selected
 set of predictions. It is not available in the alpha.2 release. See
 [the developer preview](docs/development/NATIVE_REPLICATE.md) for its scope.
 
+Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
+
 ## Try two example projects — no scripts or downloads required
 
 Install AISeeU once. In Terminal, from a folder outside existing Git projects:

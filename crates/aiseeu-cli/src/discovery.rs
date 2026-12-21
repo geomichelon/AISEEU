@@ -65,8 +65,20 @@ fn manifest_identifiers(kind: &str, text: &str) -> Result<Vec<String>, String> {
 }
 
 pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
+    inspect_since(path, None)
+}
+
+pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discovery, String> {
     let root = repo_root(path)?;
     let revision = head(&root)?;
+    let changed = if let Some(base) = since {
+        if base.len() != revision.len() || !base.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase()) {
+            return Err("provide a full lowercase committed ancestor SHA".into());
+        }
+        git(&root, &["merge-base", "--is-ancestor", base, &revision], 128)?;
+        let raw = git(&root, &["diff", "--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv", base, &revision, "--"], MAX_TREE)?;
+        Some(raw.split_terminator('\0').map(str::to_owned).collect::<std::collections::BTreeSet<_>>())
+    } else { None };
     // Tree entries, not working tree files; never follow symlinks or submodules.
     let tree = git(&root, &["ls-tree", "-r", "-z", &revision], MAX_TREE)?;
     let mut manifests = Vec::new();
@@ -76,6 +88,9 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
     let mut go_skipped = 0;
     for record in tree.split_terminator('\0') {
         let (header, path) = record.split_once('\t').ok_or("invalid Git tree entry")?;
+        if changed.as_ref().is_some_and(|paths| !paths.contains(path)) {
+            continue;
+        }
         if let Some(language) = SourceLanguage::from_path(path)
             && valid_relative_path(path)
             && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
@@ -165,7 +180,7 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
         }
     }
     let go_complete =
-        go_count <= MAX_GO_FILES && go_skipped == 0 && go_failures == 0 && !marker_overflow;
+        since.is_none() && go_count <= MAX_GO_FILES && go_skipped == 0 && go_failures == 0 && !marker_overflow;
     let selection = automatic_selection(&scan, go_complete);
     let candidates: Vec<_> = scan
         .candidates
@@ -198,6 +213,7 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
     let report = json!({
         "schema": "aiseeu.discovery.v1",
         "revision": revision,
+        "incremental": since.map(|base| json!({"base_revision":base,"changed_paths":changed.as_ref().map(|v|v.len()),"coverage":"changed committed paths that still exist; deleted paths not scanned; no full-project conclusion"})),
         "languages": languages,
         "instrumentation_languages": instrumentation_languages,
         "integrations": hints,
@@ -244,6 +260,9 @@ impl Discovery {
         }
         println!("AISeeU — committed project discovery (read-only)");
         println!("Revision: {}", self.revision);
+        if !self.report["incremental"].is_null() {
+            println!("Incremental discovery: {}", self.report["incremental"]);
+        }
         println!("Languages: {}", self.report["languages"]);
         println!(
             "Instrumentation language candidates: {}",
