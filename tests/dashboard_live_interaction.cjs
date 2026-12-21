@@ -35,6 +35,14 @@ async function testRole(role) {
       {integration: "openai", category: "provider", manifest: "package.json", suggested_connector: "openai"},
       {integration: "gemini", category: "provider", manifest: "pyproject.toml", suggested_connector: null}
     ],
+    model_discovery: {
+      references:[
+        {model:"gpt-4o",provider_hint:"openai",file:"src/gateway.ts",line:12,language:"typescript"},
+        {model:"gemini-3-pro-image-preview",provider_hint:"google",file:"image.py",line:3,language:"python"}
+      ],
+      coverage:{attempted_files:2,eligible_files:2,failed_files:0,excluded_generated_or_vendor_paths:0,partial:false},
+      limitations:"Literal references only."
+    },
     coverage: {manifest_attempts: 2, eligible_manifests: 2, manifest_failures: 0, partial: false},
     limitations: "Dependency hints only."
   };
@@ -69,6 +77,15 @@ async function testRole(role) {
   assert.doesNotMatch(connectorRows[1].textContent,/Dependency hint/);
   const detected=get("discovery-rows").children;
   assert.equal(detected.length,2);
+  const modelRows=get("detected-model-rows").children;
+  assert.equal(modelRows.length,2);
+  assert.equal(get("model-rows").children.length,0);
+  assert.match(modelRows[0].textContent,/gpt-4o.*src\/gateway.ts/);
+  assert.match(modelRows[1].textContent,/gemini-3-pro-image-preview/);
+  get("detected-model-search").value="gemini";
+  get("detected-model-search").emit("input");
+  assert.equal(modelRows[0].hidden,true);
+  assert.equal(modelRows[1].hidden,false);
   assert.match(detected[1].textContent,/No direct connector mapping/);
   const review=detected[0].children.at(-1).children[0];
   assert.equal(Boolean(review),permissions.can_manage);

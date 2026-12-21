@@ -96,10 +96,18 @@
   async function refresh() { renderHub(await api({op:"status"})); }
   async function discover() {
     $("discovery-rows").replaceChildren();
+    $("detected-model-rows").replaceChildren();
+    set("detected-model-status","Scanning committed source files…");
     discoveredIds=new Set();
     for (const row of $("connector-rows").children) row.querySelector(".discovery-indicator").textContent="—";
     set("discovery-status","Scanning committed project…");
-    const data=await api({op:"discover"});
+    let data;
+    try { data=await api({op:"discover"}); }
+    catch (error) {
+      set("detected-model-status","Model discovery unavailable.");
+      throw error;
+    }
+    renderDetectedModels(data.model_discovery);
     discoveredIds=new Set(data.integrations.map(hint=>hint.suggested_connector).filter(Boolean));
     for (const row of $("connector-rows").children) {
       row.querySelector(".discovery-indicator").textContent=discoveredIds.has(row.dataset.connectorId)?"Dependency hint":"—";
@@ -120,6 +128,19 @@
     }
     const coverage=data.coverage;
     set("discovery-status",`${data.integrations.length} dependency hints · ${coverage.manifest_attempts}/${coverage.eligible_manifests} manifest attempts · ${coverage.manifest_failures} failed${coverage.partial?" · Partial scan":""}. ${data.limitations}`);
+  }
+  function renderDetectedModels(value) {
+    $("detected-model-rows").replaceChildren();
+    if (!value) { set("detected-model-status","No model discovery result."); return; }
+    for (const reference of value.references) {
+      const row=document.createElement("tr");
+      cell(row,reference.model);cell(row,reference.provider_hint);
+      cell(row,reference.file);cell(row,reference.line);cell(row,reference.language);
+      $("detected-model-rows").append(row);
+    }
+    const coverage=value.coverage;
+    set("detected-model-status",`${value.references.length} references · ${coverage.attempted_files}/${coverage.eligible_files} eligible files attempted · ${coverage.failed_files} failed · ${coverage.excluded_generated_or_vendor_paths} generated/vendor paths excluded${coverage.partial?" · Partial scan":""}. ${value.limitations}`);
+    filter("detected-model-search","detected-model-rows");
   }
   function manage(item) {
     if (!snapshot.permissions.can_manage) return;
@@ -148,6 +169,7 @@
   $("rescan").addEventListener("click",()=>run("discovery-status",discover));
   $("search").addEventListener("input",()=>filter("search","connector-rows"));
   $("model-search").addEventListener("input",()=>filter("model-search","model-rows"));
+  $("detected-model-search").addEventListener("input",()=>filter("detected-model-search","detected-model-rows"));
   $("prev").addEventListener("click",()=>run("session",async()=>renderModels(await api({op:"models",offset:Math.max(0,page.offset-50)}))));
   $("next").addEventListener("click",()=>run("session",async()=>{if(page.next_offset!=null)renderModels(await api({op:"models",offset:page.next_offset}));}));
   $("save").addEventListener("click",()=>run("manage-status",async()=>{

@@ -945,6 +945,22 @@ apply before and after discovery. Detection is separate from setup approval,
 credential preflight, live sync and saved evidence. The UI never activates
 sources automatically; model availability remains a separate evidence class.
 
+The static model scanner is a pure bounded application component
+(`aiseeu-application::discovery::models`), invoked by the committed-tree
+CLI adapter. It accepts only known literal model identifiers adjacent to
+recognized assignment keys and emits a provider hint, approved model ID,
+source location and language. It never exposes arbitrary literal strings,
+executes source, reads runtime environment or contacts a provider. The adapter
+applies independent file, blob, reference and coverage limits; it excludes
+generated/vendor paths and preserves the pinned revision. This evidence is
+lexical and incomplete, not type or data-flow resolution.
+
+The additive `model_discovery` contract in discovery output is versioned
+independently. The live UI renders the static references and observed model
+groups in separate searchable sections. Neither list implies live catalog
+availability. The existing MCP observed-model registry keeps its original
+semantics and is not silently populated using static evidence.
+
 A local server session has an immutable server-selected role bound to its
 random capability token. The policy is deny-by-default at the HTTP dispatch
 boundary: Owner/Admin have the current approval-gated management operations;

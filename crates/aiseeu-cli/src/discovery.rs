@@ -4,7 +4,7 @@
 use super::onboarding::{git, head, repo_root};
 use aiseeu_application::{
     code::CodeSource,
-    discovery::{MAX_GO_FILES, MAX_MANIFESTS, automatic_selection, dependency_hints},
+    discovery::{MAX_GO_FILES, MAX_MANIFESTS, automatic_selection, dependency_hints, models},
 };
 use aiseeu_domain::{CodeScan, Scope, SourceLanguage, valid_relative_path};
 use aiseeu_go::GitGoSource;
@@ -112,6 +112,9 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     let mut manifests = Vec::new();
     let mut instrumentation_languages = std::collections::BTreeSet::new();
     let mut go_files = Vec::new();
+    let mut model_files = Vec::new();
+    let mut model_skipped = 0;
+    let mut model_excluded = 0;
     let mut skipped = 0;
     let mut go_skipped = 0;
     for record in tree.split_terminator('\0') {
@@ -124,6 +127,17 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
         {
             instrumentation_languages.insert(language.label());
+        }
+        if let Some(language) = models::language(path) {
+            if models::excluded(path) {
+                model_excluded += 1;
+            } else if valid_relative_path(path)
+                && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
+            {
+                model_files.push((path, language));
+            } else {
+                model_skipped += 1;
+            }
         }
         let kind = manifest_kind(path);
         let go = path.ends_with(".go");
@@ -153,6 +167,59 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             .iter()
             .any(|needle| lower.contains(*needle));
         (!priority, *path)
+    });
+    // Prefer likely model gateway/configuration source paths, preserving stable ordering.
+    model_files.sort_by_key(|(path, _)| {
+        let lower = path.to_ascii_lowercase();
+        let priority = ["model", "gateway", "llm", "provider", "generat"]
+            .iter()
+            .any(|word| lower.contains(*word));
+        (!priority, *path)
+    });
+    let mut model_references = Vec::new();
+    let mut model_attempts = 0;
+    let mut model_failures = 0;
+    let mut model_truncated = false;
+    for &(path, language) in model_files.iter().take(models::MAX_FILES) {
+        model_attempts += 1;
+        let object = format!("{revision}:{path}");
+        match git(&root, &["cat-file", "blob", &object], models::MAX_FILE_BYTES) {
+            Ok(text) => {
+                let (references, truncated) = models::scan(&text, language);
+                model_truncated |= truncated;
+                for reference in references {
+                    if model_references.len() == models::MAX_REFERENCES {
+                        model_truncated = true;
+                        break;
+                    }
+                    model_references.push(json!({
+                        "provider_hint": reference.provider,
+                        "model": reference.model,
+                        "file": path,
+                        "line": reference.line,
+                        "language": language,
+                        "status": "literal_reference"
+                    }));
+                }
+            }
+            Err(_) => model_failures += 1,
+        }
+    }
+    let model_discovery = json!({
+        "schema": "aiseeu.model-discovery.v1",
+        "revision": revision,
+        "references": model_references,
+        "coverage": {
+            "eligible_files": model_files.len(),
+            "attempted_files": model_attempts,
+            "failed_files": model_failures,
+            "skipped_unsupported_entries": model_skipped,
+            "excluded_generated_or_vendor_paths": model_excluded,
+            "truncated_references": model_truncated,
+            "partial": since.is_some() || model_skipped > 0 || model_failures > 0
+                || model_attempts < model_files.len() || model_truncated
+        },
+        "limitations": "Recognized literal references only, not runtime usage or provider availability. Unknown values, dynamic resolution, unsupported syntax and excluded files are not inferred."
     });
     let manifest_count = manifests.len();
     let go_count = go_files.len();
@@ -248,6 +315,7 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
         "languages": languages,
         "instrumentation_languages": instrumentation_languages,
         "integrations": hints,
+        "model_discovery": model_discovery,
         "coverage": {
             "eligible_manifests": manifest_count,
             "manifest_attempts": manifest_count.min(MAX_MANIFESTS),
@@ -306,6 +374,7 @@ impl Discovery {
             "schema": "aiseeu.connector-discovery.v1",
             "revision": self.revision,
             "integrations": integrations,
+            "model_discovery": self.report["model_discovery"],
             "coverage": self.report["coverage"],
             "limitations": "Committed dependency hints only; not proof of active usage, configuration, credentials or live connectivity. No provider requests."
         })
@@ -332,6 +401,20 @@ impl Discovery {
                 hint["category"], hint["integration"], hint["manifest"]
             );
         }
+        for reference in self.report["model_discovery"]["references"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            println!(
+                "Model literal: {} / {} ({}:{})",
+                reference["provider_hint"], reference["model"], reference["file"], reference["line"]
+            );
+        }
+        println!(
+            "Model discovery coverage: {}",
+            self.report["model_discovery"]["coverage"]
+        );
         println!("Coverage: {}", self.report["coverage"]);
         println!("Go candidates: {}", self.report["go_candidates"]);
         if let Some((callsite, file)) = &self.selection {

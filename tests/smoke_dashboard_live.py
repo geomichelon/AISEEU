@@ -66,10 +66,21 @@ def main():
             "not-datadog": "1.0"
         }}))
         (repo / "requirements.txt").write_text("langsmith==1\nlitellm==1\n")
-        git(repo, "add", "README.md", "package.json", "requirements.txt")
+        (repo / "gateway.ts").write_text(
+            'const request = {model: "gpt-4o", imageModel: "gemini-3-pro-image-preview"};\n'
+            '// model: "o3"\nconst fake = {model: "gpt-4o-private-secret"};\n')
+        (repo / "video.py").write_text('model_id = "veo-3.1-generate-preview"\n')
+        (repo / "vendor").mkdir()
+        (repo / "vendor" / "ignored.py").write_text('model = "whisper-1"\n')
+        (repo / "oversized.py").write_text("# " + ("a" * 65536) + '\nmodel = "o4-mini"\n')
+        (repo / "link.py").symlink_to("video.py")
+        git(repo, "add", "README.md", "package.json", "requirements.txt",
+            "gateway.ts", "video.py", "vendor/ignored.py", "oversized.py", "link.py")
         git(repo, "commit", "-qm", "fixture")
         # Detection uses committed snapshots, never uncommitted files or credentials.
         (repo / "requirements.txt").write_text("replicate==1\nlocal-test-only\n")
+        (repo / "video.py").write_text('model = "claude-sonnet-4-5"\n')
+        (repo / "untracked.py").write_text('model = "deepseek-chat"\n')
         subprocess.run([str(binary), "init", "--project", "pilot"], cwd=repo,
                        check=True, capture_output=True, timeout=15)
         env = dict(os.environ, OPENAI_ADMIN_KEY="local-test-only")
@@ -98,6 +109,21 @@ def main():
             assert hints == {"openai": "openai", "anthropic": "anthropic", "gemini": None,
                              "langsmith": "langsmith", "litellm": None}, hints
             assert all(h["status"] == "dependency_hint" for h in discovery["integrations"])
+            model_hints = discovery["model_discovery"]
+            assert model_hints["revision"] == data["hub"]["revision"]
+            references = {(r["model"], r["file"], r["line"]) for r in model_hints["references"]}
+            assert references == {("gpt-4o", "gateway.ts", 1),
+                                  ("gemini-3-pro-image-preview", "gateway.ts", 1),
+                                  ("veo-3.1-generate-preview", "video.py", 1)}, references
+            assert model_hints["coverage"]["excluded_generated_or_vendor_paths"] == 1
+            assert model_hints["coverage"]["failed_files"] == 1
+            assert model_hints["coverage"]["skipped_unsupported_entries"] == 1
+            assert model_hints["coverage"]["partial"] is True
+            assert "gpt-4o-private-secret" not in json.dumps(model_hints)
+            cli = subprocess.run([str(binary), "discover", "--format", "json"], cwd=repo,
+                                 check=True, capture_output=True, timeout=15)
+            assert json.loads(cli.stdout)["model_discovery"] == model_hints
+            assert data["models"]["total"] == 0  # static references never count as telemetry
             assert not any(x["configured"] for x in data["hub"]["connectors"])
             api({"op": "discover", "repo": "/tmp"}, 400)
             manifest = api({"op": "template", "id": "custom-fixture", "driver": "https-json-map"})
@@ -159,6 +185,12 @@ def main():
             git(repo, "commit", "--allow-empty", "-qm", "changed")
             api({"op": "status"}, 400)
             api({"op": "discover"}, 400)
+            delta = subprocess.run([str(binary), "discover", "--since", data["hub"]["revision"],
+                                    "--format", "json"], cwd=repo, check=True,
+                                   capture_output=True, timeout=15)
+            delta_model_hints = json.loads(delta.stdout)["model_discovery"]
+            assert delta_model_hints["references"] == []
+            assert delta_model_hints["coverage"]["partial"] is True
     print("Loopback dashboard discovery, local role authorization, config, install and stale scope checks passed.")
 
 

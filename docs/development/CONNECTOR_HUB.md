@@ -116,7 +116,32 @@ Examples: OpenAI, Anthropic, Replicate, Datadog, Langfuse and LangSmith can
 suggest direct connector review; OpenTelemetry suggests the local/imported
 source. Gemini, LangChain and LiteLLM are integration hints with no automatic
 direct native connector mapping. A Gemini SDK is not evidence of an authorized
-Google Cloud billing scope. The model registry remains observed evidence only.
+Google Cloud billing scope. The observed model table retains its evidence semantics.
+
+### Model references in committed source
+
+The live registry has two distinct tables. **Detected in committed code**
+displays only approved literal identifiers in simple model-key assignments
+(e.g. `model = "gpt-4o"` or `model: "gemini-3-pro-image-preview"`).
+**Observed in telemetry** continues to show named evidence with source/window
+and metric semantics. A reference gives no proof of runtime invocation,
+provider availability, successful connection or charge.
+
+The scanner uses the pinned Git commit and a finite built-in recognition list,
+not a live provider catalog. It checks Go, Python, JavaScript, TypeScript
+(including JSX/TSX), Rust, Java, Swift and C# files, skips generated/vendor
+directories, and checks at most 64 regular source blobs (64 KiB each),
+32 references per file and 128 total. Common comments and escaped,
+multiline or template strings are skipped. It deliberately does not evaluate
+code, read dirty or untracked files, resolve environment variables, emit
+unknown strings or inspect credentials. Syntax support is lexical, so model
+aliases and typed/dynamic declarations can be missed.
+
+Use the search field or rescan the pinned commit. Check coverage before drawing
+any conclusion. `aiseeu discover --format json` exposes the same
+`model_discovery` object and the text command lists file/line candidates.
+Changed-path discovery reports partial scope. Unknown values never become
+model evidence solely because they follow a model key.
 
 Select **Review setup** to inspect the mapped connector if your local session
 allows management. Configuration, credential preflight, install and sync retain

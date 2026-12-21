@@ -68,6 +68,15 @@ connector state. The scan never activates a source or infers credentials, usage,
 or available model IDs. It can be partial; eligible manifests and failures are
 shown separately. Gemini detection does not imply a Google Cloud billing connector.
 
+The AI Model Registry now separates **Detected in committed code** from
+**Observed in telemetry**. The static scanner recognizes reviewed model-ID
+literals in simple model assignments across Go, Python, JavaScript/TypeScript,
+Rust, Java, Swift and C#. It returns model, provider hint, file, line, language
+and committed revision, with explicit coverage limits. It never resolves
+environment variables, emits arbitrary strings, claims availability or counts
+static references as requests. View the same evidence using
+`aiseeu discover --format json` (field `model_discovery`).
+
 Local dashboard sessions can be restricted at launch:
 
 ```sh

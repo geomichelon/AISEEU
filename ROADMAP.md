@@ -45,19 +45,25 @@ Live workspace development slice (CI and real browser/provider acceptance requir
 
 Discovery and local access increment (candidate; verify CI and independent review):
 
-- [ ] Automatic committed-manifest scan on live Hub entry and explicit rescan;
+- [x] Automatic committed-manifest scan on live Hub entry and explicit rescan;
   display dependency evidence, source mapping and coverage independently of saved state.
-- [ ] Explicit review path from detected source to configuration; no automatic
+- [x] Explicit review path from detected source to configuration; no automatic
   activation, provider request, credentials read or model-usage claim.
-- [ ] Four local capability roles: owner/admin (approved management), developer
+- [x] Four local capability roles: owner/admin (approved management), developer
   (draft/validate/preview), viewer (read-only); deny disallowed HTTP operations
   before dispatch; validate cross-session and role-escalation rejection.
 - [ ] Multi-user project authorization: authenticated principals, membership,
   invitation/revocation, project-scoped policy, least privilege, tamper-resistant
   audit and consistent enforcement across every shared CLI/MCP/API front door.
   Local role selection is not identity proof or OS-level isolation.
-- [ ] Distinct committed-code model ID evidence, provider catalog and observed
-  groups; no inference of model availability from dependencies.
+- [ ] Bounded committed-code literal model references with file/line evidence
+  and coverage, displayed separately from observed groups; verify candidate CI.
+- [ ] Provider availability/catalog, custom or dynamically resolved model IDs,
+  and correlation of code references to observed telemetry (not inferred).
+
+The connector discovery and local capability increment passed
+[foundation CI](https://github.com/geomichelon/AISEEU/actions/runs/50923293605)
+at commit `bd57b7f`; independent review, live provider and release gates remain.
 
 Next increment:
 
