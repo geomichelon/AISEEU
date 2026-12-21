@@ -111,7 +111,9 @@ pub fn valid_member_id(id: &str) -> bool {
         && id.len() <= 48
         && id != "local-owner"
         && id.bytes().next().is_some_and(|b| b.is_ascii_alphanumeric())
-        && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 fn valid_role(role: &str) -> bool {
@@ -119,7 +121,10 @@ fn valid_role(role: &str) -> bool {
 }
 
 fn valid_hash(hash: &str) -> bool {
-    hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
 }
 
 impl TeamStore {
@@ -127,32 +132,48 @@ impl TeamStore {
     /// before accepting any credential, and only one team server may use it.
     pub fn open(root: &Path, project: &str) -> Result<Self, String> {
         let lock = private_file(&root.join("team.lock"))?;
-        lock.try_lock().map_err(|_| "team workspace is already in use")?;
+        lock.try_lock()
+            .map_err(|_| "team workspace is already in use")?;
         let path = root.join("team.sqlite");
         private_file(&path)?;
-        let mut conn = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(error)?;
+        let mut conn =
+            Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)
+                .map_err(error)?;
         conn.busy_timeout(Duration::from_secs(2)).map_err(error)?;
-        conn.pragma_update(None, "trusted_schema", "OFF").map_err(error)?;
-        conn.pragma_update(None, "synchronous", "FULL").map_err(error)?;
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(error)?;
-        let version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0)).map_err(error)?;
+        conn.pragma_update(None, "trusted_schema", "OFF")
+            .map_err(error)?;
+        conn.pragma_update(None, "synchronous", "FULL")
+            .map_err(error)?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(error)?;
+        let version: i64 = tx
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .map_err(error)?;
         match version {
             0 => {
-                let objects: i64 = tx.query_row(
-                    "SELECT COUNT(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'",
-                    [], |r| r.get(0),
-                ).map_err(error)?;
+                let objects: i64 = tx
+                    .query_row(
+                        "SELECT COUNT(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .map_err(error)?;
                 if objects != 0 {
                     return Err("unknown team database".into());
                 }
                 tx.execute_batch(SCHEMA).map_err(error)?;
-                tx.execute("INSERT INTO team_scope VALUES (1,?1)", [project]).map_err(error)?;
+                tx.execute("INSERT INTO team_scope VALUES (1,?1)", [project])
+                    .map_err(error)?;
             }
             1 => {
-                let stored: String = tx.query_row(
-                    "SELECT project FROM team_scope WHERE singleton=1", [], |r| r.get(0),
-                ).map_err(error)?;
+                let stored: String = tx
+                    .query_row(
+                        "SELECT project FROM team_scope WHERE singleton=1",
+                        [],
+                        |r| r.get(0),
+                    )
+                    .map_err(error)?;
                 if stored != project {
                     return Err("team database belongs to a different project".into());
                 }
@@ -160,11 +181,16 @@ impl TeamStore {
             _ => return Err("unsupported team schema".into()),
         }
         tx.commit().map_err(error)?;
-        Ok(Self { conn: Mutex::new(conn), _lock: lock })
+        Ok(Self {
+            conn: Mutex::new(conn),
+            _lock: lock,
+        })
     }
 
     fn conn(&self) -> Result<MutexGuard<'_, Connection>, String> {
-        self.conn.lock().map_err(|_| "team storage unavailable".into())
+        self.conn
+            .lock()
+            .map_err(|_| "team storage unavailable".into())
     }
 
     pub fn authenticate(&self, digest: &str, now: i64) -> Result<Option<Member>, String> {
@@ -179,11 +205,11 @@ impl TeamStore {
 
     pub fn list(&self) -> Result<Vec<Member>, String> {
         let conn = self.conn()?;
-        let mut stmt = conn.prepare(
-            "SELECT id,role,active,expires_at FROM members ORDER BY id LIMIT 65",
-        ).map_err(error)?;
+        let mut stmt = conn
+            .prepare("SELECT id,role,active,expires_at FROM members ORDER BY id LIMIT 65")
+            .map_err(error)?;
         let rows = stmt.query_map([], member).map_err(error)?;
-        let result = rows.collect::<Result<Vec<_>,_>>().map_err(error)?;
+        let result = rows.collect::<Result<Vec<_>, _>>().map_err(error)?;
         if result.len() > MAX_MEMBERS as usize {
             return Err("team membership capacity exceeded".into());
         }
@@ -195,15 +221,20 @@ impl TeamStore {
             return Err("invalid member, role or credential".into());
         }
         let mut conn = self.conn()?;
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).map_err(error)?;
-        let count: i64 = tx.query_row("SELECT COUNT(*) FROM members", [], |r| r.get(0)).map_err(error)?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(error)?;
+        let count: i64 = tx
+            .query_row("SELECT COUNT(*) FROM members", [], |r| r.get(0))
+            .map_err(error)?;
         if count >= MAX_MEMBERS {
             return Err("team membership capacity reached".into());
         }
         tx.execute(
             "INSERT INTO members(id,role,token_hash,expires_at,active) VALUES(?1,?2,?3,?4,1)",
-            params![id,role,digest,expires],
-        ).map_err(|_| "member already exists or storage unavailable")?;
+            params![id, role, digest, expires],
+        )
+        .map_err(|_| "member already exists or storage unavailable")?;
         tx.commit().map_err(error)
     }
 
@@ -211,11 +242,16 @@ impl TeamStore {
         if !valid_member_id(id) || !valid_hash(digest) || expires <= 0 {
             return Err("invalid member or credential".into());
         }
-        let n = self.conn()?.execute(
-            "UPDATE members SET token_hash=?2,expires_at=?3 WHERE id=?1 AND active=1",
-            params![id,digest,expires],
-        ).map_err(error)?;
-        if n != 1 { return Err("active member not found".into()); }
+        let n = self
+            .conn()?
+            .execute(
+                "UPDATE members SET token_hash=?2,expires_at=?3 WHERE id=?1 AND active=1",
+                params![id, digest, expires],
+            )
+            .map_err(error)?;
+        if n != 1 {
+            return Err("active member not found".into());
+        }
         Ok(())
     }
 
@@ -223,10 +259,16 @@ impl TeamStore {
         if !valid_member_id(id) || !valid_role(role) {
             return Err("invalid member or role".into());
         }
-        let n = self.conn()?.execute(
-            "UPDATE members SET role=?2 WHERE id=?1 AND active=1", params![id,role],
-        ).map_err(error)?;
-        if n != 1 { return Err("active member not found".into()); }
+        let n = self
+            .conn()?
+            .execute(
+                "UPDATE members SET role=?2 WHERE id=?1 AND active=1",
+                params![id, role],
+            )
+            .map_err(error)?;
+        if n != 1 {
+            return Err("active member not found".into());
+        }
         Ok(())
     }
 
@@ -234,18 +276,28 @@ impl TeamStore {
         if !valid_member_id(id) {
             return Err("invalid member".into());
         }
-        let n = self.conn()?.execute(
-            "UPDATE members SET active=0,token_hash=NULL,expires_at=0 WHERE id=?1 AND active=1", [id],
-        ).map_err(error)?;
-        if n != 1 { return Err("active member not found".into()); }
+        let n = self
+            .conn()?
+            .execute(
+                "UPDATE members SET active=0,token_hash=NULL,expires_at=0 WHERE id=?1 AND active=1",
+                [id],
+            )
+            .map_err(error)?;
+        if n != 1 {
+            return Err("active member not found".into());
+        }
         Ok(())
     }
 
     pub fn audit(&self, entry: &AuditEntry) -> Result<i64, String> {
         let conn = self.conn()?;
-        let sequence: i64 = conn.query_row("SELECT COALESCE(MAX(seq),0) FROM audit", [], |r| r.get(0)).map_err(error)?;
+        let sequence: i64 = conn
+            .query_row("SELECT COALESCE(MAX(seq),0) FROM audit", [], |r| r.get(0))
+            .map_err(error)?;
         // Reserve space for both start and terminal outcome before dispatch.
-        if sequence >= MAX_AUDIT_ROWS || (entry.outcome == "started" && sequence >= MAX_AUDIT_ROWS - 1) {
+        if sequence >= MAX_AUDIT_ROWS
+            || (entry.outcome == "started" && sequence >= MAX_AUDIT_ROWS - 1)
+        {
             return Err("team audit capacity reached; no operation dispatched".into());
         }
         conn.execute(
@@ -260,10 +312,21 @@ impl TeamStore {
         let mut stmt = conn.prepare(
             "SELECT seq,timestamp,revision,actor,role,action,target,correlation,outcome FROM audit WHERE seq<?1 ORDER BY seq DESC LIMIT 100",
         ).map_err(error)?;
-        let rows = stmt.query_map([before], |r| Ok(AuditEntry {
-            seq:r.get(0)?, timestamp:r.get(1)?, revision:r.get(2)?, actor:r.get(3)?,
-            role:r.get(4)?, action:r.get(5)?, target:r.get(6)?, correlation:r.get(7)?, outcome:r.get(8)?,
-        })).map_err(error)?;
-        rows.collect::<Result<Vec<_>,_>>().map_err(error)
+        let rows = stmt
+            .query_map([before], |r| {
+                Ok(AuditEntry {
+                    seq: r.get(0)?,
+                    timestamp: r.get(1)?,
+                    revision: r.get(2)?,
+                    actor: r.get(3)?,
+                    role: r.get(4)?,
+                    action: r.get(5)?,
+                    target: r.get(6)?,
+                    correlation: r.get(7)?,
+                    outcome: r.get(8)?,
+                })
+            })
+            .map_err(error)?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(error)
     }
 }

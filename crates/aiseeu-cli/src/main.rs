@@ -356,7 +356,9 @@ fn main() -> ExitCode {
         let mode = match args.as_slice() {
             [_, _] => Ok((dashboard_live::Role::Owner, false)),
             [_, _, flag] if flag == "--team" => Ok((dashboard_live::Role::Owner, true)),
-            [_, _, flag, role] if flag == "--role" => dashboard_live::Role::parse(role).map(|role| (role, false)),
+            [_, _, flag, role] if flag == "--role" => {
+                dashboard_live::Role::parse(role).map(|role| (role, false))
+            }
             _ => Err("usage: dashboard --live [--team|--role owner|admin|developer|viewer]".into()),
         };
         return match mode.and_then(|(role, team)| dashboard_live::serve(role, team)) {

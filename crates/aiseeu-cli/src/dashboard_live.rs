@@ -43,7 +43,9 @@ fn new_token() -> Result<String, String> {
 
 fn token_digest(token: &str) -> Option<String> {
     if token.len() != 64
-        || !token.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        || !token
+            .bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
     {
         return None;
     }
@@ -52,7 +54,10 @@ fn token_digest(token: &str) -> Option<String> {
 
 fn digest_equal(a: &str, b: &str) -> bool {
     a.len() == b.len()
-        && a.bytes().zip(b.bytes()).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |diff, (x, y)| diff | (x ^ y))
+            == 0
 }
 
 fn team_enabled(root: &std::path::Path) -> Result<bool, String> {
@@ -249,15 +254,28 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
         "team_list" if exact(v, &["op"]) => {
             let team = session.team.as_ref().ok_or("team mode required")?;
             let timestamp = now()?;
-            let members: Vec<_> = team.list()?.into_iter().map(|member| json!({
-                "id":member.id, "role":member.role, "active":member.active,
-                "expires_at":member.expires_at, "expired":member.expires_at <= timestamp
-            })).collect();
+            let members: Vec<_> = team
+                .list()?
+                .into_iter()
+                .map(|member| {
+                    json!({
+                        "id":member.id, "role":member.role, "active":member.active,
+                        "expires_at":member.expires_at, "expired":member.expires_at <= timestamp
+                    })
+                })
+                .collect();
             Ok(json!({"members":members}))
         }
-        "team_create" | "team_rotate" if exact(v, if op == "team_create" {
-            &["op", "id", "role", "approved"][..]
-        } else { &["op", "id", "approved"][..] }) => {
+        "team_create" | "team_rotate"
+            if exact(
+                v,
+                if op == "team_create" {
+                    &["op", "id", "role", "approved"][..]
+                } else {
+                    &["op", "id", "approved"][..]
+                },
+            ) =>
+        {
             approved()?;
             let team = session.team.as_ref().ok_or("team mode required")?;
             let member_id = id()?;
@@ -266,7 +284,9 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
             }
             let token = new_token()?;
             let digest = token_digest(&token).ok_or("token generation failed")?;
-            let expires = now()?.checked_add(MEMBER_TTL_SECONDS).ok_or("clock unavailable")?;
+            let expires = now()?
+                .checked_add(MEMBER_TTL_SECONDS)
+                .ok_or("clock unavailable")?;
             if op == "team_create" {
                 let role = v["role"].as_str().ok_or("member role required")?;
                 team.create(member_id, role, &digest, expires)?;
@@ -291,15 +311,24 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
         }
         "team_audit" if exact(v, &["op", "before"]) => {
             let team = session.team.as_ref().ok_or("team mode required")?;
-            let before = if v["before"].is_null() { i64::MAX } else {
-                v["before"].as_i64().filter(|n| *n > 0).ok_or("invalid audit cursor")?
+            let before = if v["before"].is_null() {
+                i64::MAX
+            } else {
+                v["before"]
+                    .as_i64()
+                    .filter(|n| *n > 0)
+                    .ok_or("invalid audit cursor")?
             };
             let rows: Vec<_> = team.audit_page(before)?.into_iter().map(|entry| json!({
                 "seq":entry.seq, "timestamp":entry.timestamp, "revision":entry.revision,
                 "actor":entry.actor, "role":entry.role, "action":entry.action,
                 "target":entry.target,"correlation":entry.correlation,"outcome":entry.outcome
             })).collect();
-            let next = if rows.len() == 100 { rows.last().and_then(|r|r["seq"].as_i64()) } else { None };
+            let next = if rows.len() == 100 {
+                rows.last().and_then(|r| r["seq"].as_i64())
+            } else {
+                None
+            };
             Ok(json!({"entries":rows,"next_before":next}))
         }
         "discover" if exact(v, &["op"]) => {
@@ -381,56 +410,109 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
 
 fn audit_action(op: &str) -> &'static str {
     match op {
-        "status" => "status", "models" => "models", "discover" => "discover",
-        "configure" => "configure", "template" => "template", "validate" => "validate",
-        "preview" => "preview", "install" => "install", "preflight" => "preflight",
-        "sync" => "sync", "team_list" => "team_list", "team_audit" => "team_audit",
-        "team_create" => "team_create", "team_rotate" => "team_rotate",
-        "team_set_role" => "team_set_role", "team_revoke" => "team_revoke", _ => "unknown",
+        "status" => "status",
+        "models" => "models",
+        "discover" => "discover",
+        "configure" => "configure",
+        "template" => "template",
+        "validate" => "validate",
+        "preview" => "preview",
+        "install" => "install",
+        "preflight" => "preflight",
+        "sync" => "sync",
+        "team_list" => "team_list",
+        "team_audit" => "team_audit",
+        "team_create" => "team_create",
+        "team_rotate" => "team_rotate",
+        "team_set_role" => "team_set_role",
+        "team_revoke" => "team_revoke",
+        _ => "unknown",
     }
 }
 
 fn dispatch(session: &Session, digest: &str, value: &Value) -> (StatusCode, Value) {
     let principal = match session.authenticate(digest) {
         Ok(Some(principal)) => principal,
-        Ok(None) => return (StatusCode::FORBIDDEN, json!({"error":"authorization required"})),
-        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, json!({"error":"authorization unavailable"})),
+        Ok(None) => {
+            return (
+                StatusCode::FORBIDDEN,
+                json!({"error":"authorization required"}),
+            );
+        }
+        Err(_) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"error":"authorization unavailable"}),
+            );
+        }
     };
     let op = value["op"].as_str().unwrap_or("");
     // Store only recognized action labels and validated membership identifiers.
-    let target = if matches!(op, "team_create" | "team_rotate" | "team_set_role" | "team_revoke") {
-        value["id"].as_str().filter(|id| valid_member_id(id)).map(str::to_owned)
-    } else { None };
+    let target = if matches!(
+        op,
+        "team_create" | "team_rotate" | "team_set_role" | "team_revoke"
+    ) {
+        value["id"]
+            .as_str()
+            .filter(|id| valid_member_id(id))
+            .map(str::to_owned)
+    } else {
+        None
+    };
     let mut audit = AuditEntry {
-        seq: 0, timestamp: 0, revision: session.scope.revision.clone(),
-        actor: principal.id.clone(), role: principal.role.name().into(),
-        action: audit_action(op).into(), target, correlation: None, outcome:"started".into(),
+        seq: 0,
+        timestamp: 0,
+        revision: session.scope.revision.clone(),
+        actor: principal.id.clone(),
+        role: principal.role.name().into(),
+        action: audit_action(op).into(),
+        target,
+        correlation: None,
+        outcome: "started".into(),
     };
     if let Some(team) = &session.team {
         let start = now().and_then(|timestamp| {
-            audit.timestamp=timestamp;
+            audit.timestamp = timestamp;
             team.audit(&audit)
         });
         match start {
-            Ok(seq) => audit.correlation=Some(seq),
-            Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR,json!({"error":"audit unavailable; action not dispatched"})),
+            Ok(seq) => audit.correlation = Some(seq),
+            Err(_) => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    json!({"error":"audit unavailable; action not dispatched"}),
+                );
+            }
         }
     }
     let (status, response, outcome) = if !principal.role.allows(op) {
-        (StatusCode::FORBIDDEN, json!({"error":"action not permitted for this local session role"}), "denied")
+        (
+            StatusCode::FORBIDDEN,
+            json!({"error":"action not permitted for this local session role"}),
+            "denied",
+        )
     } else {
         match operation(session, &principal, value) {
-            Ok(response) => (StatusCode::OK,response,"succeeded"),
-            Err(error) => (StatusCode::BAD_REQUEST,json!({"error":error}),"failed"),
+            Ok(response) => (StatusCode::OK, response, "succeeded"),
+            Err(error) => (StatusCode::BAD_REQUEST, json!({"error":error}), "failed"),
         }
     };
     if let Some(team) = &session.team {
-        audit.outcome=outcome.into();
-        if now().and_then(|timestamp| {audit.timestamp=timestamp;team.audit(&audit)}).is_err() {
-            return (StatusCode::INTERNAL_SERVER_ERROR,json!({"error":"audit outcome unavailable; review saved state before retrying"}));
+        audit.outcome = outcome.into();
+        if now()
+            .and_then(|timestamp| {
+                audit.timestamp = timestamp;
+                team.audit(&audit)
+            })
+            .is_err()
+        {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"error":"audit outcome unavailable; review saved state before retrying"}),
+            );
         }
     }
-    (status,response)
+    (status, response)
 }
 
 async fn handle(State(session): State<Session>, request: Request) -> Response {
@@ -481,14 +563,23 @@ async fn handle(State(session): State<Session>, request: Request) -> Response {
             json!({"error":"authorization required"}),
         );
     }
-    let Some(digest) = request.headers().get("x-aiseeu-session")
-        .and_then(|header| header.to_str().ok()).and_then(token_digest)
+    let Some(digest) = request
+        .headers()
+        .get("x-aiseeu-session")
+        .and_then(|header| header.to_str().ok())
+        .and_then(token_digest)
     else {
-        return result(StatusCode::FORBIDDEN, json!({"error":"authorization required"}));
+        return result(
+            StatusCode::FORBIDDEN,
+            json!({"error":"authorization required"}),
+        );
     };
     // Preserve the old single-session rejection before allocating a body.
     if session.team.is_none() && !digest_equal(&digest, &session.owner_digest) {
-        return result(StatusCode::FORBIDDEN, json!({"error":"authorization required"}));
+        return result(
+            StatusCode::FORBIDDEN,
+            json!({"error":"authorization required"}),
+        );
     }
     let Ok(permit) = session.gate.clone().try_acquire_owned() else {
         return result(
@@ -516,9 +607,14 @@ async fn handle(State(session): State<Session>, request: Request) -> Response {
     match tokio::task::spawn_blocking(move || {
         let _permit = permit;
         dispatch(&session, &digest, &value)
-    }).await {
+    })
+    .await
+    {
         Ok((status, value)) => result(status, value),
-        Err(_) => result(StatusCode::INTERNAL_SERVER_ERROR,json!({"error":"operation failed"})),
+        Err(_) => result(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error":"operation failed"}),
+        ),
     }
 }
 
@@ -529,7 +625,9 @@ pub(super) fn serve(role: Role, team_mode: bool) -> Result<(), String> {
     }
     let team = if team_mode {
         Some(Arc::new(TeamStore::open(&root, &scope.project)?))
-    } else { None };
+    } else {
+        None
+    };
     let token = new_token()?;
     let owner_digest = token_digest(&token).ok_or("session token failed")?;
     tokio::runtime::Runtime::new().map_err(|_| "local runtime unavailable")?.block_on(async {
