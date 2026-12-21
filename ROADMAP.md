@@ -10,6 +10,20 @@ Status: alpha implementation in development; checked items identify verified dev
 - [ ] Confirm installation on a Mac with no current Xcode; the standard CI runner has developer tools installed.
 - [ ] Confirm public tap installation on a clean end-user Mac and complete live provider, authenticated agent, real staging pilot and independent review gates. Experimental alpha publication is a maintainer decision, not proof of completed acceptance or a stable release.
 
+## Alpha.3 — adopter experience and local connector evolution
+
+[Issue #30](https://github.com/geomichelon/AISEEU/issues/30) records the first authenticated Connector Builder smoke session and its limitations. Manifest generation, structural validation and synthetic contract testing succeeded; no actual provider connection or staging acceptance was performed.
+
+- [ ] Apple Developer ID signing/notarization and final-artifact attestations; validate Gatekeeper on a clean Mac.
+- [ ] Field-specific manifest errors and public credential naming rules; repair native/local MCP status scope and Replicate usage/help.
+- [ ] Native Rust Replicate connector with explicit scope membership, bounded read-only retrieval, independent lifecycle/timing metrics, and known/unknown pricing coverage. No consumer backend changes or deployment required.
+- [ ] Versioned multimodal evidence (verified media and compute units; separate estimates and billed amounts).
+- [ ] Declarative HTTPS JSON mapping, pagination, filtering and aggregation with bounded operators; sanitized sample conformance test and independently approved live read-only validation.
+- [ ] Local Connector Hub, guided setup, credential guidance and OS-managed secrets, explicit sync approvals and clear connectivity states.
+- [ ] Incremental project discovery and source/window-aware history with bounded checkpoints.
+
+All are Community targets, not yet implemented or publicly validated. Keep the existing alpha.2 package immutable.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project
