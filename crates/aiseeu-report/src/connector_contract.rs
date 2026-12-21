@@ -135,7 +135,9 @@ pub fn validate_manifest(v: &Value) -> Result<(), &'static str> {
                 return Err("manifest: missing or unexpected https-json fields");
             }
             if v["endpoint"].as_str().is_none_or(|s| !endpoint(s)) {
-                return Err("endpoint: HTTPS DNS host and path required; no query, port or credentials");
+                return Err(
+                    "endpoint: HTTPS DNS host and path required; no query, port or credentials",
+                );
             }
             if !v["credential_env"].is_null()
                 && v["credential_env"].as_str().is_none_or(|s| !token_name(s))
@@ -253,7 +255,11 @@ mod tests {
         assert!(validate_manifest(&v).unwrap_err().starts_with("endpoint:"));
         v["endpoint"] = json!("https://example.invalid/metrics");
         v["credential_env"] = json!("OPENAI_ADMIN_KEY");
-        assert!(validate_manifest(&v).unwrap_err().starts_with("credential_env:"));
+        assert!(
+            validate_manifest(&v)
+                .unwrap_err()
+                .starts_with("credential_env:")
+        );
         v["credential_env"] = json!("AISEEU_CUSTOM_REPLICATE_TOKEN");
         validate_manifest(&v).unwrap();
         v["hours"] = json!(25);

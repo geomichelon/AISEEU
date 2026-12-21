@@ -14,13 +14,14 @@ use std::{
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
-const SOURCES: [&str; 6] = [
+const SOURCES: [&str; 7] = [
     "datadog",
     "google",
     "langfuse",
     "langsmith",
     "openai",
     "anthropic",
+    "replicate",
 ];
 const MAX_BODY: u64 = 8 * 1024 * 1024;
 const BQ_FIELDS: [&str; 11] = [
@@ -58,6 +59,10 @@ pub(super) fn token(name: &str) -> Result<String, String> {
 
 fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
     match source {
+        "replicate" => Ok(vec![(
+            "Authorization",
+            format!("Bearer {}", token("REPLICATE_API_TOKEN")?),
+        )]),
         "datadog" => Ok(vec![
             ("DD-API-KEY", token("DD_API_KEY")?),
             ("DD-APPLICATION-KEY", token("DD_APP_KEY")?),
@@ -87,7 +92,7 @@ fn headers(source: &str) -> Result<Vec<(&'static str, String)>, String> {
 fn config_path(root: &Path, source: &str) -> Result<PathBuf, String> {
     if !SOURCES.contains(&source) {
         return Err(
-            "native connectors currently support datadog, google, langfuse, langsmith, openai and anthropic"
+            "native connectors currently support datadog, google, langfuse, langsmith, openai, anthropic and replicate"
                 .into(),
         );
     }
@@ -134,6 +139,10 @@ fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String>
         return Err("connector scope or schema mismatch".into());
     }
     let expected = match source {
+        "replicate" => {
+            super::replicate_native::ids(v)?;
+            5
+        }
         "anthropic" => {
             super::anthropic_native::validate_id(field(v, "workspace")?)?;
             super::native_billing::days(v)?;
@@ -251,6 +260,13 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     );
     let mut v = json!({"schema":"aiseeu-connector-v1","project":scope.project,"revision":scope.revision,"source":source});
     match source {
+        "replicate" => {
+            let input = prompt(
+                "Owner-approved prediction IDs for this project (comma separated, 1–10)",
+                "",
+            )?;
+            v["prediction_ids"] = json!(input.split(',').map(str::trim).collect::<Vec<_>>());
+        }
         "anthropic" => {
             v["workspace"] = json!(prompt(
                 "Authorized Anthropic workspace ID (wrkspc_...)",
@@ -621,6 +637,9 @@ fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), Stri
     }
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
+    if source == "replicate" {
+        return super::replicate_native::sync(root, scope, &cfg, &auth);
+    }
     if source == "anthropic" {
         return super::anthropic_native::sync(root, scope, &cfg, &auth);
     }
@@ -786,7 +805,7 @@ pub(super) fn connect(args: &[String]) -> Result<(), String> {
         [source] => source.clone(),
         _ => {
             return Err(
-                "use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic|cloudflare|custom-NAME]".into(),
+                "use aiseeu connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]".into(),
             );
         }
     };
@@ -827,7 +846,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
         return Err("no sources configured; run aiseeu connect".into());
     }
     println!(
-        "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag).",
+        "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag). Replicate reads only approved prediction IDs.",
         configured
             .iter()
             .map(|s| s.to_string())
@@ -866,6 +885,9 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
         return super::connector_builder::report(root, scope, source);
     }
     let cfg = config(root, scope, source)?;
+    if source == "replicate" {
+        return super::replicate_native::print_report(root, scope);
+    }
     if source == "anthropic" {
         return super::anthropic_native::print_report(root, scope);
     }
@@ -941,7 +963,7 @@ fn report(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     if args == ["list"] {
         println!(
-            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage), anthropic (workspace billing and usage). Cloudflare and custom HTTPS connectors use Connector Builder. Other adapters remain legacy/experimental."
+            "Native: datadog (attempt telemetry), google (BigQuery billing), langfuse (generation metrics), langsmith (workflow run metrics), openai (reported billing and completion usage), anthropic (workspace billing and usage), replicate (selected prediction metadata). Cloudflare and custom HTTPS connectors use Connector Builder. Other adapters remain legacy/experimental."
         );
         return Ok(());
     }
@@ -966,6 +988,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         [a,source] if a == "sync" && source != "--yes" => sync(&root,&scope,source,1),
+        [a,source,flag,_] if a == "sync" && flag == "--hours" && source == "replicate" => Err("Replicate uses approved prediction IDs; run aiseeu sync replicate".into()),
         [a,source,flag,_] if a == "sync" && flag == "--hours" && matches!(source.as_str(),"openai"|"anthropic") => Err(format!("{source} uses configured closed UTC days; run aiseeu sync {source}")),
         [a,source,flag,_] if a=="sync"&&flag=="--hours"&&aiseeu_report::connector_contract::valid_id(source)=>Err("Builder connector uses installed manifest hours".into()),
         [a,source,flag,hours] if a == "sync" && flag == "--hours" => sync(&root,&scope,source,hours.parse().map_err(|_|"invalid hours")?),

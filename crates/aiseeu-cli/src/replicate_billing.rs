@@ -45,7 +45,7 @@ fn identifier(value: &Value, key: &str) -> Result<String, String> {
     Ok(value.into())
 }
 
-fn parse_prediction(row: &Value) -> Result<Prediction, String> {
+pub(super) fn parse_prediction(row: &Value) -> Result<Prediction, String> {
     fields(
         row,
         &[

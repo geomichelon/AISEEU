@@ -317,6 +317,15 @@ pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
             "Not configured or invalid. Run aiseeu connect anthropic.",
         ),
         Source::new(
+            "replicate",
+            "Replicate selected predictions",
+            super::connector::config(root, scope, "replicate")
+                .ok()
+                .map(|_| super::replicate_native::section(root, scope)),
+            "Configured; no valid saved snapshot. Run aiseeu sync replicate.",
+            "Not configured or invalid. Run aiseeu connect replicate.",
+        ),
+        Source::new(
             "anthropic-usage",
             "Anthropic workspace usage",
             anthropic_usage,

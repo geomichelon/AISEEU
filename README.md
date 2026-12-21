@@ -36,6 +36,10 @@ For Linux x86-64 (Ubuntu 22.04 tested), or to download the macOS executable dire
 The artifacts include licensing, dependency notices and SBOM evidence; verify checksums and
 [provenance](docs/development/PROVENANCE.md) before using direct downloads.
 
+Alpha.3 development adds a native Replicate connector for an explicitly selected
+set of predictions. It is not available in the alpha.2 release. See
+[the developer preview](docs/development/NATIVE_REPLICATE.md) for its scope.
+
 ## Try two example projects — no scripts or downloads required
 
 Install AISeeU once. In Terminal, from a folder outside existing Git projects:

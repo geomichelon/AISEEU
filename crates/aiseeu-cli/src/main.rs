@@ -39,6 +39,7 @@ mod overview;
 mod phoenix_quality;
 mod promptfoo;
 mod replicate_billing;
+mod replicate_native;
 mod source_adapters;
 mod source_cost;
 
@@ -65,7 +66,7 @@ Billing: billing estimate-replicate --file PATH --project ID --revision SHA --ca
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
-Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
+Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
 Connectors: connector list|status|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
 Examples: examples; example run NAME [--here]\n\
 Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|ingest ID FILE --apply\n\

@@ -76,7 +76,9 @@ pub fn dispatch(args: &[String]) -> Result<(), String> {
         && args[0] == "estimate-replicate"
         && matches!(args[1].as_str(), "--help" | "-h")
     {
-        println!("Usage: aiseeu billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\nRead a local AISeeU Replicate billing projection and estimate cost using the supplied catalog. No live API or actual invoice charges.");
+        println!(
+            "Usage: aiseeu billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\nRead a local AISeeU Replicate billing projection and estimate cost using the supplied catalog. No live API or actual invoice charges."
+        );
         return Ok(());
     }
     if args.first().map(String::as_str) == Some("reconcile-azure") {
