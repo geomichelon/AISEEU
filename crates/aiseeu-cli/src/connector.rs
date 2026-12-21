@@ -328,13 +328,52 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
 /// Non-secret settings accepted by the local dashboard. All values still pass native validation.
 pub(super) fn dashboard_schema(source: &str) -> Option<Value> {
     let fields = match source {
-        "replicate" => json!([["prediction_ids", "Approved prediction IDs (comma-separated, 1–10)", "csv", ""]]),
-        "anthropic" => json!([["workspace", "Authorized workspace ID", "text", ""], ["days", "Closed UTC days", "number", "7"]]),
-        "openai" => json!([["remote_project", "Authorized project ID", "text", ""], ["days", "Closed UTC days", "number", "7"]]),
-        "datadog" => json!([["region", "Datadog region", "text", "us"], ["environment", "Authorized environment", "text", "staging"]]),
-        "langsmith" => json!([["region", "Region (us/eu)", "text", "us"], ["workspace", "Workspace UUID", "text", ""], ["remote_project", "Tracing project UUID", "text", ""]]),
-        "langfuse" => json!([["region", "Region (eu/us/jp/hipaa)", "text", "eu"], ["remote_project", "Project ID", "text", ""], ["environment", "Authorized environment", "text", "default"]]),
-        "google" => json!([["query_project", "Query job project", "text", ""], ["cloud_project", "Billed project", "text", ""], ["view", "Approved billing view (project.dataset.view)", "text", ""], ["location", "Dataset location", "text", "US"], ["service", "Billing service ID", "text", ""], ["maximum_bytes_billed", "Maximum query bytes billed", "number", "100000000"]]),
+        "replicate" => json!([[
+            "prediction_ids",
+            "Approved prediction IDs (comma-separated, 1–10)",
+            "csv",
+            ""
+        ]]),
+        "anthropic" => json!([
+            ["workspace", "Authorized workspace ID", "text", ""],
+            ["days", "Closed UTC days", "number", "7"]
+        ]),
+        "openai" => json!([
+            ["remote_project", "Authorized project ID", "text", ""],
+            ["days", "Closed UTC days", "number", "7"]
+        ]),
+        "datadog" => json!([
+            ["region", "Datadog region", "text", "us"],
+            ["environment", "Authorized environment", "text", "staging"]
+        ]),
+        "langsmith" => json!([
+            ["region", "Region (us/eu)", "text", "us"],
+            ["workspace", "Workspace UUID", "text", ""],
+            ["remote_project", "Tracing project UUID", "text", ""]
+        ]),
+        "langfuse" => json!([
+            ["region", "Region (eu/us/jp/hipaa)", "text", "eu"],
+            ["remote_project", "Project ID", "text", ""],
+            ["environment", "Authorized environment", "text", "default"]
+        ]),
+        "google" => json!([
+            ["query_project", "Query job project", "text", ""],
+            ["cloud_project", "Billed project", "text", ""],
+            [
+                "view",
+                "Approved billing view (project.dataset.view)",
+                "text",
+                ""
+            ],
+            ["location", "Dataset location", "text", "US"],
+            ["service", "Billing service ID", "text", ""],
+            [
+                "maximum_bytes_billed",
+                "Maximum query bytes billed",
+                "number",
+                "100000000"
+            ]
+        ]),
         _ => return None,
     };
     Some(fields)
@@ -359,7 +398,10 @@ pub(super) fn dashboard_configure(
         match descriptor[2].as_str() {
             Some("number") if value.as_u64().is_some() => {}
             Some("text") if value.as_str().is_some_and(|v| v.len() <= 512) => {}
-            Some("csv") if value.as_array().is_some_and(|a| a.len() <= 10 && a.iter().all(|v| v.as_str().is_some_and(|s| s.len() <= 128))) => {}
+            Some("csv")
+                if value.as_array().is_some_and(|a| {
+                    a.len() <= 10 && a.iter().all(|v| v.as_str().is_some_and(|s| s.len() <= 128))
+                }) => {}
             _ => return Err("invalid setting type or size".into()),
         }
         cfg[key] = value.clone();
