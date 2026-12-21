@@ -336,10 +336,8 @@ fn replicate_selected_predictions_are_local_and_scoped() {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let root = Temp(std::env::temp_dir().join(format!(
-        "aiseeu-replicate-{}-{stamp}",
-        std::process::id()
-    )));
+    let root =
+        Temp(std::env::temp_dir().join(format!("aiseeu-replicate-{}-{stamp}", std::process::id())));
     fs::create_dir(&root.0).unwrap();
     git(&root.0, &["init", "-q"]);
     fs::write(root.0.join("README.md"), "synthetic\n").unwrap();
