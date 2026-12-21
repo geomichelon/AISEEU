@@ -15,12 +15,63 @@ use tokio::sync::Semaphore;
 
 const MAX_BODY: usize = 1024 * 1024;
 
+/// Local, process-selected capability, not an authenticated human identity.
+#[derive(Clone, Copy)]
+pub(super) enum Role {
+    Owner,
+    Admin,
+    Developer,
+    Viewer,
+}
+
+impl Role {
+    pub(super) fn parse(value: &str) -> Result<Self, String> {
+        match value {
+            "owner" => Ok(Self::Owner),
+            "admin" => Ok(Self::Admin),
+            "developer" => Ok(Self::Developer),
+            "viewer" => Ok(Self::Viewer),
+            _ => Err("role must be owner, admin, developer or viewer".into()),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Admin => "admin",
+            Self::Developer => "developer",
+            Self::Viewer => "viewer",
+        }
+    }
+
+    fn allows(self, op: &str) -> bool {
+        match op {
+            "status" | "models" | "discover" => true,
+            "template" | "validate" | "preview" => !matches!(self, Self::Viewer),
+            "configure" | "install" | "preflight" | "sync" => {
+                matches!(self, Self::Owner | Self::Admin)
+            }
+            _ => false,
+        }
+    }
+
+    fn permissions(self) -> Value {
+        json!({
+            "role": self.name(),
+            "can_preview": self.allows("preview"),
+            "can_manage": self.allows("configure"),
+            "identity_scope": "local_session_capability"
+        })
+    }
+}
+
 #[derive(Clone)]
 struct Session {
     host: String,
     token: String,
     root: PathBuf,
     scope: Scope,
+    role: Role,
     gate: Arc<Semaphore>,
 }
 
@@ -70,6 +121,10 @@ fn operation(session: &Session, v: &Value) -> Result<Value, String> {
             Err("explicit approval required")
         }
     };
+    // Check the server-selected role before dispatch; request data cannot elevate it.
+    if !session.role.allows(op) {
+        return Err("action not permitted for this local session role".into());
+    }
     match op {
         "status" if exact(v, &["op"]) => {
             let overview = super::overview::collect(&root, &scope);
@@ -96,8 +151,16 @@ fn operation(session: &Session, v: &Value) -> Result<Value, String> {
                 }
             }
             Ok(
-                json!({"hub":hub,"models":overview.model_registry_page(0,50),"offline":super::examples::is_offline(&root)}),
+                json!({"hub":hub,"models":overview.model_registry_page(0,50),"offline":super::examples::is_offline(&root),"permissions":session.role.permissions()}),
             )
+        }
+        "discover" if exact(v, &["op"]) => {
+            let repo = root.parent().ok_or("repository unavailable")?;
+            let discovery = super::discovery::inspect(repo)?;
+            if discovery.root.as_path() != repo || discovery.revision != scope.revision {
+                return Err("workspace changed during discovery; restart dashboard".into());
+            }
+            Ok(discovery.connector_hints())
         }
         "models" if exact(v, &["op", "offset"]) => {
             let offset = v["offset"]
@@ -244,6 +307,15 @@ async fn handle(State(session): State<Session>, request: Request) -> Response {
     let Ok(value) = serde_json::from_slice::<Value>(&body) else {
         return result(StatusCode::BAD_REQUEST, json!({"error":"invalid JSON"}));
     };
+    if value["op"]
+        .as_str()
+        .is_some_and(|op| !session.role.allows(op))
+    {
+        return result(
+            StatusCode::FORBIDDEN,
+            json!({"error":"action not permitted for this local session role"}),
+        );
+    }
     match tokio::task::spawn_blocking(move || {
         let _permit = permit;
         operation(&session, &value)
@@ -259,7 +331,7 @@ async fn handle(State(session): State<Session>, request: Request) -> Response {
     }
 }
 
-pub(super) fn serve() -> Result<(), String> {
+pub(super) fn serve(role: Role) -> Result<(), String> {
     let (root, scope) = super::onboarding::connector_workspace()?;
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes).map_err(|_| "session randomness unavailable")?;
@@ -270,7 +342,7 @@ pub(super) fn serve() -> Result<(), String> {
     tokio::runtime::Runtime::new().map_err(|_| "local runtime unavailable")?.block_on(async {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.map_err(|_| "loopback bind failed")?;
         let host = listener.local_addr().map_err(|_| "local address unavailable")?.to_string();
-        let session = Session {host:host.clone(),token:token.clone(),root,scope,gate:Arc::new(Semaphore::new(1))};
+        let session = Session {host:host.clone(),token:token.clone(),root,scope,role,gate:Arc::new(Semaphore::new(1))};
         println!("Open private dashboard: http://{host}/#{token}");
         println!("Keep this terminal open. Ctrl+C stops the dashboard. Treat the URL as a local session secret.");
         axum::serve(listener,Router::new().fallback(handle).with_state(session))

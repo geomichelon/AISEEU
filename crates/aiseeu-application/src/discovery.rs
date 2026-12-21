@@ -85,6 +85,8 @@ const REGISTRY: &[(&str, &str, &[&str])] = &[
         "replicate",
         &["github.com/replicate/replicate-go", "replicate"],
     ),
+    ("observability", "langsmith", &["langsmith"]),
+    ("framework", "litellm", &["litellm"]),
 ];
 
 pub fn dependency_hints<'a>(

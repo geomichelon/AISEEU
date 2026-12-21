@@ -43,6 +43,22 @@ Live workspace development slice (CI and real browser/provider acceptance requir
 - [ ] Custom manifest import, visual fields, structural validation, sanitized sample preview and explicit local installation.
 - [ ] Existing evidence/model registry and paging in the same workspace.
 
+Discovery and local access increment (candidate; verify CI and independent review):
+
+- [ ] Automatic committed-manifest scan on live Hub entry and explicit rescan;
+  display dependency evidence, source mapping and coverage independently of saved state.
+- [ ] Explicit review path from detected source to configuration; no automatic
+  activation, provider request, credentials read or model-usage claim.
+- [ ] Four local capability roles: owner/admin (approved management), developer
+  (draft/validate/preview), viewer (read-only); deny disallowed HTTP operations
+  before dispatch; validate cross-session and role-escalation rejection.
+- [ ] Multi-user project authorization: authenticated principals, membership,
+  invitation/revocation, project-scoped policy, least privilege, tamper-resistant
+  audit and consistent enforcement across every shared CLI/MCP/API front door.
+  Local role selection is not identity proof or OS-level isolation.
+- [ ] Distinct committed-code model ID evidence, provider catalog and observed
+  groups; no inference of model availability from dependencies.
+
 Next increment:
 
 - [ ] Native OS-managed credential enrollment and connector disable/re-enable lifecycle; independent review of the loopback security design.

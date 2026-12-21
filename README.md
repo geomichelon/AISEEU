@@ -62,6 +62,26 @@ availability catalog or cross-source cost totals are inferred.
 The opt-in live workspace (`aiseeu dashboard --live`) now supports native non-secret settings, local credential checks, custom manifest validation/installation, redacted sample previews and explicitly authorized sync for supported sources. Google billing sync remains terminal-only, and API keys stay in environment or the opted-in macOS Keychain. Live provider-catalog discovery remains planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
 The published Homebrew version remains separate from the development version.
 
+The live workspace automatically scans committed dependency manifests and shows
+**Detected integrations** and suggested connector setup alongside actual saved
+connector state. The scan never activates a source or infers credentials, usage,
+or available model IDs. It can be partial; eligible manifests and failures are
+shown separately. Gemini detection does not imply a Google Cloud billing connector.
+
+Local dashboard sessions can be restricted at launch:
+
+```sh
+aiseeu dashboard --live --role viewer
+aiseeu dashboard --live --role developer
+```
+
+The four supported local roles are owner (default), admin, developer and viewer.
+Server-side permissions deny disallowed API operations even if a browser is
+modified. These are **local session capabilities, not individual user accounts or
+full team RBAC**: the process owner can start another process with another role.
+Authenticated team membership, project-level identity, revocation and audit are
+separate milestones. Do not expose the loopback server remotely.
+
 ## Try two example projects — no scripts or downloads required
 
 Install AISeeU once. In Terminal, from a folder outside existing Git projects:

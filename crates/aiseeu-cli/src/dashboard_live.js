@@ -11,6 +11,7 @@
     return;
   }
   let busy = false, selected = null, snapshot = null, page = null, validated = null;
+  let discoveredIds = new Set();
   const api = async (data) => {
     const response = await fetch("/api", {
       method: "POST", credentials: "omit", cache: "no-store",
@@ -63,14 +64,23 @@
   }
   function renderHub(data) {
     snapshot=data;
-    set("session", data.hub.project + " · " + data.hub.revision.slice(0,12) + (data.offline?" · Synthetic example, network disabled":""));
+    set("session", data.hub.project + " · " + data.hub.revision.slice(0,12) + " · Local role: " + data.permissions.role + (data.offline?" · Synthetic example, network disabled":""));
+    $("builder").hidden=!data.permissions.can_preview;
+    $("builder-link").hidden=!data.permissions.can_preview;
+    $("add-link").hidden=!data.permissions.can_preview;
+    if (!data.permissions.can_manage) $("manage").hidden=true;
+    $("install").hidden=!data.permissions.can_manage;
+    set("role-notice",data.permissions.can_manage?"Local management session. Changes and provider requests require approval.":data.permissions.can_preview?"Developer session: draft and preview only; management is restricted.":"Viewer session: read-only saved evidence and discovery. This is a local capability, not an individual account.");
     $("workspace").hidden=false;
     $("connector-rows").replaceChildren();
     for (const item of data.hub.connectors) {
       const row=document.createElement("tr");
-      cell(row,item.name);cell(row,item.category);cell(row,states[item.state]||item.state);cell(row,item.credential);
+      row.dataset.connectorId=item.id;
+      cell(row,item.name);cell(row,item.category);cell(row,states[item.state]||item.state);
+      cell(row,discoveredIds.has(item.id)?"Dependency hint":"—").className="discovery-indicator";
+      cell(row,item.credential);
       const action=cell(row,"");
-      if (item.id !== "local") {
+      if (item.id !== "local" && data.permissions.can_manage) {
         const button=document.createElement("button");button.type="button";button.textContent="Manage";
         button.addEventListener("click",()=>manage(item));action.append(button);
       }
@@ -84,7 +94,35 @@
     }
   }
   async function refresh() { renderHub(await api({op:"status"})); }
+  async function discover() {
+    $("discovery-rows").replaceChildren();
+    discoveredIds=new Set();
+    for (const row of $("connector-rows").children) row.querySelector(".discovery-indicator").textContent="—";
+    set("discovery-status","Scanning committed project…");
+    const data=await api({op:"discover"});
+    discoveredIds=new Set(data.integrations.map(hint=>hint.suggested_connector).filter(Boolean));
+    for (const row of $("connector-rows").children) {
+      row.querySelector(".discovery-indicator").textContent=discoveredIds.has(row.dataset.connectorId)?"Dependency hint":"—";
+    }
+    filter("search","connector-rows");
+    for (const hint of data.integrations) {
+      const row=document.createElement("tr");
+      cell(row,hint.integration);cell(row,hint.category);cell(row,hint.manifest);
+      cell(row,hint.suggested_connector ?? "No direct connector mapping");
+      const action=cell(row,"");
+      const item=snapshot.hub.connectors.find(item=>item.id===hint.suggested_connector);
+      if (item && item.id!=="local" && snapshot.permissions.can_manage) {
+        const button=document.createElement("button");button.type="button";button.textContent="Review setup";
+        button.addEventListener("click",()=>{manage(item);$("manage").scrollIntoView({block:"start"});});
+        action.append(button);
+      }
+      $("discovery-rows").append(row);
+    }
+    const coverage=data.coverage;
+    set("discovery-status",`${data.integrations.length} dependency hints · ${coverage.manifest_attempts}/${coverage.eligible_manifests} manifest attempts · ${coverage.manifest_failures} failed${coverage.partial?" · Partial scan":""}. ${data.limitations}`);
+  }
   function manage(item) {
+    if (!snapshot.permissions.can_manage) return;
     if (busy && selected && selected.id !== item.id) return;
     selected=item;
     $("manage").hidden=false;set("manage-title",item.name);
@@ -107,6 +145,7 @@
     }
   }
   $("refresh").addEventListener("click",()=>run("session",refresh));
+  $("rescan").addEventListener("click",()=>run("discovery-status",discover));
   $("search").addEventListener("input",()=>filter("search","connector-rows"));
   $("model-search").addEventListener("input",()=>filter("model-search","model-rows"));
   $("prev").addEventListener("click",()=>run("session",async()=>renderModels(await api({op:"models",offset:Math.max(0,page.offset-50)}))));
@@ -170,7 +209,7 @@
   $("validate").addEventListener("click",()=>run("builder-status",async()=>{
     invalidate();const text=$("manifest").value;
     const result=await api({op:"validate",manifest:JSON.parse(text)});
-    if ($("manifest").value===text) {validated=text;$("install").disabled=false;}
+    if ($("manifest").value===text) {validated=text;$("install").disabled=!snapshot.permissions.can_manage;}
     set("builder-status",result.message);
   }));
   $("preview").addEventListener("click",()=>run("builder-status",async()=>{
@@ -183,5 +222,9 @@
     const value=await api({op:"install",manifest:JSON.parse(validated),approved:true});
     invalidate();await refresh();set("builder-status",value.message);
   }));
-  run("session",refresh);
+  run("session",async()=>{
+    await refresh();
+    try { await discover(); }
+    catch (error) { set("discovery-status", "Discovery unavailable: "+error.message); }
+  });
 })();

@@ -934,3 +934,39 @@ does not imply connectivity. Manifest import and installation remain bounded,
 no-overwrite operations using the shared contract. No provider catalog is
 inferred from usage. Independent browser, security and live provider tests
 remain release gates. The existing OTLP receiver is not repurposed for writes.
+
+#### Automatic connector discovery and local capability policy
+
+The live adapter invokes existing committed-tree discovery via an allowlisted
+read-only operation, independent of saved evidence. The response contains
+bounded manifest hints, coverage and explicit source mappings, not code
+snippets, secret values or observed model usage. Workspace/revision checks
+apply before and after discovery. Detection is separate from setup approval,
+credential preflight, live sync and saved evidence. The UI never activates
+sources automatically; model availability remains a separate evidence class.
+
+A local server session has an immutable server-selected role bound to its
+random capability token. The policy is deny-by-default at the HTTP dispatch
+boundary: Owner/Admin have the current approval-gated management operations;
+Developer can read evidence and draft, validate and preview manifests without
+installing, accessing credentials or syncing; Viewer can only read evidence,
+models and discovery. Unknown operations and attempted privilege escalation
+are rejected. UI affordances mirror the server policy but are not its security
+boundary. Existing scope, Host/Origin, approval and offline-example checks
+still apply regardless of role.
+
+Local process-selected roles are a testing/delegation boundary only, not
+authenticated team identities. A principal with OS authority over the
+workspace/process can simply launch another role or use the standalone CLI/MCP.
+Separate local processes have separate locks; this is not a shared multi-user
+database transaction boundary.
+
+The team authorization milestone requires an authenticated principal,
+project membership and role assignment, resource/action-scoped authorization
+with denial by default, revocation, minimized secrets, audit without sensitive
+payloads and policy checks at every shared CLI/MCP/API boundary. Store project
+membership separately from connector configuration and telemetry; derive
+permissions from trusted identity rather than request fields. Test cross-project
+isolation, role changes, revocation, concurrent operations and audit integrity
+before exposing team functionality remotely. Do not claim multi-user support
+from session-local role selection.

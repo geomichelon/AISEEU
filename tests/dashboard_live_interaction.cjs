@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: Apache-2.0
+// Live-dashboard UI contract with a deterministic mock of the local API.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const root = path.join(__dirname, "../crates/aiseeu-cli/src");
+const script = fs.readFileSync(path.join(root, "dashboard_live.js"), "utf8");
+const html = fs.readFileSync(path.join(root, "dashboard_live.html"), "utf8");
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+async function testRole(role) {
+  const nodes = new Map();
+  const calls = [];
+  class Element {
+    constructor(id = "") {
+      this.id = id; this.value = ""; this.hidden = false; this.disabled = false;
+      this.dataset = {}; this.children = []; this.events = {}; this.text = "";
+    }
+    set textContent(value) { this.text = String(value); this.children = []; }
+    get textContent() { return this.text + this.children.map(c => c.textContent).join(" "); }
+    append(child) { this.children.push(child); if (child.id) nodes.set(child.id, child); }
+    replaceChildren() { this.children = []; this.text = ""; }
+    addEventListener(name, fn) { this.events[name] = fn; }
+    emit(name) { this.events[name]?.(); }
+    querySelector(selector) { return this.children.find(c => "." + c.className === selector); }
+    scrollIntoView() {}
+  }
+  for (const match of html.matchAll(/id="([^"]+)"/g)) nodes.set(match[1], new Element(match[1]));
+  const get = id => { assert(nodes.has(id), "Missing DOM element: " + id); return nodes.get(id); };
+  const document = {getElementById: get, createElement: () => new Element()};
+  const permissions = {role, can_manage: role === "owner" || role === "admin", can_preview: role !== "viewer"};
+  const discovery = {
+    integrations: [
+      {integration: "openai", category: "provider", manifest: "package.json", suggested_connector: "openai"},
+      {integration: "gemini", category: "provider", manifest: "pyproject.toml", suggested_connector: null}
+    ],
+    coverage: {manifest_attempts: 2, eligible_manifests: 2, manifest_failures: 0, partial: false},
+    limitations: "Dependency hints only."
+  };
+  const status = {hub: {project: "pilot", revision: "a".repeat(40), connectors: [
+    {id:"openai", name:"OpenAI", category:"AI provider", state:"not_configured_or_invalid",
+     credential:"OPENAI_ADMIN_KEY", configured:false, settings_schema:[["remote_project","Project","text",""]]},
+    {id:"google",name:"Google Cloud",category:"Billing",state:"not_configured_or_invalid",
+     credential:"AISEEU_GOOGLE_ACCESS_TOKEN",configured:false}
+  ]}, models:{columns:["Model"],rows:[],total:0,offset:0,next_offset:null}, permissions, offline:false};
+  const fetch = async (url, request) => {
+    assert.equal(url, "/api"); assert.equal(request.headers["X-AISeeU-Session"], "a".repeat(64));
+    const data = JSON.parse(request.body); calls.push(data.op);
+    let value;
+    switch (data.op) {
+      case "status": value=status; break;
+      case "discover": value=discovery; break;
+      case "validate": value={message:"Validated locally"}; break;
+      default: throw Error("Unexpected operation " + data.op);
+    }
+    return {ok:true,json:async()=>value};
+  };
+  vm.runInNewContext(script,{document,fetch,location:{hash:"#"+"a".repeat(64),pathname:"/"},
+    history:{replaceState(){}},confirm:()=>false});
+  await settle(); await settle();
+  assert.deepEqual(calls,["status","discover"]);
+  assert.equal(get("workspace").hidden,false);
+  assert.match(get("session").textContent,new RegExp("Local role: "+role));
+  assert.equal(get("builder").hidden,!permissions.can_preview);
+  assert.equal(get("install").hidden,!permissions.can_manage);
+  const connectorRows=get("connector-rows").children;
+  assert.match(connectorRows[0].textContent,/Dependency hint/);
+  assert.doesNotMatch(connectorRows[1].textContent,/Dependency hint/);
+  const detected=get("discovery-rows").children;
+  assert.equal(detected.length,2);
+  assert.match(detected[1].textContent,/No direct connector mapping/);
+  const review=detected[0].children.at(-1).children[0];
+  assert.equal(Boolean(review),permissions.can_manage);
+  if (review) {
+    review.emit("click");
+    assert.equal(get("manage").hidden,false);
+    assert.equal(get("manage-title").textContent,"OpenAI");
+  }
+  if (permissions.can_preview) {
+    get("manifest").value=JSON.stringify({id:"custom-fixture"});
+    get("validate").emit("click"); await settle();
+    assert.equal(get("install").disabled,!permissions.can_manage);
+  }
+  get("rescan").emit("click"); await settle();
+  assert.equal(calls.at(-1),"discover");
+  assert(!calls.some(op=>["configure","install","sync","preflight"].includes(op)));
+}
+(async()=>{
+  for (const role of ["owner","admin","developer","viewer"]) await testRole(role);
+  console.log("Live dashboard discovery and role UI contract passed.");
+})().catch(error=>{console.error(error);process.exitCode=1;});

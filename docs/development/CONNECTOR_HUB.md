@@ -100,3 +100,56 @@ credential storage, no third-party resources, CSP and no-store responses,
 bounded request body, typed allowlisted operations, a single in-flight action
 and scope revalidation per request. The process inherits local credentials.
 This is an experimental local tool, not a remote service or a security audit.
+
+## Detected integrations (live workspace)
+
+The live page automatically runs the existing bounded committed-tree discovery
+when it opens. **Detected integrations** lists recognized dependency identifiers,
+their manifest, and any explicit connector mapping. The Connectors table marks
+matching sources as dependency hints, independently of configured/saved state.
+Use **Rescan committed project** to rerun discovery; an error or partial scan
+must not be interpreted as absence. The scan reads committed Go, Python, Node
+and Rust manifests, not dirty files, environment secrets, raw telemetry or
+provider APIs. It does not modify the project or activate connectors.
+
+Examples: OpenAI, Anthropic, Replicate, Datadog, Langfuse and LangSmith can
+suggest direct connector review; OpenTelemetry suggests the local/imported
+source. Gemini, LangChain and LiteLLM are integration hints with no automatic
+direct native connector mapping. A Gemini SDK is not evidence of an authorized
+Google Cloud billing scope. The model registry remains observed evidence only.
+
+Select **Review setup** to inspect the mapped connector if your local session
+allows management. Configuration, credential preflight, install and sync retain
+their existing approval gates.
+
+## Local dashboard access roles
+
+```sh
+aiseeu dashboard --live --role owner
+aiseeu dashboard --live --role admin
+aiseeu dashboard --live --role developer
+aiseeu dashboard --live --role viewer
+```
+
+| Capability | Owner | Admin | Developer | Viewer |
+| --- | --- | --- | --- | --- |
+| Saved evidence, models, committed discovery | Yes | Yes | Yes | Yes |
+| Template, validate, redacted offline preview | Yes | Yes | Yes | No |
+| Configure, install, credential preflight, approved sync | Yes | Yes | No | No |
+
+The server selects the role at launch, binds it to its random session token and
+checks each operation before dispatch. Client-supplied role fields cannot
+elevate permission. Owner and Admin intentionally have identical capabilities
+in this slice; neither can override provider approval or offline-example
+restrictions. A restricted browser session does not enforce restrictions on
+the local OS account, standalone CLI/MCP, or separate server processes. It is
+not a multi-user authentication mechanism: the machine owner controls the
+process and can select any role. Keep each token private and terminate the
+process to revoke that session. No remote listener, individual accounts,
+invitations, shared team workspace or cross-process audit is implemented.
+
+The future team authorization layer must authenticate principals and enforce
+membership plus project-scoped permissions on every shared execution surface.
+Only then can role administration, per-user attribution and revocation be
+advertised as team RBAC. Do not treat a UI restriction or possession of the
+local session URL as a human identity.

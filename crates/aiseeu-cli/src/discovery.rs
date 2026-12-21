@@ -284,6 +284,33 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
 }
 
 impl Discovery {
+    /// Present dependency evidence separately from saved connector state.
+    pub(super) fn connector_hints(&self) -> Value {
+        let mut integrations = self.report["integrations"].clone();
+        if let Some(items) = integrations.as_array_mut() {
+            for item in items {
+                let connector = match item["integration"].as_str() {
+                    Some("opentelemetry") => Some("local"),
+                    Some("datadog") => Some("datadog"),
+                    Some("langfuse") => Some("langfuse"),
+                    Some("langsmith") => Some("langsmith"),
+                    Some("openai") => Some("openai"),
+                    Some("anthropic") => Some("anthropic"),
+                    Some("replicate") => Some("replicate"),
+                    _ => None,
+                };
+                item["suggested_connector"] = json!(connector);
+            }
+        }
+        json!({
+            "schema": "aiseeu.connector-discovery.v1",
+            "revision": self.revision,
+            "integrations": integrations,
+            "coverage": self.report["coverage"],
+            "limitations": "Committed dependency hints only; not proof of active usage, configuration, credentials or live connectivity. No provider requests."
+        })
+    }
+
     pub fn render(&self, format: &str) {
         if format == "json" {
             println!("{}", self.report);
