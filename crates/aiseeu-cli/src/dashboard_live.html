@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AISeeU — Local workspace</title>
+<style>
+:root{font:15px system-ui,sans-serif;color:#e7edf6;background:#111827;color-scheme:dark}body{max-width:1200px;margin:0 auto;padding:24px}header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}h1,h2,h3{margin:0 0 12px}header h1{font-size:25px;margin:0}p{color:#b9c7dc;line-height:1.5}section{background:#172438;border:1px solid #354963;border-radius:10px;padding:20px;margin:15px 0}button,input,textarea,select{font:inherit;color:inherit;background:#101827;border:1px solid #526882;border-radius:6px;padding:9px}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:#147869;border-color:#28a58b}button:hover:not(:disabled){border-color:#8adfc5}input[type=search]{width:min(90%,380px)}.table{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid #354963;vertical-align:top}th{color:#8adfc5}td a{color:#8adfc5}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}label{display:flex;flex-direction:column;gap:5px;color:#c8d5e5;font-size:14px}textarea{box-sizing:border-box;width:100%;font:13px ui-monospace,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere}nav{display:flex;gap:16px}a{color:#8adfc5}.muted{color:#a8b9cc;font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.status{background:#101827;padding:12px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere}tr[hidden],[hidden]{display:none!important}@media(max-width:600px){body{padding:12px}section{padding:12px}}
+</style></head><body>
+<header><h1>AISeeU</h1><span class="muted">Community · private local session</span><nav><a href="#connectors">Connectors</a><a href="#models">Models</a><a href="#builder">Add connector</a></nav></header>
+<p id="session" role="status">Waiting for local session authorization.</p>
+<main id="workspace" hidden>
+<section id="connectors"><div class="actions"><h2>Connectors</h2><button id="refresh" type="button">Refresh</button><a href="#builder">+ Add connector</a></div>
+<p>Saved evidence state, not a live connection indicator. Configure and test one source at a time.</p>
+<label>Search connectors<input id="search" type="search" placeholder="Name, category, status"></label>
+<div class="table"><table><thead><tr><th>Connector</th><th>Category</th><th>Saved state</th><th>Credential names</th><th>Manage</th></tr></thead><tbody id="connector-rows"></tbody></table></div>
+</section>
+<section id="manage" hidden><h2 id="manage-title">Manage connector</h2><p id="credentials"></p><p class="muted">Do not paste API keys here. Use the local process environment or opted-in macOS Keychain; restart the dashboard after changing environment variables.</p>
+<div id="settings" class="grid"></div><div class="actions"><button id="save" type="button" class="primary">Save configuration</button><button id="test" type="button">Check credentials</button><button id="sync" type="button">Sync now</button></div>
+<p id="manage-status" role="status" class="status"></p></section>
+<section id="models"><h2>AI Model Registry</h2><p>Observed named models, grouped by source and original metric semantics. Provider catalog availability is not inferred.</p><label>Search this page<input id="model-search" type="search"></label><div class="table"><table><thead id="model-head"></thead><tbody id="model-rows"></tbody></table></div><div class="actions"><button id="prev" type="button">Previous</button><button id="next" type="button">Next</button><span id="model-page" class="muted"></span></div></section>
+<section id="builder"><h2>Add custom connector</h2><p>Choose a Rust template or import a reviewed manifest. Never include credentials or unredacted payloads. Validation and sample preview run locally; installation requires explicit approval.</p>
+<div class="grid"><label>Connector ID<input id="custom-id" value="custom-example" maxlength="48"></label><label>Driver<select id="driver"><option>https-json-map</option><option>https-json</option><option>cloudflare-analytics</option></select></label><label>Import manifest (JSON)<input type="file" id="import" accept=".json,application/json"></label></div>
+<button id="template" type="button">Load template</button>
+<div id="manifest-fields" class="grid"></div><label>Manifest preview / advanced editor<textarea id="manifest" rows="12" spellcheck="false"></textarea></label>
+<label>Optional redacted sample<textarea id="sample" rows="5" spellcheck="false"></textarea></label>
+<div class="actions"><button id="validate" type="button">Validate manifest</button><button id="preview" type="button">Preview sample</button><button id="install" type="button" class="primary" disabled>Install connector</button></div>
+<pre id="builder-status" role="status" class="status"></pre></section>
+</main><script src="/app.js"></script></body></html>

@@ -27,6 +27,7 @@ mod connector;
 mod connector_builder;
 mod credentials;
 mod discovery;
+mod dashboard_live;
 mod examples;
 mod external_import;
 mod instrumentation;
@@ -67,7 +68,7 @@ Billing: billing estimate-replicate --file PATH --project ID --revision SHA --ca
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
-Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open]\n\
+Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open|--live]\n\
 Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
 Examples: examples; example run NAME [--here]\n\
 Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|history ID|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
@@ -349,6 +350,15 @@ fn build_report(
 
 fn main() -> ExitCode {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["dashboard", "--live"] {
+        return match dashboard_live::serve() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("dashboard: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Some(result) = examples::dispatch(&args) {
         return match result {
             Ok(()) => ExitCode::SUCCESS,

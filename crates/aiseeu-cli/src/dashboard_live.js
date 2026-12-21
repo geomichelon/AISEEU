@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+(() => {
+  const $ = id => document.getElementById(id);
+  const set = (id, value) => { $(id).textContent = value; };
+  const token = location.hash.slice(1);
+  // Keep the secret only in memory, not in URLs, storage or DOM.
+  history.replaceState(null, "", location.pathname);
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    set("session", "Reopen the session link printed in the terminal.");
+    return;
+  }
+  let busy = false, selected = null, snapshot = null, page = null, validated = null;
+  const api = async (data) => {
+    const response = await fetch("/api", {
+      method: "POST", credentials: "omit", cache: "no-store",
+      headers: {"Content-Type":"application/json","X-AISeeU-Session":token},
+      body: JSON.stringify(data)
+    });
+    const value = await response.json();
+    if (!response.ok) throw Error(value.error || "Local operation failed");
+    return value;
+  };
+  const run = async (target, op) => {
+    if (busy) return;
+    busy = true;
+    try { await op(); }
+    catch (error) { set(target, error.message); }
+    finally { busy = false; }
+  };
+  const cell = (row, value) => {
+    const td = document.createElement("td");
+    td.textContent = String(value ?? "unknown");
+    row.append(td);
+    return td;
+  };
+  const states = {
+    saved_snapshot:"Saved evidence", empty_snapshot:"Configured / empty",
+    unavailable:"No valid snapshot", not_configured_or_invalid:"Not configured / invalid"
+  };
+  function renderModels(value) {
+    page = value;
+    $("model-head").replaceChildren();
+    const row = document.createElement("tr");
+    for (const label of value.columns) {
+      const th = document.createElement("th"); th.textContent=label; row.append(th);
+    }
+    $("model-head").append(row);
+    $("model-rows").replaceChildren();
+    for (const values of value.rows) {
+      const tr = document.createElement("tr");
+      for (const value of values) cell(tr,value);
+      $("model-rows").append(tr);
+    }
+    set("model-page", `${value.total} source groups · offset ${value.offset}`);
+    $("prev").disabled = value.offset === 0;
+    $("next").disabled = value.next_offset == null;
+    filter("model-search","model-rows");
+  }
+  function filter(input, rows) {
+    const query=$(input).value.toLowerCase();
+    for (const row of $(rows).children) row.hidden=!row.textContent.toLowerCase().includes(query);
+  }
+  function renderHub(data) {
+    snapshot=data;
+    set("session", data.hub.project + " · " + data.hub.revision.slice(0,12) + (data.offline?" · Synthetic example, network disabled":""));
+    $("workspace").hidden=false;
+    $("connector-rows").replaceChildren();
+    for (const item of data.hub.connectors) {
+      const row=document.createElement("tr");
+      cell(row,item.name);cell(row,item.category);cell(row,states[item.state]||item.state);cell(row,item.credential);
+      const action=cell(row,"");
+      if (item.id !== "local") {
+        const button=document.createElement("button");button.type="button";button.textContent="Manage";
+        button.addEventListener("click",()=>manage(item));action.append(button);
+      }
+      $("connector-rows").append(row);
+    }
+    filter("search","connector-rows");
+    renderModels(data.models);
+    if (selected) {
+      const item=data.hub.connectors.find(item=>item.id===selected.id);
+      if (item) manage(item);
+    }
+  }
+  async function refresh() { renderHub(await api({op:"status"})); }
+  function manage(item) {
+    if (busy && selected && selected.id !== item.id) return;
+    selected=item;
+    $("manage").hidden=false;set("manage-title",item.name);
+    set("credentials","Credential names: "+item.credential);
+    $("settings").replaceChildren();
+    const fields=item.settings_schema;
+    $("save").disabled = !fields || item.configured;
+    $("test").disabled = !item.configured;
+    $("sync").disabled = snapshot.offline || item.id==="google" || !item.configured;
+    if (item.id==="google") set("manage-status","Google query may incur charges; sync is restricted to the terminal.");
+    else if (!fields) set("manage-status","Custom source: create/import a manifest below if not already installed.");
+    else set("manage-status",item.configured?"Configuration saved. Check credentials or sync.":"Enter only non-secret scope settings.");
+    if (fields && !item.configured) {
+      for (const [key,label,kind,defaultValue] of fields) {
+        const wrap=document.createElement("label");wrap.textContent=label;
+        const input=document.createElement("input");input.id="setting-"+key;
+        input.type=kind==="number"?"number":"text";input.maxLength=512;input.value=defaultValue;
+        wrap.append(input);$("settings").append(wrap);
+      }
+    }
+  }
+  $("refresh").addEventListener("click",()=>run("session",refresh));
+  $("search").addEventListener("input",()=>filter("search","connector-rows"));
+  $("model-search").addEventListener("input",()=>filter("model-search","model-rows"));
+  $("prev").addEventListener("click",()=>run("session",async()=>renderModels(await api({op:"models",offset:Math.max(0,page.offset-50)}))));
+  $("next").addEventListener("click",()=>run("session",async()=>{if(page.next_offset!=null)renderModels(await api({op:"models",offset:page.next_offset}));}));
+  $("save").addEventListener("click",()=>run("manage-status",async()=>{
+    if (!selected || !selected.settings_schema || selected.configured) return;
+    const settings={};
+    for (const [key,,kind] of selected.settings_schema) {
+      const value=$("setting-"+key).value.trim();
+      settings[key]=kind==="number"?Number(value):kind==="csv"?value.split(",").map(s=>s.trim()).filter(Boolean):value;
+    }
+    if (!confirm("Save non-secret settings for "+selected.name+" in this project?")) return;
+    const value=await api({op:"configure",id:selected.id,settings,approved:true});
+    await refresh();set("manage-status",value.message);
+  }));
+  $("test").addEventListener("click",()=>run("manage-status",async()=>{
+    if (!selected || !confirm("Check local credentials for "+selected.name+"? No provider request.")) return;
+    set("manage-status",(await api({op:"preflight",id:selected.id,approved:true})).message);
+  }));
+  $("sync").addEventListener("click",()=>run("manage-status",async()=>{
+    if (!selected || !confirm("Authorize read-only provider retrieval for "+selected.name+"? API requests may incur charges.")) return;
+    set("manage-status","Synchronizing selected source…");
+    const value=await api({op:"sync",id:selected.id,approved:true});await refresh();set("manage-status",value.message);
+  }));
+  function invalidate() {validated=null;$("install").disabled=true;}
+  function showDraft(draft) {
+    invalidate();
+    $("manifest").value=JSON.stringify(draft,null,2);
+    $("manifest-fields").replaceChildren();
+    function fields(object,prefix) {
+      for (const [key,value] of Object.entries(object)) {
+        const path=prefix?prefix+"."+key:key;
+        if (path==="schema" || path==="driver") continue;
+        if (value !== null && typeof value==="object" && !Array.isArray(value)) {fields(value,path);continue;}
+        if (path==="pagination" && value===null) continue;
+        const label=document.createElement("label");label.textContent=path.replaceAll("_"," ");
+        const input=document.createElement("input");input.type=typeof value==="number"?"number":"text";
+        input.maxLength=512;input.value=Array.isArray(value)?value.join(", "):value??"";
+        input.addEventListener("input",()=>{
+          invalidate();
+          const raw=input.value.trim();
+          object[key]=typeof value==="number"?Number(raw):Array.isArray(value)?raw.split(",").map(s=>s.trim()).filter(Boolean):value===null?(raw||null):raw;
+          $("manifest").value=JSON.stringify(draft,null,2);
+        });
+        label.append(input);$("manifest-fields").append(label);
+      }
+    }
+    fields(draft,"");
+  }
+  $("manifest").addEventListener("input",()=>{invalidate();$("manifest-fields").replaceChildren();});
+  $("template").addEventListener("click",()=>run("builder-status",async()=>{
+    showDraft(await api({op:"template",id:$("custom-id").value.trim(),driver:$("driver").value}));
+    set("builder-status","Review and adapt the Rust template before validation.");
+  }));
+  $("import").addEventListener("change",()=>run("builder-status",async()=>{
+    invalidate();const file=$("import").files[0];if(!file)return;
+    if(file.size>256*1024)throw Error("Manifest file too large.");
+    showDraft(JSON.parse(await file.text()));
+    set("builder-status","Imported for review only. Validate before installation.");
+  }));
+  $("validate").addEventListener("click",()=>run("builder-status",async()=>{
+    invalidate();const text=$("manifest").value;
+    const result=await api({op:"validate",manifest:JSON.parse(text)});
+    if ($("manifest").value===text) {validated=text;$("install").disabled=false;}
+    set("builder-status",result.message);
+  }));
+  $("preview").addEventListener("click",()=>run("builder-status",async()=>{
+    const value=await api({op:"preview",manifest:JSON.parse($("manifest").value),sample:JSON.parse($("sample").value)});
+    set("builder-status",JSON.stringify(value,null,2));
+  }));
+  $("install").addEventListener("click",()=>run("builder-status",async()=>{
+    if (!validated || validated!==$("manifest").value)throw Error("Validate current manifest first.");
+    if (!confirm("Install this reviewed manifest locally? No provider request."))return;
+    const value=await api({op:"install",manifest:JSON.parse(validated),approved:true});
+    invalidate();await refresh();set("builder-status",value.message);
+  }));
+  run("session",refresh);
+})();

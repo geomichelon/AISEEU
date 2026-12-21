@@ -59,8 +59,7 @@ the new paginated `get_model_registry` MCP tool. The registry lists **observed**
 named models with original source/window and metric meanings; no global model
 availability catalog or cross-source cost totals are inferred.
 
-Direct UI activation, live credentials and provider-catalog discovery remain
-planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
+The opt-in live workspace (`aiseeu dashboard --live`) now supports native non-secret settings, local credential checks, custom manifest validation/installation, redacted sample previews and explicitly authorized sync for supported sources. Google billing sync remains terminal-only, and API keys stay in environment or the opted-in macOS Keychain. Live provider-catalog discovery remains planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
 The published Homebrew version remains separate from the development version.
 
 ## Try two example projects — no scripts or downloads required
@@ -208,4 +207,3 @@ AISeeU is not an inference gateway, does not automatically change application co
 does not treat missing evidence as zero, and does not claim verified savings or final
 invoice totals. Customer credentials remain local and prompts/responses are not retained
 by the native evidence contracts. See [LICENSE](LICENSE).
-

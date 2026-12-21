@@ -29,10 +29,13 @@ dependencies = [
  "aiseeu-mcp",
  "aiseeu-otlp",
  "aiseeu-report",
+ "axum",
+ "getrandom",
  "native-tls",
  "serde_json",
  "sha2",
  "time",
+ "tokio",
  "ureq",
 ]
 

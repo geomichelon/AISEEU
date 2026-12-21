@@ -69,3 +69,34 @@ form submission. It does not store selections or draft data in browser storage,
 start a local daemon, execute commands, or manage secrets. Draft export is an
 explicit user click. Workflow instructions remain usable without JavaScript.
 Private file permissions are retained. Test on a real browser before release.
+
+
+
+## Opt-in live workspace
+
+Run `aiseeu dashboard --live` from the initialized project and open the private
+URL printed in the terminal. Keep the terminal open; Ctrl+C stops the service.
+The random session token is in the URL fragment and is removed by the page,
+retained only in memory. Reopen the terminal URL after refreshing or opening a
+new browser tab. Do not share it. The existing `aiseeu dashboard` remains offline.
+
+- **Connectors**: choose a source, save only non-secret remote scope settings
+  (no overwrite), then check local credential availability. This is not a
+  network connection test. Use the environment or opted-in macOS Keychain;
+  restart the service if environment variables change.
+- **Sync**: explicit confirmation for one provider at a time. Requests may incur
+  provider charges. Google billing sync remains terminal-only in this slice;
+  synthetic examples cannot sync at all.
+- **Add connector**: load a Rust template or import a manifest, edit fields or
+  advanced JSON, validate, optionally preview a redacted sample, and explicitly
+  install. Installation does not contact the provider. Existing manifests
+  cannot be overwritten. The CLI and MCP use the same Rust contract.
+- **AI Models**: page through observed source groups. Available model catalogs
+  and code-detected model IDs remain future evidence classes.
+
+Security boundary: an ephemeral IPv4 loopback port, exact Host and POST Origin,
+random 256-bit session credential, custom request header, no CORS and no browser
+credential storage, no third-party resources, CSP and no-store responses,
+bounded request body, typed allowlisted operations, a single in-flight action
+and scope revalidation per request. The process inherits local credentials.
+This is an experimental local tool, not a remote service or a security audit.

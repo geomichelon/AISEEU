@@ -21,7 +21,7 @@ fn file(root: &Path, id: &str) -> Result<PathBuf, String> {
 fn digest(v: &Value) -> String {
     format!("{:x}", Sha256::digest(v.to_string()))
 }
-fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+pub(super) fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
     let v = load_json(&file(root, id)?)?;
     if v.as_object().is_none_or(|o| o.len() != 5)
         || v["schema"] != "aiseeu.connector-registration.v1"

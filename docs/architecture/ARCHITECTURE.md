@@ -916,3 +916,21 @@ shell strings or arbitrary transformations from an agent or manifest. The
 Community registry will use reviewed, versioned declarative manifests.
 
 See [the developer guide](../development/CONNECTOR_HUB.md).
+
+
+
+#### Opt-in live workspace adapter (alpha.4 increment)
+
+`aiseeu dashboard --live` introduces a separate local presentation adapter
+over existing connector use cases. The CLI retains the static private snapshot
+by default. The live adapter binds an ephemeral 127.0.0.1 listener; exact Host,
+Origin, random session capability and typed JSON requests gate operations.
+No API key values are accepted by its native settings contracts. Credentials
+remain in the process environment or explicitly enabled OS Keychain lookup.
+The API serializes operations, rechecks the pinned workspace, and calls Rust
+functions directly; it never dispatches shell commands. Provider sync requires
+explicit approval; Google query execution remains terminal-only. Validation
+does not imply connectivity. Manifest import and installation remain bounded,
+no-overwrite operations using the shared contract. No provider catalog is
+inferred from usage. Independent browser, security and live provider tests
+remain release gates. The existing OTLP receiver is not repurposed for writes.

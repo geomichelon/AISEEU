@@ -38,6 +38,8 @@ jobs:
         run: python3 tests/smoke_otlp.py
       - name: Golden Go correlation, reports and MCP smoke test
         run: python3 tests/smoke_code.py
+      - name: Live dashboard loopback acceptance
+        run: python3 tests/smoke_dashboard_live.py
       - name: Existing-project onboarding smoke
         run: python3 tests/smoke_onboarding.py
       - name: Marked multilingual source-cost smoke
@@ -69,5 +71,3 @@ jobs:
       - name: Formatting
         if: always()
         run: cargo fmt --all -- --check
-
-

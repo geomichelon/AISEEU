@@ -36,10 +36,17 @@ First development slice (requires CI and review; not a published release):
 - [ ] Existing CLI/MCP validation and redacted sample preview; explicit installation and sync; read-only paginated model registry tool.
 - [ ] Community browser and MCP acceptance on a real existing project.
 
+Live workspace development slice (CI and real browser/provider acceptance required):
+
+- [ ] Opt-in loopback server, random session capability, Host/Origin checks, bounded typed requests and single-operation lock.
+- [ ] Native non-secret settings forms, explicit local credential preflight and approved per-connector sync (Google billing remains terminal-only).
+- [ ] Custom manifest import, visual fields, structural validation, sanitized sample preview and explicit local installation.
+- [ ] Existing evidence/model registry and paging in the same workspace.
+
 Next increment:
 
-- [ ] Local authenticated UI control plane with explicit per-action confirmation, OS credential storage, no browser secret persistence, and narrowly scoped native connection forms.
-- [ ] Import/edit manifests in the UI, offline schema/contract test results, connection test and sync progress.
+- [ ] Native OS-managed credential enrollment and connector disable/re-enable lifecycle; independent review of the loopback security design.
+- [ ] Full browser end-to-end acceptance, live scoped provider tests, improved progress/cancellation and direct Google query cost approval.
 - [ ] Provider catalog availability and committed-code detected model IDs as distinct evidence classes, never inferred from usage.
 - [ ] Community connector registry with versioned manifests, licensing, security review and explicit installation; multi-project Pro and Okovia Cloud remain future products.
 
@@ -258,5 +265,3 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
-
-
