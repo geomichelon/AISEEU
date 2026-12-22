@@ -55,6 +55,8 @@ Discovery and local access increment (candidate; verify CI and independent revie
 - [x] Bounded committed-code literal model references with file/line evidence
   and coverage, displayed separately from observed groups
   ([CI](https://github.com/geomichelon/AISEEU/actions/runs/50926169995)).
+- [ ] Large committed-tree model discovery: expanded bounded scan and production-first
+  ordering; verify synthetic regression in CI and real-project acceptance.
 - [ ] Local project member credential mode: owner-issued, expiring random bearer
   credentials, hashed persistence, role changes, rotation/revocation, distinct
   owner/admin permissions, scope binding and private operation audit. Candidate

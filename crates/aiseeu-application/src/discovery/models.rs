@@ -2,9 +2,10 @@
 //! Bounded literal-reference hints, not language parsing, usage or a provider catalog.
 //! Only reviewed known identifiers are returned; arbitrary strings never leave this scanner.
 
-pub const MAX_FILES: usize = 64;
+// Bound scanning to at most 16 MiB of source across large committed trees.
+pub const MAX_FILES: usize = 256;
 pub const MAX_FILE_BYTES: usize = 64 * 1024;
-pub const MAX_REFERENCES: usize = 128;
+pub const MAX_REFERENCES: usize = 512;
 const MAX_PER_FILE: usize = 32;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -166,6 +167,24 @@ pub fn excluded(path: &str) -> bool {
     })
 }
 
+/// Prefer likely production model/gateway paths, followed by other source.
+pub fn path_priority(path: &str) -> (bool, bool) {
+    let lower = path.to_ascii_lowercase();
+    let stem = lower
+        .rsplit_once('.')
+        .map_or(lower.as_str(), |(stem, _)| stem);
+    let test = lower
+        .split('/')
+        .any(|part| matches!(part, "test" | "tests" | "__tests__" | "fixtures" | "testdata"))
+        || ["_test", ".test", ".spec", "tests"]
+            .iter()
+            .any(|&suffix| stem.ends_with(suffix));
+    let likely = ["model", "gateway", "llm", "provider", "generat"]
+        .iter()
+        .any(|word| lower.contains(word));
+    (test, !likely)
+}
+
 fn key(value: &str) -> bool {
     // Normalize common casing without interpreting arbitrary variable names or values.
     let normalized = value.to_ascii_lowercase().replace('_', "");
@@ -320,6 +339,28 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prioritizes_production_in_large_trees() {
+        let mut paths: Vec<String> = (0..200)
+            .map(|i| format!("a/tests/model_{i:03}.go"))
+            .chain((0..150).map(|i| format!("z/providers/adapter_{i:03}.go")))
+            .chain((0..100).map(|i| format!("b/src/module_{i:03}.go")))
+            .collect();
+        paths.sort_by(|a, b| path_priority(a).cmp(&path_priority(b)).then(a.cmp(b)));
+        assert_eq!(
+            paths
+                .iter()
+                .take(MAX_FILES)
+                .filter(|p| p.starts_with("z/"))
+                .count(),
+            150
+        );
+        assert_eq!(path_priority("backend/model_test.go"), (true, false));
+        assert_eq!(path_priority("web/model.spec.ts"), (true, false));
+        assert_eq!(path_priority("backend/model.go"), (false, false));
+        assert_eq!(path_priority("backend/main.go"), (false, true));
+    }
 
     #[test]
     fn detects_only_known_literal_references() {

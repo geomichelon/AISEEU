@@ -168,14 +168,8 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             .any(|needle| lower.contains(*needle));
         (!priority, *path)
     });
-    // Prefer likely model gateway/configuration source paths, preserving stable ordering.
-    model_files.sort_by_key(|(path, _)| {
-        let lower = path.to_ascii_lowercase();
-        let priority = ["model", "gateway", "llm", "provider", "generat"]
-            .iter()
-            .any(|word| lower.contains(*word));
-        (!priority, *path)
-    });
+    // Prefer production model/gateway paths, preserving stable ordering.
+    model_files.sort_by_key(|(path, _)| (models::path_priority(path), *path));
     let mut model_references = Vec::new();
     let mut model_attempts = 0;
     let mut model_failures = 0;
