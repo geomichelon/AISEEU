@@ -1,4 +1,4 @@
-# AISeeU v0.1.0-alpha.1 — development candidate
+# AISeeU — alpha development candidate
 
 **Not a public release or a production-ready package.** These unsigned CI
 archives are for evaluation with synthetic data. Do not route production events
