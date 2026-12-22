@@ -380,11 +380,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
             if language == "go" {
                 model_map = model_map.word(word);
             }
-            state = if key(word) {
-                State::Key
-            } else {
-                State::None
-            };
+            state = if key(word) { State::Key } else { State::None };
             continue;
         }
         if language == "go" {
