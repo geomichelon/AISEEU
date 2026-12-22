@@ -5,6 +5,7 @@ pub mod lexical_instrumentation;
 pub mod memory;
 pub mod sqlite;
 pub mod structural_instrumentation;
+pub mod team;
 
 use aiseeu_application::IngestError;
 use aiseeu_domain::{RuntimeEvidence, valid_identifier};

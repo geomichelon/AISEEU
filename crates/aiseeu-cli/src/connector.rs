@@ -325,6 +325,100 @@ fn add(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Non-secret settings accepted by the local dashboard. All values still pass native validation.
+pub(super) fn dashboard_schema(source: &str) -> Option<Value> {
+    let fields = match source {
+        "replicate" => json!([[
+            "prediction_ids",
+            "Approved prediction IDs (comma-separated, 1–10)",
+            "csv",
+            ""
+        ]]),
+        "anthropic" => json!([
+            ["workspace", "Authorized workspace ID", "text", ""],
+            ["days", "Closed UTC days", "number", "7"]
+        ]),
+        "openai" => json!([
+            ["remote_project", "Authorized project ID", "text", ""],
+            ["days", "Closed UTC days", "number", "7"]
+        ]),
+        "datadog" => json!([
+            ["region", "Datadog region", "text", "us"],
+            ["environment", "Authorized environment", "text", "staging"]
+        ]),
+        "langsmith" => json!([
+            ["region", "Region (us/eu)", "text", "us"],
+            ["workspace", "Workspace UUID", "text", ""],
+            ["remote_project", "Tracing project UUID", "text", ""]
+        ]),
+        "langfuse" => json!([
+            ["region", "Region (eu/us/jp/hipaa)", "text", "eu"],
+            ["remote_project", "Project ID", "text", ""],
+            ["environment", "Authorized environment", "text", "default"]
+        ]),
+        "google" => json!([
+            ["query_project", "Query job project", "text", ""],
+            ["cloud_project", "Billed project", "text", ""],
+            [
+                "view",
+                "Approved billing view (project.dataset.view)",
+                "text",
+                ""
+            ],
+            ["location", "Dataset location", "text", "US"],
+            ["service", "Billing service ID", "text", ""],
+            [
+                "maximum_bytes_billed",
+                "Maximum query bytes billed",
+                "number",
+                "100000000"
+            ]
+        ]),
+        _ => return None,
+    };
+    Some(fields)
+}
+
+pub(super) fn dashboard_configure(
+    root: &Path,
+    scope: &Scope,
+    source: &str,
+    settings: &Value,
+) -> Result<(), String> {
+    let schema = dashboard_schema(source).ok_or("unsupported connector")?;
+    let fields = schema.as_array().ok_or("invalid schema")?;
+    let settings = settings.as_object().ok_or("settings must be an object")?;
+    if fields.len() != settings.len() {
+        return Err("unexpected settings fields".into());
+    }
+    let mut cfg = json!({"schema":"aiseeu-connector-v1","project":scope.project,"revision":scope.revision,"source":source});
+    for descriptor in fields {
+        let key = descriptor[0].as_str().ok_or("invalid schema key")?;
+        let value = settings.get(key).ok_or("missing setting")?;
+        match descriptor[2].as_str() {
+            Some("number") if value.as_u64().is_some() => {}
+            Some("text") if value.as_str().is_some_and(|v| v.len() <= 512) => {}
+            Some("csv")
+                if value.as_array().is_some_and(|a| {
+                    a.len() <= 10 && a.iter().all(|v| v.as_str().is_some_and(|s| s.len() <= 128))
+                }) => {}
+            _ => return Err("invalid setting type or size".into()),
+        }
+        cfg[key] = value.clone();
+    }
+    validate_config(&cfg, source, scope)?;
+    super::onboarding::write_new(&config_path(root, source)?, &cfg.to_string())
+}
+
+pub(super) fn dashboard_preflight(root: &Path, scope: &Scope, source: &str) -> Result<(), String> {
+    if aiseeu_report::connector_contract::valid_id(source) {
+        return super::connector_builder::preflight(root, scope, source);
+    }
+    config(root, scope, source)?;
+    headers(source)?;
+    Ok(())
+}
+
 pub(super) fn request(
     host: &str,
     path: &str,
@@ -628,7 +722,7 @@ fn google_report(rows: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
-fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
+pub(super) fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Result<(), String> {
     if aiseeu_report::connector_contract::valid_id(source) {
         return super::connector_builder::sync(root, scope, source);
     }

@@ -26,6 +26,10 @@ jobs:
         run: |
           bash -n scripts/notarize_macos.sh
           python3 tests/test_notarization_evidence.py
+      - name: Offline dashboard interaction contract
+        run: node tests/dashboard_interaction.cjs
+      - name: Live dashboard role and discovery UI contract
+        run: node tests/dashboard_live_interaction.cjs
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test
@@ -36,6 +40,10 @@ jobs:
         run: python3 tests/smoke_otlp.py
       - name: Golden Go correlation, reports and MCP smoke test
         run: python3 tests/smoke_code.py
+      - name: Live dashboard loopback acceptance
+        run: python3 tests/smoke_dashboard_live.py
+      - name: Local project team credential and audit acceptance
+        run: python3 tests/smoke_team.py
       - name: Existing-project onboarding smoke
         run: python3 tests/smoke_onboarding.py
       - name: Marked multilingual source-cost smoke
@@ -67,4 +75,3 @@ jobs:
       - name: Formatting
         if: always()
         run: cargo fmt --all -- --check
-

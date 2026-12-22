@@ -119,6 +119,7 @@ fn project_tools() -> Value {
     };
     list.extend([
         tool("get_project_overview", "Discover source IDs, snapshot state, evidence coverage and limitations.", empty()),
+        tool("get_model_registry", "Page saved observed model groups across sources without merging overlapping evidence.", schema(json!({"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":50}}), &[])),
         tool("get_connector_hub", "Read saved connector state and suggested CLI commands; no secret or network access.", empty()),
         tool("get_source_health", "Read saved source status; not a live connectivity check.", empty()),
         tool("get_source_metrics", "Page all observed metrics for one source, without combining sources.", page()),
@@ -153,6 +154,26 @@ fn call_project(
     use aiseeu_report::connector_contract as contract;
     let result = match name {
         "get_connector_hub" if obj.is_empty() => overview.connector_hub(),
+        "get_model_registry" => {
+            if obj
+                .keys()
+                .any(|k| !["offset", "limit"].contains(&k.as_str()))
+            {
+                return Err("unexpected arguments");
+            }
+            let bounded = |key: &str, default: u64, min: u64, max: u64| match obj.get(key) {
+                None => Ok(default as usize),
+                Some(v) => v
+                    .as_u64()
+                    .filter(|n| (min..=max).contains(n))
+                    .map(|n| n as usize)
+                    .ok_or("invalid pagination"),
+            };
+            overview.model_registry_page(
+                bounded("offset", 0, 0, 100000)?,
+                bounded("limit", 20, 1, 50)?,
+            )
+        }
         "get_connector_schema" | "discover_connector" if obj.is_empty() => {
             let mut info = contract::schema_info();
             if name == "discover_connector" {

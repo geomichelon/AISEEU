@@ -13,14 +13,14 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-application"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-domain",
 ]
 
 [[package]]
 name = "aiseeu-cli"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -29,20 +29,23 @@ dependencies = [
  "aiseeu-mcp",
  "aiseeu-otlp",
  "aiseeu-report",
+ "axum",
+ "getrandom",
  "native-tls",
  "serde_json",
  "sha2",
  "time",
+ "tokio",
  "ureq",
 ]
 
 [[package]]
 name = "aiseeu-domain"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 
 [[package]]
 name = "aiseeu-go"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -52,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-infrastructure"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -68,7 +71,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-mcp"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-report",
  "serde_json",
@@ -76,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-otlp"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -90,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-report"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",

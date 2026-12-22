@@ -1,0 +1,38 @@
+<section id="builder">
+<h2>Add connector</h2>
+<p>Build a local draft for an existing HTTPS API. No provider is contacted. Never enter a credential value; use an environment variable name only.</p>
+<details open><summary>Custom connector</summary>
+<div class="form-grid">
+<label>Driver<select id="driver"><option value="https-json-map">Map external JSON (GET)</option><option value="https-json">Canonical AISeeU snapshot (GET)</option></select></label>
+<label>Connector ID<input id="connector-id" maxlength="48" placeholder="custom-runpod"></label>
+<label>HTTPS endpoint<input id="endpoint" maxlength="512"></label>
+<label>Credential variable (optional)<input id="credential-name" maxlength="96" placeholder="AISEEU_CUSTOM_RUNPOD_TOKEN"></label>
+<label>Window (hours)<input id="hours" type="number" min="1" max="24"></label>
+</div>
+<div id="mapped-fields">
+<h3>Remote scope and mapping</h3>
+<p>Use the API documentation and redacted sample. These template pointers are examples; they will not work for every API.</p>
+<div class="form-grid" id="mapping"></div>
+<h3>Query parameters</h3>
+<div class="form-grid">
+<label>Remote scope parameter<input id="query-scope" maxlength="48"></label>
+<label>Start time parameter (ms)<input id="query-start_ms" maxlength="48"></label>
+<label>End time parameter (ms)<input id="query-end_ms" maxlength="48"></label>
+<label>Cursor pointer (optional)<input id="cursor" maxlength="256"></label>
+<label>Cursor query parameter<input id="cursor-param" maxlength="48"></label>
+<label>Page limit<input id="max-pages" type="number" min="1" max="5"></label>
+</div>
+</div>
+<button type="button" id="preview-draft">Preview draft</button>
+<button type="button" id="download-draft" disabled>Export manifest</button>
+<p role="status" id="builder-status"></p>
+<label>Manifest preview<textarea id="manifest-preview" rows="12" readonly></textarea></label>
+<pre id="builder-plan"></pre>
+</details>
+<details><summary>Build with Claude Code or Codex</summary>
+<p>Ask your registered AISeeU MCP to use generate_connector_template, validate_connector and preview_connector_mapping with redacted sample data. No installation or network access is performed by MCP. Copy the reviewed draft to a local file, then use connector install with explicit approval.</p>
+</details>
+<details><summary>Import an existing connector</summary>
+<p>Review its manifest and run <code>aiseeu connector validate FILE</code>, then <code>aiseeu connector install FILE</code> for a dry run. Use <code>--apply</code> only after review. Rerun the dashboard to see the installed connector.</p>
+</details>
+</section>

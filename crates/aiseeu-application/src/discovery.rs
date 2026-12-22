@@ -5,6 +5,8 @@ use crate::code::{Link, resolve};
 use aiseeu_domain::CodeScan;
 use std::collections::BTreeSet;
 
+pub mod models;
+
 pub const MAX_MANIFESTS: usize = 32;
 pub const MAX_GO_FILES: usize = 16;
 
@@ -85,6 +87,8 @@ const REGISTRY: &[(&str, &str, &[&str])] = &[
         "replicate",
         &["github.com/replicate/replicate-go", "replicate"],
     ),
+    ("observability", "langsmith", &["langsmith"]),
+    ("framework", "litellm", &["litellm"]),
 ];
 
 pub fn dependency_hints<'a>(

@@ -888,3 +888,142 @@ Technical references (living docs; pin tested versions during discovery):
 ### Universal Connector Engine (alpha.3 development)
 
 The pure `aiseeu-report::universal` component validates declarative pointer mappings and projects bounded response pages into scoped snapshot v2 aggregates. The CLI exclusively owns authorized HTTPS GET transport, registration and persistence; MCP exposes in-memory synthetic preview and read-only hub status. Snapshot v1 remains supported. Explicit remote scope and closed window checks, duplicate ID rejection, opaque cursor limits, integer units and unknown-on-missing aggregation prevent unsupported attribution. Raw pages and IDs are discarded; no arbitrary execution or automatic installation. See [Universal Connector Engine](../development/UNIVERSAL_CONNECTOR.md) for exact limits, security assumptions and commands.
+
+
+
+### Alpha.4 visual Community workflow
+
+The Connector Hub and AI Model Registry are two presentation views over the
+existing application/use-case and validated source evidence contracts, not a
+gateway. The first slice preserves the private static HTML dashboard: no
+listener, no remote assets, no network access, executable JavaScript pinned by
+a CSP hash, escaped evidence, no browser-stored credentials. UI selection
+prepares a terminal command plan and never claims a live connection.
+
+The form builds drafts from the Rust manifest templates and exports a local
+file. Rust CLI validation, offline sample transformation, explicit install,
+and authorized sync remain the authoritative operations. The existing MCP
+builder remains read-only; the new paged model registry reads source groups
+without combining overlapping windows or treating opaque pricing IDs as models.
+Available, detected and observed models are distinct concepts. Only observed
+named groups are populated in this slice.
+
+A future local control plane must authenticate loopback requests, prevent
+cross-origin and CSRF/DNS rebinding attacks, use OS-managed credentials without
+persisting them in the browser, bind to one approved workspace, and execute only
+typed, allowlisted use cases with explicit user approval. Never execute
+shell strings or arbitrary transformations from an agent or manifest. The
+Community registry will use reviewed, versioned declarative manifests.
+
+See [the developer guide](../development/CONNECTOR_HUB.md).
+
+
+
+#### Opt-in live workspace adapter (alpha.4 increment)
+
+`aiseeu dashboard --live` introduces a separate local presentation adapter
+over existing connector use cases. The CLI retains the static private snapshot
+by default. The live adapter binds an ephemeral 127.0.0.1 listener; exact Host,
+Origin, random session capability and typed JSON requests gate operations.
+No API key values are accepted by its native settings contracts. Credentials
+remain in the process environment or explicitly enabled OS Keychain lookup.
+The API serializes operations, rechecks the pinned workspace, and calls Rust
+functions directly; it never dispatches shell commands. Provider sync requires
+explicit approval; Google query execution remains terminal-only. Validation
+does not imply connectivity. Manifest import and installation remain bounded,
+no-overwrite operations using the shared contract. No provider catalog is
+inferred from usage. Independent browser, security and live provider tests
+remain release gates. The existing OTLP receiver is not repurposed for writes.
+
+#### Automatic connector discovery and local capability policy
+
+The live adapter invokes existing committed-tree discovery via an allowlisted
+read-only operation, independent of saved evidence. The response contains
+bounded manifest hints, coverage and explicit source mappings, not code
+snippets, secret values or observed model usage. Workspace/revision checks
+apply before and after discovery. Detection is separate from setup approval,
+credential preflight, live sync and saved evidence. The UI never activates
+sources automatically; model availability remains a separate evidence class.
+
+The static model scanner is a pure bounded application component
+(`aiseeu-application::discovery::models`), invoked by the committed-tree
+CLI adapter. It accepts only known literal model identifiers adjacent to
+recognized assignment keys and emits a provider hint, approved model ID,
+source location and language. It never exposes arbitrary literal strings,
+executes source, reads runtime environment or contacts a provider. The adapter
+applies independent file, blob, reference and coverage limits; it excludes
+generated/vendor paths and preserves the pinned revision. This evidence is
+lexical and incomplete, not type or data-flow resolution.
+
+The additive `model_discovery` contract in discovery output is versioned
+independently. The live UI renders the static references and observed model
+groups in separate searchable sections. Neither list implies live catalog
+availability. The existing MCP observed-model registry keeps its original
+semantics and is not silently populated using static evidence.
+
+A local server session has an immutable server-selected role bound to its
+random capability token. The policy is deny-by-default at the HTTP dispatch
+boundary: Owner/Admin have the current approval-gated management operations;
+Developer can read evidence and draft, validate and preview manifests without
+installing, accessing credentials or syncing; Viewer can only read evidence,
+models and discovery. Unknown operations and attempted privilege escalation
+are rejected. UI affordances mirror the server policy but are not its security
+boundary. Existing scope, Host/Origin, approval and offline-example checks
+still apply regardless of role.
+
+Local process-selected roles are a testing/delegation boundary only, not
+authenticated team identities. A principal with OS authority over the
+workspace/process can simply launch another role or use the standalone CLI/MCP.
+Separate local processes have separate locks; this is not a shared multi-user
+database transaction boundary.
+
+The team authorization milestone requires an authenticated principal,
+project membership and role assignment, resource/action-scoped authorization
+with denial by default, revocation, minimized secrets, audit without sensitive
+payloads and policy checks at every shared CLI/MCP/API boundary. Store project
+membership separately from connector configuration and telemetry; derive
+permissions from trusted identity rather than request fields. Test cross-project
+isolation, role changes, revocation, concurrent operations and audit integrity
+before exposing team functionality remotely. Do not claim multi-user support
+from session-local role selection.
+
+
+#### Local project member authorization and audit (alpha.4)
+
+The optional team mode extends the existing opt-in live adapter, preserving
+the same ephemeral loopback listener, Host/Origin/session-header checks,
+body limits, approval requirements and project/revision validation.
+An ephemeral process-owner capability is the administrative bootstrap and
+recovery mechanism. Owner issues random 256-bit bearer credentials associated
+with explicit member IDs and roles; only SHA-256 digests, never plaintext
+credentials, are persisted. A token has a 24-hour expiry, and rotation
+replaces the digest; revocation removes it and disables the member. The
+server resolves the member and current role from trusted storage on each
+request, before operation dispatch. Client body fields cannot elevate it.
+
+A dedicated project-scoped SQLite adapter in `aiseeu-infrastructure::team`
+stores membership and audit independently of telemetry. A private kernel
+lock prevents concurrent team servers in the same workspace. Strict schema,
+project metadata, checked file permissions and bounded rows protect local
+configuration; no new dependencies beyond the existing SQLite and crypto
+components are introduced. The server denies ordinary live mode after this
+database exists; the host OS remains the trust boundary. Role updates and
+revocation are serialized with other operations by the local request gate.
+
+Owner alone changes membership. Admin can view member/audit metadata and
+perform approved connector management; Developer can draft and preview
+without provider access; Viewer is read-only. Audit starts are durable before
+dispatch and terminal events correlate by sequence; denied authenticated
+actions are tracked. Logs contain only allowlisted actions, actor/member
+identifiers, role, member target, revision, timestamp and outcome. No raw
+token, payload, provider data or error strings. Audit writes fail closed
+before operations when unavailable or at capacity, and a failed terminal
+audit is reported as an ambiguous outcome rather than silently succeeding.
+
+The mode provides individual local credentials and role enforcement across
+the live HTTP adapter, not remote or externally verified human identity.
+Standalone CLI/MCP and the trusted OS owner remain outside this security
+boundary; no claim of tamper-evident audit, OS isolation, SSO or distributed
+RBAC is made. Future shared-service authorization must authenticate external
+principals and enforce the same project/resource/action policy across all
+shared execution surfaces and provide secure audit retention/export.

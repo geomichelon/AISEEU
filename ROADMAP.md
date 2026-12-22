@@ -26,6 +26,61 @@ See [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md) for th
 
 All are Community targets; progress requires review and CI, with live authorization and end-user acceptance tracked separately. Keep the existing alpha.2 package immutable.
 
+## Alpha.4 — visual Community workflow
+
+First development slice (requires CI and review; not a published release):
+
+- [ ] Searchable connector list with category, saved state, credential variable name and selection-based terminal plan.
+- [ ] Searchable AI Model Registry built from named observed evidence; preserve source, window, group dimensions, missing metrics and cost semantics.
+- [ ] Add Connector form using the Rust manifest templates; map JSON pointers, scope, bounded pagination, status and optional multimodal counters; preview and export a draft.
+- [ ] Existing CLI/MCP validation and redacted sample preview; explicit installation and sync; read-only paginated model registry tool.
+- [ ] Community browser and MCP acceptance on a real existing project.
+
+Live workspace development slice (CI and real browser/provider acceptance required):
+
+- [ ] Opt-in loopback server, random session capability, Host/Origin checks, bounded typed requests and single-operation lock.
+- [ ] Native non-secret settings forms, explicit local credential preflight and approved per-connector sync (Google billing remains terminal-only).
+- [ ] Custom manifest import, visual fields, structural validation, sanitized sample preview and explicit local installation.
+- [ ] Existing evidence/model registry and paging in the same workspace.
+
+Discovery and local access increment (candidate; verify CI and independent review):
+
+- [x] Automatic committed-manifest scan on live Hub entry and explicit rescan;
+  display dependency evidence, source mapping and coverage independently of saved state.
+- [x] Explicit review path from detected source to configuration; no automatic
+  activation, provider request, credentials read or model-usage claim.
+- [x] Four local capability roles: owner/admin (approved management), developer
+  (draft/validate/preview), viewer (read-only); deny disallowed HTTP operations
+  before dispatch; validate cross-session and role-escalation rejection.
+- [x] Bounded committed-code literal model references with file/line evidence
+  and coverage, displayed separately from observed groups
+  ([CI](https://github.com/geomichelon/AISEEU/actions/runs/50926169995)).
+- [ ] Large committed-tree model discovery: expanded bounded scan and production-first
+  ordering and explicit Go string-to-string model alias mappings; verify synthetic
+  regression in CI and real-project acceptance.
+- [ ] Local project member credential mode: owner-issued, expiring random bearer
+  credentials, hashed persistence, role changes, rotation/revocation, distinct
+  owner/admin permissions, scope binding and private operation audit. Candidate
+  requires CI, threat review and real local acceptance.
+- [ ] Shared multi-user service authorization: authenticated external principals,
+  membership, invitation and revocation across devices, project-scoped policy,
+  least privilege, tamper-resistant audit and consistent enforcement across every
+  shared CLI/MCP/API front door. Local project credentials are not verified
+  human identities or OS-level isolation.
+- [ ] Provider availability/catalog, custom or dynamically resolved model IDs,
+  and correlation of code references to observed telemetry (not inferred).
+
+The connector discovery and local capability increment passed
+[foundation CI](https://github.com/geomichelon/AISEEU/actions/runs/50923293605)
+at commit `bd57b7f`; independent review, live provider and release gates remain.
+
+Next increment:
+
+- [ ] Native OS-managed credential enrollment and connector disable/re-enable lifecycle; independent review of the loopback security design.
+- [ ] Full browser end-to-end acceptance, live scoped provider tests, improved progress/cancellation and direct Google query cost approval.
+- [ ] Provider catalog availability and committed-code detected model IDs as distinct evidence classes, never inferred from usage.
+- [ ] Community connector registry with versioned manifests, licensing, security review and explicit installation; multi-project Pro and Okovia Cloud remain future products.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project
@@ -241,4 +296,3 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
-

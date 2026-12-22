@@ -42,6 +42,78 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Alpha.4 development — Connector Hub and AI Model Registry
+
+The development branch introduces an interactive, **offline local dashboard**:
+run `aiseeu dashboard` in an initialized project, search connectors and
+observed model groups, and select sources to prepare a terminal connection plan.
+The new **Add connector** form creates and exports a declarative manifest from
+the same Rust templates used by the CLI and MCP. No browser credentials,
+automatic network requests or hidden shell execution.
+
+The current development slice exports a draft; use the existing Rust
+`aiseeu connector validate FILE`, `aiseeu connector preview FILE SAMPLE`,
+and explicit `aiseeu connector install FILE --apply` to validate and install.
+Claude Code and Codex can assist through the existing Connector Builder tools and
+the new paginated `get_model_registry` MCP tool. The registry lists **observed**
+named models with original source/window and metric meanings; no global model
+availability catalog or cross-source cost totals are inferred.
+
+The opt-in live workspace (`aiseeu dashboard --live`) now supports native non-secret settings, local credential checks, custom manifest validation/installation, redacted sample previews and explicitly authorized sync for supported sources. Google billing sync remains terminal-only, and API keys stay in environment or the opted-in macOS Keychain. Live provider-catalog discovery remains planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
+The published Homebrew version remains separate from the development version.
+
+The live workspace automatically scans committed dependency manifests and shows
+**Detected integrations** and suggested connector setup alongside actual saved
+connector state. The scan never activates a source or infers credentials, usage,
+or available model IDs. It can be partial; eligible manifests and failures are
+shown separately. Gemini detection does not imply a Google Cloud billing connector.
+
+The AI Model Registry now separates **Detected in committed code** from
+**Observed in telemetry**. The static scanner recognizes reviewed model-ID
+literals in simple model assignments across Go, Python, JavaScript/TypeScript,
+Rust, Java, Swift and C#, and explicit Go string-to-string model alias maps.
+Alias keys and unknown values are never emitted. It returns model, provider hint, file, line, language
+and committed revision, with explicit coverage limits (up to 256 files of 64 KiB\n each and 512 references overall; likely production model paths first). It never resolves
+environment variables, emits arbitrary strings, claims availability or counts
+static references as requests. View the same evidence using
+`aiseeu discover --format json` (field `model_discovery`).
+
+Local dashboard sessions can be restricted at launch:
+
+```sh
+aiseeu dashboard --live --role viewer
+aiseeu dashboard --live --role developer
+```
+
+The four supported local roles are owner (default), admin, developer and viewer.
+Server-side permissions deny disallowed API operations even if a browser is
+modified. These are **local session capabilities, not individual user accounts or
+full team RBAC**: the process owner can start another process with another role.
+Authenticated team membership, project-level identity, revocation and audit are
+separate milestones for remote/shared execution. Do not expose the loopback server remotely.
+
+### Local project members (alpha.4 development)
+
+```sh
+aiseeu dashboard --live --team
+```
+
+The machine owner receives a private owner link and can issue, rotate or revoke
+individual project-member credentials from the Team panel, and change each
+member's role. Admin can list members and inspect the operation audit; only
+Owner can change membership. Member credentials expire after 24 hours and
+are persisted only as SHA-256 digests of random 256-bit tokens in the private
+`.aiseeu/team.sqlite`. Each request resolves current membership and role.
+The audit records actor, role, action, outcome, revision and membership target
+without request payloads or tokens. Membership, revocation and audit survive
+process restart; the owner session is ephemeral.
+
+This is a local project credential mechanism, not remote team hosting,
+password login, verified human identity or SSO. The OS owner remains trusted
+and can use the standalone CLI/MCP or recover the local workspace. The live
+team listener stays on loopback, and only one team server may hold the workspace
+lock. A team-enabled workspace requires the team dashboard mode.
+
 ## Try two example projects — no scripts or downloads required
 
 Install AISeeU once. In Terminal, from a folder outside existing Git projects:

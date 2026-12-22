@@ -161,8 +161,8 @@ fn escape(s: &str) -> String {
 
 fn render_html(scope: &Scope, note: &str, sections: &[Section], finding: &str) -> String {
     let mut html = String::from(
-        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>AISeeU — Project overview</title><style>
-:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101827;color:#e6edf8}body{max-width:1240px;margin:0 auto;padding:28px}h1{font-size:34px;margin:0}h2{font-size:21px;margin:0 0 8px}p{line-height:1.55;color:#bac9dc}section{background:#172438;border:1px solid #31435d;border-radius:14px;padding:20px;margin:18px 0}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:11px;border-bottom:1px solid #31435d;white-space:nowrap}th{color:#8adfc5}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font:inherit}.muted{font-size:13px;color:#a6b8d0}code{overflow-wrap:anywhere}
+        r#"<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-LKCN7/oowRSRKA5+BVhB2/kWBTW8CuUM6cAk82AdWPc='; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>AISeeU — Project overview</title><style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101827;color:#e6edf8}body{max-width:1240px;margin:0 auto;padding:28px}h1{font-size:34px;margin:0}h2{font-size:21px;margin:0 0 8px}p{line-height:1.55;color:#bac9dc}section{background:#172438;border:1px solid #31435d;border-radius:14px;padding:20px;margin:18px 0}.table{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:11px;border-bottom:1px solid #31435d;white-space:nowrap}th{color:#8adfc5}nav{display:flex;gap:20px;margin-top:20px}a{color:#8adfc5}input,select,textarea,button{font:inherit;color:inherit;background:#101827;border:1px solid #526882;border-radius:6px;padding:8px}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}label{display:flex;gap:5px;flex-direction:column;font-size:13px;color:#bac9dc}input[type=checkbox]{width:18px;height:18px}input[type=search]{width:min(100%,360px)}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}details{margin:12px 0}summary{cursor:pointer;color:#8adfc5}textarea{width:100%;box-sizing:border-box}td:last-child{white-space:normal;min-width:150px;max-width:420px}tr[hidden],[hidden]{display:none!important}@media(max-width:600px){body{padding:12px}section{padding:12px}nav{flex-wrap:wrap}}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;font:inherit}.muted{font-size:13px;color:#a6b8d0}code{overflow-wrap:anywhere}
 </style></head><body><header><p class="muted">AISeeU Community · Local snapshot</p>"#,
     );
     let _ = write!(
@@ -172,17 +172,34 @@ fn render_html(scope: &Scope, note: &str, sections: &[Section], finding: &str) -
         escape(&scope.revision),
         escape(note)
     );
+    html.push_str(r##"<nav aria-label="Workspace"><a href="#connectors">Connectors</a><a href="#models">AI Models</a><a href="#builder">Add connector</a></nav>"##);
     for section in sections {
         let _ = write!(
             html,
-            "<section><h2>{}</h2><p>{}</p>",
+            "<section{}><h2>{}</h2><p>{}</p>",
+            match section.title.as_str() {
+                "Connector Hub" => " id=\"connectors\"",
+                "AI Model Registry" => " id=\"models\"",
+                _ => "",
+            },
             escape(&section.title),
             escape(&section.detail)
         );
+        let hub = section.title == "Connector Hub";
+        let models = section.title == "AI Model Registry";
+        if hub {
+            html.push_str(r##"<p><a href="#builder">+ Add connector</a></p><label>Search connectors<input type="search" id="connectors-search" placeholder="Provider, category or state"></label>"##);
+        }
+        if models {
+            html.push_str(r#"<label>Search observed models<input type="search" id="models-search" placeholder="Model, source or metric"></label><p class="muted">Availability catalogs and code-detected model IDs are not yet collected.</p>"#);
+        }
         if !section.rows.is_empty() {
             html.push_str("<div class=\"table\"><table><thead><tr>");
             for label in &section.headers {
                 let _ = write!(html, "<th scope=\"col\">{}</th>", escape(label));
+            }
+            if hub {
+                html.push_str("<th scope=\"col\">Select for plan</th>");
             }
             html.push_str("</tr></thead><tbody>");
             for row in &section.rows {
@@ -190,18 +207,53 @@ fn render_html(scope: &Scope, note: &str, sections: &[Section], finding: &str) -
                 for cell in row {
                     let _ = write!(html, "<td>{}</td>", escape(cell));
                 }
+                if hub {
+                    let command = row.last().map(String::as_str).unwrap_or("");
+                    if !command.is_empty() {
+                        let _ = write!(
+                            html,
+                            "<td><input type=\"checkbox\" aria-label=\"Select {}\" data-command=\"{}\"></td>",
+                            escape(&row[0]),
+                            escape(command)
+                        );
+                    } else {
+                        html.push_str("<td>—</td>");
+                    }
+                }
                 html.push_str("</tr>");
             }
             html.push_str("</tbody></table></div>");
         }
+        if models && section.rows.is_empty() {
+            html.push_str("<p>No named model evidence yet. Sync a configured source and regenerate the dashboard.</p>");
+        }
+        if hub {
+            html.push_str("<h3>Connection plan</h3><p>Selection prepares commands only; it does not connect, activate or disable sources. Review and run commands in your project terminal.</p><pre id=\"connection-plan\"></pre>");
+        }
         html.push_str("</section>");
     }
+    render_builder(&mut html);
     let _ = write!(
         html,
-        "<section><h2>Code evidence and recommendations</h2><pre>{}</pre></section><p class=\"muted\">Rerun aiseeu sync and aiseeu dashboard to create a fresh local snapshot. No network requests from this page.</p></body></html>",
-        escape(finding)
+        "<section><h2>Code evidence and recommendations</h2><pre>{}</pre></section><p class=\"muted\">Rerun aiseeu sync and aiseeu dashboard to create a fresh local snapshot. No network requests from this page.</p><script>{}</script></body></html>",
+        escape(finding),
+        include_str!("dashboard.js")
     );
     html
+}
+
+fn render_builder(html: &mut String) {
+    html.push_str(include_str!("dashboard_builder.html"));
+    for driver in ["https-json-map", "https-json"] {
+        let draft = aiseeu_report::connector_contract::template("custom-example", driver)
+            .expect("built-in connector template");
+        let _ = write!(
+            html,
+            "<textarea hidden id=\"template-{}\">{}</textarea>",
+            driver,
+            escape(&draft.to_string())
+        );
+    }
 }
 
 pub(super) fn collect(root: &Path, scope: &Scope) -> Overview {
@@ -355,9 +407,18 @@ pub(super) fn run(
         .into_iter()
         .flatten()
         .map(|item| {
-            ["id", "state", "rows", "credential", "next"]
+            ["name", "category", "state", "rows", "credential", "next"]
                 .iter()
                 .map(|key| {
+                    if *key == "state" {
+                        return match item["state"].as_str() {
+                            Some("saved_snapshot") => "Saved evidence",
+                            Some("empty_snapshot") => "Configured / empty",
+                            Some("unavailable") => "Unavailable / no valid snapshot",
+                            _ => "Not configured / invalid",
+                        }
+                        .into();
+                    }
                     item[*key]
                         .as_str()
                         .map(str::to_owned)
@@ -366,14 +427,16 @@ pub(super) fn run(
                 .collect()
         })
         .collect();
+    let registry = overview.model_registry();
     let note = overview.note;
     let mut sections: Vec<_> = overview.sources.into_iter().map(|s| s.section).collect();
     sections.insert(0, Section {
         title: "Connector Hub".into(),
-        detail: "Saved connection state only. Run the suggested commands manually in your terminal. To add a custom source: aiseeu connector template custom-NAME https-json-map".into(),
-        headers: vec!["Connector","State","Rows","Credential name","Next command"],
+        detail: "Saved state only; not a live connectivity check. Select connectors for a terminal plan or add a custom manifest.".into(),
+        headers: vec!["Connector", "Category", "Saved state", "Rows", "Credential name", "Next command"],
         rows: hub_rows,
     });
+    sections.insert(1, registry);
     let finding = report.map_or_else(|| "Finding unavailable: configure a reviewed callsite, catalog and local telemetry. Run aiseeu doctor. No savings claim.".into(), |r| r.markdown());
     if dashboard {
         let html = render_html(scope, &note, &sections, &finding);
@@ -436,7 +499,9 @@ mod tests {
             rows: vec![vec!["<script>alert(1)</script>".into()]],
         }];
         let html = render_html(&scope, "note", &sections, "<script>bad</script>");
-        assert!(!html.contains("<script>"));
+        assert!(!html.contains("<script>alert(1)</script>"));
+        assert!(!html.contains("<script>bad</script>"));
+        assert!(html.contains("connect-src 'none'"));
         assert!(!html.contains("<img"));
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("default-src 'none'"));
