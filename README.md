@@ -71,7 +71,8 @@ shown separately. Gemini detection does not imply a Google Cloud billing connect
 The AI Model Registry now separates **Detected in committed code** from
 **Observed in telemetry**. The static scanner recognizes reviewed model-ID
 literals in simple model assignments across Go, Python, JavaScript/TypeScript,
-Rust, Java, Swift and C#. It returns model, provider hint, file, line, language
+Rust, Java, Swift and C#, and explicit Go string-to-string model alias maps.
+Alias keys and unknown values are never emitted. It returns model, provider hint, file, line, language
 and committed revision, with explicit coverage limits (up to 256 files of 64 KiB\n each and 512 references overall; likely production model paths first). It never resolves
 environment variables, emits arbitrary strings, claims availability or counts
 static references as requests. View the same evidence using

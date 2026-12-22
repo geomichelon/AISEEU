@@ -217,7 +217,7 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             "partial": since.is_some() || model_skipped > 0 || model_failures > 0
                 || model_attempts < model_files.len() || model_truncated
         },
-        "limitations": "Recognized literal references only, not runtime usage or provider availability. Unknown values, dynamic resolution, unsupported syntax and excluded files are not inferred."
+        "limitations": "Recognized literal references and explicit Go model alias maps only, not runtime usage or provider availability. Unknown values, dynamic resolution, unsupported syntax and excluded files are not inferred."
     });
     let manifest_count = manifests.len();
     let go_count = go_files.len();

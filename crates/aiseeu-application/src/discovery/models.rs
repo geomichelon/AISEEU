@@ -173,12 +173,14 @@ pub fn path_priority(path: &str) -> (bool, bool) {
     let stem = lower
         .rsplit_once('.')
         .map_or(lower.as_str(), |(stem, _)| stem);
-    let test = lower
-        .split('/')
-        .any(|part| matches!(part, "test" | "tests" | "__tests__" | "fixtures" | "testdata"))
-        || ["_test", ".test", ".spec", "tests"]
-            .iter()
-            .any(|&suffix| stem.ends_with(suffix));
+    let test = lower.split('/').any(|part| {
+        matches!(
+            part,
+            "test" | "tests" | "__tests__" | "fixtures" | "testdata"
+        )
+    }) || ["_test", ".test", ".spec", "tests"]
+        .iter()
+        .any(|&suffix| stem.ends_with(suffix));
     let likely = ["model", "gateway", "llm", "provider", "generat"]
         .iter()
         .any(|word| lower.contains(word));
@@ -211,14 +213,64 @@ enum State {
     Assignment,
 }
 
-/// Recognize simple key = "known-id" or key: "known-id" pairs on committed
-/// source. Skip comments and multiline/escaped/template strings; do not
+// Recognize the explicit Go model-map header token by token, rather than
+// searching arbitrary strings. Other languages and map shapes remain unsupported.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ModelMap {
+    None,
+    Name,
+    Equal,
+    Map,
+    Bracket,
+    KeyType,
+    CloseBracket,
+    ValueType,
+    Active,
+}
+
+impl ModelMap {
+    fn word(self, word: &str) -> Self {
+        match (self, word) {
+            (Self::Equal, "map") => Self::Map,
+            (Self::Bracket, "string") => Self::KeyType,
+            (Self::CloseBracket, "string") => Self::ValueType,
+            (Self::Active, _) => Self::Active,
+            _ => {
+                if matches!(
+                    word.to_ascii_lowercase().replace('_', "").as_str(),
+                    "models" | "defaultmodels" | "modelaliases" | "modelids" | "modelmap"
+                ) {
+                    Self::Name
+                } else {
+                    Self::None
+                }
+            }
+        }
+    }
+
+    fn punct(self, c: u8) -> Self {
+        match (self, c) {
+            (Self::Name, b'=') => Self::Equal,
+            (Self::Map, b'[') => Self::Bracket,
+            (Self::KeyType, b']') => Self::CloseBracket,
+            (Self::ValueType, b'{') => Self::Active,
+            (Self::Active, b'{' | b'}') => Self::None,
+            (Self::Active, _) => Self::Active,
+            _ => Self::None,
+        }
+    }
+}
+
+/// Recognize simple key = "known-id" or key: "known-id" pairs and explicit
+/// Go model alias maps on committed source. Skip comments and multiline/escaped
+/// or template strings; do not
 /// evaluate code, follow aliases, read environment values or return unknowns.
 pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
     let bytes = text.as_bytes();
     let mut i = 0;
     let mut line = 1_u32;
     let mut state = State::None;
+    let mut model_map = ModelMap::None;
     let mut refs = Vec::new();
     let mut truncated = false;
     while i < bytes.len() {
@@ -303,7 +355,16 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
                     truncated = true;
                 }
             }
-            state = if value.is_some_and(key) {
+            // Only literal keys inside explicit string-to-string model maps may
+            // act as model aliases; their text is never returned.
+            if model_map != ModelMap::Active {
+                model_map = ModelMap::None;
+            }
+            state = if value.is_some_and(key)
+                || (value.is_some()
+                    && model_map == ModelMap::Active
+                    && !matches!(state, State::Assignment))
+            {
                 State::Key
             } else {
                 State::None
@@ -315,12 +376,19 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
             while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
                 i += 1;
             }
-            state = if key(&text[start..i]) {
+            let word = &text[start..i];
+            if language == "go" {
+                model_map = model_map.word(word);
+            }
+            state = if key(word) {
                 State::Key
             } else {
                 State::None
             };
             continue;
+        }
+        if language == "go" {
+            model_map = model_map.punct(c);
         }
         state = if matches!(state, State::Key) && (c == b':' || (c == b'=' && next != Some(b'='))) {
             State::Assignment
@@ -386,6 +454,27 @@ const json = {"model_id": "black-forest-labs/flux-dev"};
                 ("replicate", "black-forest-labs/flux-dev", 8),
             ]
         );
+    }
+
+    #[test]
+    fn recognizes_explicit_go_model_alias_maps_only() {
+        let source = r#"
+// DefaultModels = map[string]string{"fake": "o3"}
+var unrelated = map[string]string{"alias": "gpt-4o"}
+var DefaultModels = map[string]string{
+    "custom-alias": "gemini-3-pro-image-preview",
+    "another-alias": "gpt-4o-mini",
+    "private-alias": "sk-private-secret",
+    "dynamic": modelFromEnv,
+}
+var unrelatedAgain = map[string]string{"alias": "o3"}
+"#;
+        let (refs, _) = scan(source, "go");
+        assert_eq!(
+            refs.iter().map(|r| r.model).collect::<Vec<_>>(),
+            ["gemini-3-pro-image-preview", "gpt-4o-mini"]
+        );
+        assert!(scan(source, "typescript").0.is_empty());
     }
 
     #[test]
