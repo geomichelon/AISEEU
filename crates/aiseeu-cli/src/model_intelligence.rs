@@ -233,13 +233,19 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
     if let Some(provider) = live_provider {
         let live = fetch(&workspace, provider)?;
         result["live_catalog"] = live.metadata();
-        let rows = result["models"].as_array_mut().ok_or("missing model rows")?;
+        let rows = result["models"]
+            .as_array_mut()
+            .ok_or("missing model rows")?;
         for row in rows {
-            let provider = row["provider_hint"].as_str().ok_or("missing provider hint")?;
+            let provider = row["provider_hint"]
+                .as_str()
+                .ok_or("missing provider hint")?;
             let model = row["model"].as_str().ok_or("missing model ID")?;
             row["catalog_status"] = json!(live.status(provider, model));
         }
-        result["limitations"] = json!("Exact case-sensitive identity only; matches do not prove execution or causation. Missing matches do not prove non-use or unavailability. Provider listing uses the current credential, not a verified account binding to past telemetry. No cross-source cost or latency aggregation.");
+        result["limitations"] = json!(
+            "Exact case-sensitive identity only; matches do not prove execution or causation. Missing matches do not prove non-use or unavailability. Provider listing uses the current credential, not a verified account binding to past telemetry. No cross-source cost or latency aggregation."
+        );
     }
     println!("{result}");
     Ok(())

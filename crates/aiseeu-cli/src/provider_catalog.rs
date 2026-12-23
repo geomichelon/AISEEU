@@ -245,7 +245,10 @@ where
             Provider::Replicate => "results",
             _ => "data",
         };
-        for row in page[field].as_array().ok_or("invalid provider model list")? {
+        for row in page[field]
+            .as_array()
+            .ok_or("invalid provider model list")?
+        {
             if !models.insert(model_id(provider, row)?) {
                 return Err("duplicate provider model identity; retry listing".into());
             }
@@ -308,7 +311,10 @@ mod tests {
         let listed = collect(Provider::OpenAi, |_, query, _| {
             calls += 1;
             if calls == 1 {
-                Ok((json!({"data":[{"id":"a"}],"has_more":true,"last_id":"a"}), 10))
+                Ok((
+                    json!({"data":[{"id":"a"}],"has_more":true,"last_id":"a"}),
+                    10,
+                ))
             } else {
                 assert_eq!(query[1], ("after", String::from("a")));
                 Ok((json!({"data":[{"id":"b"}],"has_more":false}), 10))
@@ -323,23 +329,38 @@ mod tests {
     fn google_and_anthropic_use_provider_specific_cursor_and_identity() {
         let mut calls = 0;
         let google = collect(Provider::Google, |url, query, _| {
-            assert_eq!(url, "https://generativelanguage.googleapis.com/v1beta/models");
+            assert_eq!(
+                url,
+                "https://generativelanguage.googleapis.com/v1beta/models"
+            );
             calls += 1;
             if calls == 1 {
-                Ok((json!({"models":[{"name":"models/gemini-2.5-flash"}],"nextPageToken":"token"}), 10))
+                Ok((
+                    json!({"models":[{"name":"models/gemini-2.5-flash"}],"nextPageToken":"token"}),
+                    10,
+                ))
             } else {
                 assert_eq!(query[1], ("pageToken", String::from("token")));
                 Ok((json!({"models":[{"name":"models/gemini-2.5-pro"}]}), 10))
             }
         })
         .unwrap();
-        assert_eq!(google.status("google", "gemini-2.5-flash"), "listed_by_provider");
-        assert_eq!(google.status("google", "models/gemini-2.5-flash"), "not_listed_in_provider_response");
+        assert_eq!(
+            google.status("google", "gemini-2.5-flash"),
+            "listed_by_provider"
+        );
+        assert_eq!(
+            google.status("google", "models/gemini-2.5-flash"),
+            "not_listed_in_provider_response"
+        );
         let mut calls = 0;
         let claude = collect(Provider::Anthropic, |_, query, _| {
             calls += 1;
             if calls == 1 {
-                Ok((json!({"data":[{"id":"claude-a"}],"has_more":true,"last_id":"claude-a"}), 10))
+                Ok((
+                    json!({"data":[{"id":"claude-a"}],"has_more":true,"last_id":"claude-a"}),
+                    10,
+                ))
             } else {
                 assert_eq!(query[1], ("after_id", String::from("claude-a")));
                 Ok((json!({"data":[{"id":"claude-b"}],"has_more":false}), 10))
@@ -362,7 +383,10 @@ mod tests {
             }
         })
         .unwrap();
-        assert_eq!(catalog.status("replicate", "owner/model"), "listed_by_provider");
+        assert_eq!(
+            catalog.status("replicate", "owner/model"),
+            "listed_by_provider"
+        );
         assert_eq!(catalog.metadata()["visibility"], "public_models_only");
         for url in [
             "https://evil.invalid/v1/models?cursor=a",
@@ -384,16 +408,46 @@ mod tests {
         assert_eq!(page, MAX_PAGES);
         assert!(!catalog.complete);
         assert!(collect(Provider::Anthropic, |_, _, _| Ok((json!({"data":[]}), 1))).is_err());
-        assert!(collect(Provider::Google, |_, _, _| Ok((json!({"models":[],"nextPageToken":"repeat"}), 1))).is_err());
-        assert!(collect(Provider::OpenAi, |_, _, _| Ok((json!({"data":[{"id":"invalid secret"}]}), 1))).is_err());
-        assert!(collect(Provider::OpenAi, |_, _, _| Ok((json!({"data":[]}), MAX_BYTES + 1))).is_err());
+        assert!(
+            collect(Provider::Google, |_, _, _| Ok((
+                json!({"models":[],"nextPageToken":"repeat"}),
+                1
+            )))
+            .is_err()
+        );
+        assert!(
+            collect(Provider::OpenAi, |_, _, _| Ok((
+                json!({"data":[{"id":"invalid secret"}]}),
+                1
+            )))
+            .is_err()
+        );
+        assert!(
+            collect(Provider::OpenAi, |_, _, _| Ok((
+                json!({"data":[]}),
+                MAX_BYTES + 1
+            )))
+            .is_err()
+        );
     }
 
     #[test]
     fn credentials_use_provider_headers_not_query_parameters() {
-        assert_eq!(Provider::Google.headers("fake".into()), vec![("x-goog-api-key", "fake".into())]);
-        assert_eq!(Provider::Anthropic.headers("fake".into())[0], ("x-api-key", "fake".into()));
-        assert_eq!(Provider::OpenAi.headers("fake".into()), vec![("Authorization", "Bearer fake".into())]);
-        assert_eq!(Provider::Replicate.headers("fake".into()), vec![("Authorization", "Bearer fake".into())]);
+        assert_eq!(
+            Provider::Google.headers("fake".into()),
+            vec![("x-goog-api-key", "fake".into())]
+        );
+        assert_eq!(
+            Provider::Anthropic.headers("fake".into())[0],
+            ("x-api-key", "fake".into())
+        );
+        assert_eq!(
+            Provider::OpenAi.headers("fake".into()),
+            vec![("Authorization", "Bearer fake".into())]
+        );
+        assert_eq!(
+            Provider::Replicate.headers("fake".into()),
+            vec![("Authorization", "Bearer fake".into())]
+        );
     }
 }
