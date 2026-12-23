@@ -32,6 +32,20 @@ def main():
         workspace = root / ".aiseeu"
         before = (workspace / "config.toml").read_bytes()
         before_files = {p.name for p in workspace.iterdir()}
+        # No credentials are read and no provider requests can occur in these cases.
+        assert "usage:" in run("models", "catalog", "openai", ok=False).stderr
+        assert "usage:" in run("models", "correlate", "--provider", "google", ok=False).stderr
+        assert "choose openai" in run("models", "catalog", "unknown", "--yes", ok=False).stderr
+        marker = workspace / "offline-example"
+        marker.touch()
+        try:
+            for provider in ("openai", "anthropic", "google", "replicate"):
+                blocked = run("models", "catalog", provider, "--yes", ok=False)
+                assert "disabled in offline examples" in blocked.stderr
+                blocked = run("models", "correlate", "--provider", provider, "--yes", ok=False)
+                assert "disabled in offline examples" in blocked.stderr
+        finally:
+            marker.unlink()
         empty = json.loads(run("models", "correlate").stdout)
         assert empty["scope"] == {"project": "pilot", "revision": revision}
         assert empty["models"][0]["model"] == "gpt-4o"

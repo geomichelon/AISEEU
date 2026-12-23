@@ -64,6 +64,12 @@ matches between committed references and saved activity groups. Optional
 `--catalog FILE` accepts a bounded user-supplied snapshot. Neither a match nor
 catalog membership proves callsite execution, current availability or cost attribution.
 See [the model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
+The development CLI also supports explicit credential-visible listing from
+OpenAI, Anthropic and the Gemini Developer API, plus Replicate's public catalog:
+`aiseeu models catalog PROVIDER --yes`. Use
+`aiseeu models correlate --provider PROVIDER --yes` to compare listed models
+with committed references in memory. It does not make inference requests and
+never treats listing as proof of entitlement or earlier usage.
 This increment is not yet distributed through Homebrew.
 
 ### Alpha.4 development — Connector Hub and AI Model Registry

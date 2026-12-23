@@ -60,10 +60,63 @@ catalog values are not emitted. The supplied timestamp is not authenticated.
 Catalog status is `listed_in_snapshot`, `not_listed_in_snapshot`, or
 `not_supplied`; no negative availability inference is allowed.
 
+## Explicit native provider listing (development)
+
+From an initialized, revision-pinned non-example project:
+
+```sh
+aiseeu models catalog openai --yes
+aiseeu models catalog anthropic --yes
+aiseeu models catalog google --yes
+aiseeu models catalog replicate --yes
+aiseeu models correlate --provider google --yes
+```
+
+Use an existing local credential (environment or explicitly opted-in Keychain).
+The provider argument maps to a fixed HTTPS endpoint and header:
+
+| Provider | Environment variable | Scope of returned list |
+| --- | --- | --- |
+| OpenAI | OPENAI_API_KEY | Credential-visible model list |
+| Anthropic | ANTHROPIC_API_KEY | Credential-visible model list |
+| Google Gemini Developer API | GEMINI_API_KEY | Credential-visible model list; not Vertex AI |
+| Replicate | REPLICATE_API_TOKEN | Public models only; not private models or entitlement |
+
+The command makes only GET requests after explicit `--yes`; no inference,
+automatic sync, provider login, or secret persistence. Offline examples reject
+live listing before reading credentials. TLS uses the established native
+transport with redirects disabled and per-request timeout. No raw response,
+descriptions, URLs, keys or cursor values are returned. Provider errors are
+redacted and no automatic retries are performed. Eight pages, 4096 IDs and
+8 MiB of response bodies bound retrieval; page-cap exhaustion is explicitly
+partial, malformed or repeated pagination and oversize responses fail closed.
+Replicate continuation is restricted to the fixed models endpoint and cursor
+query; a large public catalog may therefore be partial.
+
+`models catalog` returns a local JSON document with schema
+`aiseeu.live-model-catalog.v1`, workspace scope, capture time, provider,
+visibility, page count, completeness and sorted model IDs. IDs may be private;
+review before sharing. It is not the offline import schema. No file is written.
+`models correlate --provider PROVIDER --yes` uses that response in memory and
+emits only matching or nonmatching already-vetted code references, per-provider
+status and listing metadata. Other providers are marked `provider_not_queried`.
+Google's documented `models/` resource prefix is removed; Replicate owner/name
+is preserved. There is no fuzzy matching or alias guessing.
+
+A returned model is listed, not guaranteed callable or entitled; missing models
+do not imply unavailability even when pagination completes. The local workspace
+scope is not a verified link between the current key's account and past runtime
+telemetry. No freshness claim beyond the local capture timestamp.
+
+Provider contracts: [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/list),
+[Anthropic](https://platform.claude.com/docs/en/api/models/list),
+[Gemini](https://aistudio.google.com/api-reference/models/list-models),
+[Replicate](https://replicate.com/docs/reference/http#models.list).
+
 ## Next acceptance stages
 
-- Native provider model-list adapters with explicit read-only auth, account
-  context, pagination, rate-limit handling, sanitized identifiers and freshness.
+- Live provider authorization/response compatibility, explicit account/workspace
+  binding where supported, Retry-After handling, and independent security review.
 - Explicit reviewed dynamic/custom model mappings and runtime callsite identity.
 - Dashboard and MCP integration, staging acceptance with a real project, and
   independent security review before a release or Homebrew update.

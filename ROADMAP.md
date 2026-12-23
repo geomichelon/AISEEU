@@ -91,8 +91,11 @@ The development increment is independent of the published experimental alpha.4 f
   synthetic tests and CI. Identity is not execution, causation or callsite cost.
 - [ ] Bounded, opt-in reviewed local provider catalog snapshot with explicit scope and
   capture timestamp. Membership is not live availability or entitlement.
-- [ ] Native read-only provider model enumeration with reviewed credential scopes,
-  pagination, rate limits, account-specific provenance and freshness.
+- [ ] Native read-only listing candidate: OpenAI, Anthropic, Gemini Developer API
+  and Replicate public catalog, explicit opt-in, bounded pagination and response
+  projection; mock contract and offline CLI acceptance required.
+- [ ] Real provider acceptance, verified account context where supported, retry
+  policy/rate-limit handling and independent security review (not proven by mocks).
 - [ ] Dynamic or custom identifiers with explicit reviewed mapping; no arbitrary
   committed-string export or alias guessing.
 - [ ] Callsite-level correlation via validated runtime attributes and revision identity,

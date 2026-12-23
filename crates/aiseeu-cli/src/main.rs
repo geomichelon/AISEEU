@@ -41,6 +41,7 @@ mod openai_native;
 mod overview;
 mod phoenix_quality;
 mod promptfoo;
+mod provider_catalog;
 mod replicate_billing;
 mod replicate_native;
 mod source_adapters;
@@ -56,7 +57,7 @@ analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PA
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--since COMMIT] [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
-Model intelligence: models correlate [--catalog FILE] (read-only JSON; exact identity only)\n\
+Model intelligence: models correlate [--catalog FILE|--provider PROVIDER --yes]; models catalog PROVIDER --yes (read-only JSON)\n\
 Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--syntax lexical|tree-sitter] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\

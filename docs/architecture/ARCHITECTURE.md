@@ -35,9 +35,13 @@ The output retains each committed reference and per-source matched group counts;
 establish which reference executed, attribute costs to lines, or establish actual availability.
 
 A bounded local catalog contract with explicit project/revision/capture time is an isolated
-evidence input, not a pricing catalog or a live provider response. Native model-list requests,
-dynamic resolution, verified callsite attribution, UI/MCP exposure and provider acceptance
-are future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
+evidence input, not a pricing catalog or a live provider response. The native listing candidate adds explicitly authorized fixed-endpoint GETs,
+credential-header separation, bounded pagination, an in-memory provider listing
+and exact correlation with vetted references. Public Replicate listings are separate
+from credential-visible lists. No provider response is persisted, and scope does
+not prove account identity, entitlement or invocation capability. Dynamic resolution,
+verified callsite attribution, UI/MCP exposure and real provider acceptance remain
+future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
 
 ### Implementation checkpoint (development branch)
 

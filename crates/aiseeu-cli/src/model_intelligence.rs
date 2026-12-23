@@ -196,12 +196,30 @@ fn correlate(
 }
 
 pub(super) fn run(args: &[String]) -> Result<(), String> {
-    let catalog_path = match args {
-        [action] if action == "correlate" => None,
+    use super::provider_catalog::{Provider, fetch};
+    let (catalog_path, live_provider) = match args {
+        [action] if action == "correlate" => (None, None),
         [action, flag, path] if action == "correlate" && flag == "--catalog" => {
-            Some(Path::new(path))
+            (Some(Path::new(path)), None)
         }
-        _ => return Err("usage: models correlate [--catalog FILE]".into()),
+        [action, flag, provider, yes]
+            if action == "correlate" && flag == "--provider" && yes == "--yes" =>
+        {
+            (None, Some(Provider::parse(provider)?))
+        }
+        [action, provider, yes] if action == "catalog" && yes == "--yes" => {
+            let provider = Provider::parse(provider)?;
+            let (workspace, scope) = super::onboarding::connector_workspace()?;
+            let catalog = fetch(&workspace, provider)?;
+            println!("{}", catalog.report(&scope));
+            return Ok(());
+        }
+        _ => {
+            return Err(
+                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes]; models catalog PROVIDER --yes"
+                    .into(),
+            );
+        }
     };
     let (workspace, scope) = super::onboarding::connector_workspace()?;
     let root = workspace.parent().ok_or("workspace root unavailable")?;
@@ -211,7 +229,18 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         .transpose()?;
     let overview = super::overview::collect(&workspace, &scope);
     let hints = discovery.connector_hints();
-    let result = correlate(&hints["model_discovery"], &overview, catalog.as_ref())?;
+    let mut result = correlate(&hints["model_discovery"], &overview, catalog.as_ref())?;
+    if let Some(provider) = live_provider {
+        let live = fetch(&workspace, provider)?;
+        result["live_catalog"] = live.metadata();
+        let rows = result["models"].as_array_mut().ok_or("missing model rows")?;
+        for row in rows {
+            let provider = row["provider_hint"].as_str().ok_or("missing provider hint")?;
+            let model = row["model"].as_str().ok_or("missing model ID")?;
+            row["catalog_status"] = json!(live.status(provider, model));
+        }
+        result["limitations"] = json!("Exact case-sensitive identity only; matches do not prove execution or causation. Missing matches do not prove non-use or unavailability. Provider listing uses the current credential, not a verified account binding to past telemetry. No cross-source cost or latency aggregation.");
+    }
     println!("{result}");
     Ok(())
 }
