@@ -46,6 +46,8 @@ jobs:
         run: python3 tests/smoke_team.py
       - name: Existing-project onboarding smoke
         run: python3 tests/smoke_onboarding.py
+      - name: Model intelligence and offline catalog smoke
+        run: python3 tests/smoke_model_intelligence.py
       - name: Marked multilingual source-cost smoke
         run: python3 tests/smoke_source_cost.py
       - name: External telemetry import smoke
