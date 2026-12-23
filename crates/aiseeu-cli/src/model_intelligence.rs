@@ -46,9 +46,9 @@ fn parse_catalog(value: &Value, scope: &Scope) -> Result<Catalog, String> {
             )
             || model.is_empty()
             || model.len() > 128
-            || !model.bytes().all(|b| {
-                b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b':')
-            })
+            || !model
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/' | b':'))
             || !models.insert((provider.to_owned(), model.to_owned()))
         {
             return Err(invalid());
@@ -71,7 +71,8 @@ fn load_catalog(path: &Path, scope: &Scope) -> Result<Catalog, String> {
     if bytes.len() as u64 > MAX_CATALOG_BYTES {
         return Err("provider model catalog too large".into());
     }
-    let value = serde_json::from_slice(&bytes).map_err(|_| "invalid provider model catalog JSON")?;
+    let value =
+        serde_json::from_slice(&bytes).map_err(|_| "invalid provider model catalog JSON")?;
     parse_catalog(&value, scope)
 }
 
@@ -138,10 +139,10 @@ fn correlate(
                 };
                 if matches!(provider, "" | "unknown" | "—")
                     || matches!(model.as_str(), "" | "unknown" | "—")
-                    || !row
+                    || row
                         .get(activity_col)
                         .and_then(|v| v.parse::<u64>().ok())
-                        .is_some_and(|n| n > 0)
+                        .is_none_or(|n| n == 0)
                 {
                     continue;
                 }
@@ -197,7 +198,9 @@ fn correlate(
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     let catalog_path = match args {
         [action] if action == "correlate" => None,
-        [action, flag, path] if action == "correlate" && flag == "--catalog" => Some(Path::new(path)),
+        [action, flag, path] if action == "correlate" && flag == "--catalog" => {
+            Some(Path::new(path))
+        }
         _ => return Err("usage: models correlate [--catalog FILE]".into()),
     };
     let (workspace, scope) = super::onboarding::connector_workspace()?;
