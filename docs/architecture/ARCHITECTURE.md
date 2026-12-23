@@ -24,6 +24,25 @@ The Community edition exposes a declarative connector contract under Apache-2.0.
 
 See [Community Connector Builder guide](../development/CONNECTOR_BUILDER.md).
 
+### Alpha.5 model intelligence — proposed development increment
+
+The CLI composes committed discovery with the existing revision-scoped read-only overview
+and an optional user-supplied catalog. The join uses exact case-sensitive provider and model
+identity; it does not guess aliases or promote a generic connector's name to provider identity.
+Validated native usage rows and local/Datadog activity rows with an explicit provider can
+match a static hint. Aggregate billing and unsupported observability sources remain separate.
+The output retains each committed reference and per-source matched group counts; it cannot
+establish which reference executed, attribute costs to lines, or establish actual availability.
+
+A bounded local catalog contract with explicit project/revision/capture time is an isolated
+evidence input, not a pricing catalog or a live provider response. The native listing candidate adds explicitly authorized fixed-endpoint GETs,
+credential-header separation, bounded pagination, an in-memory provider listing
+and exact correlation with vetted references. Public Replicate listings are separate
+from credential-visible lists. No provider response is persisted, and scope does
+not prove account identity, entitlement or invocation capability. Dynamic resolution,
+verified callsite attribution, UI/MCP exposure and real provider acceptance remain
+future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
+
 ### Implementation checkpoint (development branch)
 
 The eight-crate Rust workspace now implements a bounded local OTLP receiver, optional SQLite v2, configurable token/image price estimates, and a narrow revision-checked Go syntax adapter (`aiseeu-go`) with a local `analyze retry-cost` use case. A synthetic golden case connects an explicitly annotated source candidate, a timeout-linked retry and a known estimated cost subtotal. This is a development checkpoint, not the v0.1 release gate: real Archmazing validation, live Codex/Claude Code interoperability, semantic source coverage and baseline/candidate verification remain pending. The local report and MCP adapters share a scoped immutable startup snapshot; see [Reports and MCP](../development/REPORTS_MCP.md). See [Go scanner contract](../development/GO_SCANNER.md), [pricing contract](../development/PRICING.md), [receiver contract](../development/OTLP_RECEIVER.md) and the roadmap.

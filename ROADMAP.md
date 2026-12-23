@@ -81,6 +81,28 @@ Next increment:
 - [ ] Provider catalog availability and committed-code detected model IDs as distinct evidence classes, never inferred from usage.
 - [ ] Community connector registry with versioned manifests, licensing, security review and explicit installation; multi-project Pro and Okovia Cloud remain future products.
 
+## Alpha.5 — Intelligent Discovery & Correlation (development)
+
+First candidate: [Model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
+The development increment is independent of the published experimental alpha.4 formula.
+
+- [ ] Exact case-sensitive provider/model joins of committed literal references and
+  validated activity groups, preserving source boundaries and revision scope; require
+  synthetic tests and CI. Identity is not execution, causation or callsite cost.
+- [ ] Bounded, opt-in reviewed local provider catalog snapshot with explicit scope and
+  capture timestamp. Membership is not live availability or entitlement.
+- [ ] Native read-only listing candidate: OpenAI, Anthropic, Gemini Developer API
+  and Replicate public catalog, explicit opt-in, bounded pagination and response
+  projection; mock contract and offline CLI acceptance required.
+- [ ] Real provider acceptance, verified account context where supported, retry
+  policy/rate-limit handling and independent security review (not proven by mocks).
+- [ ] Dynamic or custom identifiers with explicit reviewed mapping; no arbitrary
+  committed-string export or alias guessing.
+- [ ] Callsite-level correlation via validated runtime attributes and revision identity,
+  then multi-language instrumentation, evidence-backed recommendations and verification.
+- [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security
+  review, and signed/attested release candidate.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project

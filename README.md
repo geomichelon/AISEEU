@@ -42,6 +42,36 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Experimental alpha.4 source formula
+
+The separate keg-only experimental source-build formula is available from the tap.
+It compiles locally with developer tools; it is not a signed/notarized prebuilt artifact.
+
+```sh
+brew update
+brew install --formula geomichelon/tap/aiseeu-alpha
+export PATH="$(brew --prefix geomichelon/tap/aiseeu-alpha)/bin:$PATH"
+aiseeu --version
+```
+
+The alpha.2 Cask remains unchanged. Confirm the executable version before use.
+
+### Alpha.5 development — Model intelligence
+
+In a revision-pinned initialized project, the development command
+`aiseeu models correlate` returns JSON evidence for exact provider/model identity
+matches between committed references and saved activity groups. Optional
+`--catalog FILE` accepts a bounded user-supplied snapshot. Neither a match nor
+catalog membership proves callsite execution, current availability or cost attribution.
+See [the model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
+The development CLI also supports explicit credential-visible listing from
+OpenAI, Anthropic and the Gemini Developer API, plus Replicate's public catalog:
+`aiseeu models catalog PROVIDER --yes`. Use
+`aiseeu models correlate --provider PROVIDER --yes` to compare listed models
+with committed references in memory. It does not make inference requests and
+never treats listing as proof of entitlement or earlier usage.
+This increment is not yet distributed through Homebrew.
+
 ### Alpha.4 development — Connector Hub and AI Model Registry
 
 The development branch introduces an interactive, **offline local dashboard**:
