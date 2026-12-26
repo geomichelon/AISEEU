@@ -83,6 +83,10 @@ The candidate `aiseeu report recommendations` uses the same read-only input
 and returns deterministic, evidence-linked review candidates for retries,
 failures, latency tails and model-cost benchmarks, not automatic fixes or
 verified savings. Small samples and missing evidence remain visible.
+The read-only `aiseeu report validate-recommendation` candidate binds a reviewed
+recommendation to a matched owner-reviewed benchmark projection, compares
+quality, errors, retries, latency and estimated cost, and refuses to treat
+incomplete or nonfresh evidence as a validated improvement.
 See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
 This increment is not yet distributed through Homebrew.
 

@@ -85,3 +85,66 @@ model substitutions, provider requests or code/config changes are produced.
 Benchmark quality, latency and cost under comparable inputs and owner-approved
 guardrails before accepting a recommendation. MCP/dashboard exposure and real
 staging validation are separate steps.
+
+## Recommendation validation (alpha.5 development)
+
+Save the original review JSON, then prepare an owner-reviewed paired benchmark
+projection. The owner must confirm comparable inputs, scoring criteria,
+workload/environment and cost-estimation basis (including all attempts), and
+must review that both configurations refer to the intended callsite. No
+provider requests or benchmark execution are performed by AISeeU.
+
+```sh
+aiseeu report validate-recommendation --review review.json --file benchmark.json \
+  --project pilot --baseline-revision "$REV" --candidate-revision "$NEW_REV" \
+  --callsite generate --rule inspect_confirmed_retries --confirm-equivalent-workload
+```
+
+Schema `aiseeu.recommendation-benchmark.v1` has exactly these keys:
+`schema`, `project`, `baseline_revision`, `candidate_revision`, `callsite`,
+`rule`, `review_sha256` (SHA-256 of the exact review file bytes),
+`workload_sha256` (owner-recorded workload manifest digest), 
+`baseline_configuration`, `candidate_configuration` (distinct safe IDs),
+`estimate_basis` (one common reviewed pricing/estimation basis ID), and
+`cases` (up to 5000 distinct paired cases).
+Each case has exactly `case_id`, `baseline`, `candidate`; each measurement
+contains the fields shown below. Numeric amounts are integer USD millionths,
+latency is wall-clock milliseconds for the entire case including retries,
+and failures are errors/timeouts among the recorded attempts. Quality is a
+shared pass/fail criterion, not a generic model quality score; terminal error
+means the overall case failed to execute. Missing fields must be explicit null
+(not zero); fresh must be true for both measurements.
+
+```json
+{
+  "case_id": "case-001",
+  "baseline": {
+    "fresh": true, "quality_pass": true, "terminal_error": false,
+    "attempts": 2, "failed_attempts": 1, "confirmed_retries": 1,
+    "latency_ms": 2000, "estimated_cost_usd_micros": 100
+  },
+  "candidate": {
+    "fresh": true, "quality_pass": true, "terminal_error": false,
+    "attempts": 1, "failed_attempts": 0, "confirmed_retries": 0,
+    "latency_ms": 1000, "estimated_cost_usd_micros": 80
+  }
+}
+```
+
+A distinct matching review candidate and exact scope/digest are required.
+Malformed, duplicate, mis-scoped, and oversized input fails closed. With fewer
+than 20 pairs or any missing/nonfresh measurement the result is
+`insufficient_evidence` and aggregates are null. Complete data must show strict
+improvement on the rule's objective (retry count, failed-attempt count, case
+p95, or estimated subtotal). Any loss of a previously passing quality case,
+zero candidate quality passes, increasing terminal errors, failed-attempt
+count or rate, retries, case p95, or estimated total cost refutes the fixed
+policy. Otherwise the result is `supported_in_reviewed_benchmark`.
+The policy is conservative, not a statistical significance test or adjustable
+production SLA. Output contains both summary rows, signed candidate-minus-
+baseline deltas, coverage, reasons and both input SHA-256 digests. The reviewed
+baseline location is quoted from the supplied report, not authenticated.
+Neither digest proves the measurement's truth; no production savings or
+actual invoice amounts are claimed, and no changes are applied. The benchmark
+producer, real Archmazing staging acceptance, independent provenance, and
+MCP/dashboard surfaces remain separate gates.

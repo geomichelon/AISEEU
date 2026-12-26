@@ -43,6 +43,7 @@ mod overview;
 mod phoenix_quality;
 mod promptfoo;
 mod provider_catalog;
+mod recommendation_validation;
 mod replicate_billing;
 mod replicate_native;
 mod source_adapters;
@@ -55,6 +56,7 @@ ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory
 cost estimate: read-only estimated costs using a user-supplied versioned catalog\n\
 code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go ...]\n\
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+report validate-recommendation --review PATH --file PATH --project ID --baseline-revision SHA --candidate-revision SHA --callsite ID --rule ID --confirm-equivalent-workload\n\
 report recommendations --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
@@ -448,6 +450,17 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("billing failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "report")
+        && args.get(1).is_some_and(|arg| arg == "validate-recommendation")
+    {
+        return match recommendation_validation::dispatch(&args[2..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("recommendation validation failed: {error}");
                 ExitCode::FAILURE
             }
         };

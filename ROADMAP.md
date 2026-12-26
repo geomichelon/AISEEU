@@ -106,6 +106,10 @@ The development increment is independent of the published experimental alpha.4 f
 - [ ] Deterministic recommendation review candidate: exact selected-file matches,
   bounded retry/failure/latency/cost rules, explicit coverage and validation plans;
   synthetic acceptance required. No automatic model selection or code changes.
+- [ ] Offline recommendation validation candidate: SHA-256 reference to a reviewed
+  recommendation, paired equivalent-workload projection, fixed no-regression
+  policy, explicit insufficient/refuted/supported benchmark states; synthetic
+  acceptance required. Real benchmark provenance remains owner-reviewed.
 - [ ] Real deployment identity verification, project-wide marker coverage,
   equivalent-workload benchmark and owner-reviewed recommendation validation.
 - [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security

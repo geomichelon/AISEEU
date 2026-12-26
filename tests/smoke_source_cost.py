@@ -80,6 +80,62 @@ def main():
         assert review("--file", "gateway.py")["review_candidates"][0]["metrics"]["totals"]["known_estimated_cost_usd_micros"] is None
         assert review("--file", "gateway.py", "--file", "duplicate.py")["review_candidates"] == []
         assert review("--file", "unused.py")["review_candidates"] == []
+        # Synthetic paired benchmark anchored to exact bytes of actual review output.
+        review_path = root / "review.json"
+        review_path.write_bytes(subprocess.check_output(
+            review_args + ["--file", "gateway.py"], timeout=15))
+        digest = hashlib.sha256(review_path.read_bytes()).hexdigest()
+        baseline = {"fresh": True, "quality_pass": True, "terminal_error": False,
+                    "attempts": 2, "failed_attempts": 1, "confirmed_retries": 1,
+                    "latency_ms": 1000, "estimated_cost_usd_micros": 100}
+        candidate = dict(baseline, attempts=1, failed_attempts=0, confirmed_retries=0,
+                         latency_ms=500, estimated_cost_usd_micros=60)
+        projection = {
+            "schema": "aiseeu.recommendation-benchmark.v1", "project": "pilot",
+            "baseline_revision": revision, "candidate_revision": revision,
+            "callsite": "generate", "rule": "inspect_confirmed_retries",
+            "review_sha256": digest, "workload_sha256": "a" * 64,
+            "baseline_configuration": "baseline", "candidate_configuration": "candidate",
+            "estimate_basis": "synthetic-catalog-v1",
+            "cases": [{"case_id": f"case-{i}", "baseline": dict(baseline),
+                       "candidate": dict(candidate)} for i in range(20)]
+        }
+        benchmark = root / "benchmark.json"
+        validate_args = [
+            binary, "report", "validate-recommendation", "--review", str(review_path),
+            "--file", str(benchmark), "--project", "pilot", "--baseline-revision", revision,
+            "--candidate-revision", revision, "--callsite", "generate", "--rule",
+            "inspect_confirmed_retries", "--confirm-equivalent-workload"
+        ]
+
+        def validate():
+            benchmark.write_text(json.dumps(projection))
+            return json.loads(subprocess.check_output(validate_args, text=True, timeout=15))
+
+        result = validate()
+        assert result["status"] == "supported_in_reviewed_benchmark"
+        assert result["candidate_minus_baseline"]["confirmed_retries"] == -20
+        assert result["candidate_minus_baseline"]["estimated_cost_usd_micros"] == "-800"
+        assert result["candidate_minus_baseline"]["case_latency_p95_ms"] == -500
+        assert result["verified_savings_usd_micros"] is None
+        assert result["review_sha256"] == digest
+        projection["cases"][0]["candidate"]["quality_pass"] = False
+        assert validate()["status"] == "refuted_by_benchmark_policy"
+        projection["cases"][0]["candidate"]["quality_pass"] = True
+        projection["cases"][0]["candidate"]["estimated_cost_usd_micros"] = None
+        assert validate()["status"] == "insufficient_evidence"
+        projection["cases"][0]["candidate"]["estimated_cost_usd_micros"] = 60
+        assert validate()["status"] == "supported_in_reviewed_benchmark"
+        assert subprocess.run(validate_args[:-1], capture_output=True,
+                              timeout=15).returncode != 0
+        review_path.write_bytes(review_path.read_bytes() + b" ")
+        assert subprocess.run(validate_args, capture_output=True,
+                              timeout=15).returncode != 0
+        projection["review_sha256"] = hashlib.sha256(review_path.read_bytes()).hexdigest()
+        projection["cases"][0]["case_id"] = projection["cases"][1]["case_id"]
+        benchmark.write_text(json.dumps(projection))
+        assert subprocess.run(validate_args, capture_output=True,
+                              timeout=15).returncode != 0
         wrong_scope = inventory_args.copy()
         wrong_scope[wrong_scope.index("--revision") + 1] = "0" * 40
         assert subprocess.run(wrong_scope + ["--file", "gateway.py"],
