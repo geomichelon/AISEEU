@@ -85,7 +85,7 @@ fn summary(s: &Summary) -> Value {
     })
 }
 
-pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
+pub(super) fn build(args: &[String]) -> Result<Value, String> {
     let mut options = BTreeMap::new();
     let mut confirmed = false;
     let mut iter = args.iter();
@@ -225,9 +225,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             "estimated_cost_usd_micros": (i128::from(c.estimated_cost_micros) - i128::from(b.estimated_cost_micros)).to_string()
         })
     });
-    println!(
-        "{}",
-        json!({
+    Ok(json!({
             "schema": "aiseeu.recommendation-validation.v1",
             "project": scope.project,
             "baseline_revision": scope.revision,
@@ -254,7 +252,10 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
             "actual_charges_usd_micros": null,
             "verified_savings_usd_micros": null,
             "limitations": "Owner-reviewed paired projection, not independently verified tests, source identity, workload equality, model suitability or cost basis. Digest binds exact local bytes, not their truth. Fixed conservative review policy, not a production SLO, statistical significance or causal claim. No inference, deployment, configuration or code changes performed."
-        })
-    );
+        }))
+}
+
+pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
+    println!("{}", build(args)?);
     Ok(())
 }

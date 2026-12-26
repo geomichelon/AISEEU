@@ -61,7 +61,7 @@ fn metrics(m: &Metrics) -> Value {
     })
 }
 
-pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), String> {
+pub(super) fn build(args: &[String]) -> Result<(Value, Value), String> {
     let [p, project, r, revision, rep, repo, d, db, options @ ..] = args else {
         return Err("usage: report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...".into());
     };
@@ -113,7 +113,7 @@ pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), Str
         .map_err(|e| format!("snapshot rejected: {e:?}"))?;
     let report =
         inventory(&scope, &hints, &runtime, catalog.as_ref()).map_err(|e| e.to_string())?;
-    if recommendations {
+    let recommendation_report = {
         let candidates = review_candidates(&report);
         let reviews: Vec<_> = candidates
             .iter()
@@ -148,9 +148,7 @@ pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), Str
                 })
             })
             .collect();
-        println!(
-            "{}",
-            json!({
+        json!({
                 "schema": "aiseeu.recommendation-review.v1",
                 "scope": {"project": scope.project, "revision": scope.revision},
                 "selected_files": files,
@@ -170,9 +168,7 @@ pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), Str
                 "verified_savings_usd_micros": null,
                 "limitations": "Review heuristics, not causal diagnosis, SLO, statistical confidence, or validated optimization. Selected committed files and one runtime source only. Evidence preview is a bounded sample of the callsite, not necessarily the triggering attempts. Empty candidates are not proof of healthy performance. No code or configuration changes applied."
             })
-        );
-        return Ok(());
-    }
+    };
     let rows: Vec<_> =
         report
             .callsites
@@ -189,9 +185,7 @@ pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), Str
                 })
             })
             .collect();
-    println!(
-        "{}",
-        json!({
+    let inventory_report = json!({
             "schema": "aiseeu.callsite-inventory.v1",
             "scope": {"project": scope.project, "revision": scope.revision},
             "selected_files": files,
@@ -213,7 +207,12 @@ pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), Str
             "actual_charges_usd_micros": null,
             "verified_savings_usd_micros": null,
             "limitations": "Explicit marker ID in selected committed files and same-revision runtime claim only; not deployment attestation, global marker uniqueness, causal attribution or provider binding. One saved runtime source; no cross-source aggregation. Missing price/usage remains unknown. Unattributed runtime has no source location. No changes applied."
-        })
-    );
+        });
+    Ok((inventory_report, recommendation_report))
+}
+
+pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), String> {
+    let (inventory, review) = build(args)?;
+    println!("{}", if recommendations { review } else { inventory });
     Ok(())
 }

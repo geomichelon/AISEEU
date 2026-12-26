@@ -32,6 +32,7 @@ mod discovery;
 mod examples;
 mod external_import;
 mod instrumentation;
+mod intelligence;
 mod langfuse;
 mod langsmith;
 mod model_intelligence;
@@ -62,6 +63,7 @@ report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PA
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--since COMMIT] [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
+Intelligence: intelligence prepare --file REL [--file REL ...] --apply (optional reviewed benchmark and model inputs)\n\
 Model intelligence: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE]; models catalog PROVIDER --yes (read-only JSON)\n\
 Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--syntax lexical|tree-sitter] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
@@ -382,6 +384,15 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("example: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "intelligence") {
+        return match intelligence::prepare(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("intelligence: {error}");
                 ExitCode::FAILURE
             }
         };

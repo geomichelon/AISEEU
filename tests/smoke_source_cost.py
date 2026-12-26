@@ -126,6 +126,20 @@ def main():
         assert validate()["status"] == "insufficient_evidence"
         projection["cases"][0]["candidate"]["estimated_cost_usd_micros"] = 60
         assert validate()["status"] == "supported_in_reviewed_benchmark"
+        absolute_binary = str(Path(binary).resolve())
+        subprocess.run([absolute_binary, "init", "--project", "pilot"], cwd=repo,
+                       check=True, capture_output=True, timeout=15)
+        workspace = repo / ".aiseeu"
+        (workspace / "telemetry.sqlite").write_bytes(db.read_bytes())
+        (workspace / "pricing.catalog").write_bytes(catalog.read_bytes())
+        subprocess.run([absolute_binary, "intelligence", "prepare", "--file", "gateway.py",
+                        "--review", str(review_path), "--benchmark", str(benchmark),
+                        "--candidate-revision", revision, "--callsite", "generate",
+                        "--rule", "inspect_confirmed_retries", "--confirm-equivalent-workload",
+                        "--apply"], cwd=repo, check=True, capture_output=True, timeout=15)
+        stored = json.loads((workspace / "intelligence.snapshot.json").read_text())
+        assert stored["tables"]["validation"][0][2] == "supported_in_reviewed_benchmark"
+        assert stored["tables"]["validation"][0][10] == digest
         assert subprocess.run(validate_args[:-1], capture_output=True,
                               timeout=15).returncode != 0
         review_path.write_bytes(review_path.read_bytes() + b" ")

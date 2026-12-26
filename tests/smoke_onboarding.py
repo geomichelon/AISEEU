@@ -77,7 +77,7 @@ def main():
 
         empty = mcp_calls([("get_project_overview", {}), ("get_findings", {}),
                            ("get_report", {"format": "json"}), ("get_costs", {"source": "unknown"})])
-        assert len(empty[2]["result"]["tools"]) == 24
+        assert len(empty[2]["result"]["tools"]) == 28
         assert payload(empty, 3)["code_analysis_status"] == "unavailable"
         assert payload(empty, 4)["status"] == "unavailable"
         assert empty[5]["result"]["isError"]
@@ -88,6 +88,31 @@ def main():
         run("configure", "--callsite", "generate", "--file", "retry.go")
         (ws / "pricing.catalog").write_bytes((source / "examples/pricing/synthetic.catalog").read_bytes())
         run_receiver(ws / "telemetry.sqlite", revision=revision, retry_pair=True)
+        pending = mcp_calls([("get_recommendation_review", {}), ("get_callsite_inventory", {"path": "/tmp"})])
+        assert payload(pending, 3)["status"] == "not_prepared"
+        assert pending[4]["error"]["code"] == -32602
+        run("intelligence", "prepare", "--file", "retry.go", ok=False)
+        run("intelligence", "prepare", "--file", "retry.go", "--apply")
+        saved = ws / "intelligence.snapshot.json"
+        saved_bytes = saved.read_bytes()
+        assert "private-test-value" not in saved_bytes.decode()
+        run("intelligence", "prepare", "--file", "retry.go", "--apply", ok=False)
+        assert saved.read_bytes() == saved_bytes
+        prepared = mcp_calls([("get_callsite_inventory", {}), ("get_model_intelligence", {}),
+                              ("get_recommendation_review", {}), ("get_recommendation_validation", {}),
+                              ("get_callsite_inventory", {"limit": 51})])
+        assert payload(prepared, 3)["status"] == "owner_prepared_snapshot"
+        assert payload(prepared, 3)["rows"][0][0] == "generate"
+        assert payload(prepared, 3)["coverage"][2] == 2
+        assert payload(prepared, 5)["rows"][0][1] == "inspect_confirmed_retries"
+        assert payload(prepared, 6)["status"] == "prepared_empty"
+        assert prepared[7]["error"]["code"] == -32602
+        # Wrong revision on a saved projection must never be exposed.
+        tampered = json.loads(saved_bytes)
+        tampered["scope"]["revision"] = "a" * 40
+        saved.write_text(json.dumps(tampered))
+        assert payload(mcp_calls([("get_callsite_inventory", {})]), 3)["status"] == "not_prepared"
+        saved.write_bytes(saved_bytes)
         assert "READY" in run("doctor").stdout
         overview = run("analyze").stdout
         assert "Retry-cost" in overview or "Finding" in overview

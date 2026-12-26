@@ -87,6 +87,9 @@ The read-only `aiseeu report validate-recommendation` candidate binds a reviewed
 recommendation to a matched owner-reviewed benchmark projection, compares
 quality, errors, retries, latency and estimated cost, and refuses to treat
 incomplete or nonfresh evidence as a validated improvement.
+Prepare an opt-in private snapshot with `aiseeu intelligence prepare --file REL --apply`.
+The configured MCP and live dashboard expose four paginated intelligence views
+without network access or arbitrary path arguments. See [unified MCP](docs/development/UNIFIED_MCP.md).
 See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
 This increment is not yet distributed through Homebrew.
 

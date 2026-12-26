@@ -112,7 +112,10 @@ The development increment is independent of the published experimental alpha.4 f
   acceptance required. Real benchmark provenance remains owner-reviewed.
 - [ ] Real deployment identity verification, project-wide marker coverage,
   equivalent-workload benchmark and owner-reviewed recommendation validation.
-- [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security
+- [ ] Opt-in private intelligence projection; configured project MCP and role-gated
+  live dashboard pagination for callsites, model identity, review and benchmark validation.
+  Synthetic acceptance required; source/benchmark freshness and real agent workflow remain separate.
+- [ ] Staging pilot (Archmazing), independent security
   review, and signed/attested release candidate.
 
 ## Immediate release priority: unified Community experience

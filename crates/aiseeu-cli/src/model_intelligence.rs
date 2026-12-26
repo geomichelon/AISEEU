@@ -285,6 +285,28 @@ fn correlate(
     }))
 }
 
+pub(super) fn offline(
+    workspace: &Path,
+    scope: &Scope,
+    catalog_path: Option<&Path>,
+    bindings_path: Option<&Path>,
+) -> Result<Value, String> {
+    let root = workspace.parent().ok_or("workspace root unavailable")?;
+    let discovery = super::discovery::inspect(root)?;
+    if discovery.root != root || discovery.revision != scope.revision {
+        return Err("workspace changed during model discovery".into());
+    }
+    let catalog = catalog_path.map(|p| load_catalog(p, scope)).transpose()?;
+    let overview = super::overview::collect(workspace, scope);
+    let bindings = bindings_path.map(|p| load_bindings(p, scope)).transpose()?;
+    let mut hints = discovery.connector_hints();
+    let model_discovery = &mut hints["model_discovery"];
+    let binding_evidence = apply_bindings(model_discovery, bindings.as_ref())?;
+    let mut result = correlate(model_discovery, &overview, catalog.as_ref())?;
+    result["dynamic_bindings"] = binding_evidence;
+    Ok(result)
+}
+
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     use super::provider_catalog::{Provider, fetch};
     let (args, bindings_path) = match args {
@@ -318,20 +340,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         }
     };
     let (workspace, scope) = super::onboarding::connector_workspace()?;
-    let root = workspace.parent().ok_or("workspace root unavailable")?;
-    let discovery = super::discovery::inspect(root)?;
-    let catalog = catalog_path
-        .map(|path| load_catalog(path, &scope))
-        .transpose()?;
-    let overview = super::overview::collect(&workspace, &scope);
-    let bindings = bindings_path
-        .map(|path| load_bindings(path, &scope))
-        .transpose()?;
-    let mut hints = discovery.connector_hints();
-    let model_discovery = &mut hints["model_discovery"];
-    let binding_evidence = apply_bindings(model_discovery, bindings.as_ref())?;
-    let mut result = correlate(model_discovery, &overview, catalog.as_ref())?;
-    result["dynamic_bindings"] = binding_evidence;
+    let mut result = offline(&workspace, &scope, catalog_path, bindings_path)?;
     if let Some(provider) = live_provider {
         let live = fetch(&workspace, provider)?;
         result["live_catalog"] = live.metadata();

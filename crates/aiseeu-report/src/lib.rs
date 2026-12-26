@@ -2,6 +2,7 @@
 //! Schema-versioned report adapter. One immutable, scoped evidence snapshot.
 
 pub mod connector_contract;
+pub mod intelligence;
 pub mod overview;
 pub mod universal;
 

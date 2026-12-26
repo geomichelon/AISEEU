@@ -100,7 +100,7 @@ impl Role {
     fn allows(self, op: &str) -> bool {
         match op {
             "status" | "models" | "discover" => true,
-            "template" | "validate" | "preview" => !matches!(self, Self::Viewer),
+            "template" | "validate" | "preview" | "intelligence" => !matches!(self, Self::Viewer),
             "configure" | "install" | "preflight" | "sync" | "team_list" | "team_audit" => {
                 matches!(self, Self::Owner | Self::Admin)
             }
@@ -115,6 +115,7 @@ impl Role {
         json!({
             "role": self.name(),
             "can_preview": self.allows("preview"),
+            "can_intelligence": self.allows("intelligence"),
             "can_manage": self.allows("configure"),
             "identity_scope": "local_session_capability"
         })
@@ -339,6 +340,12 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
             }
             Ok(discovery.connector_hints())
         }
+        "intelligence" if exact(v, &["op", "view", "offset"]) => {
+            let view = v["view"].as_str().ok_or("invalid intelligence view")?;
+            let offset = v["offset"].as_u64().filter(|n| *n <= 2048).ok_or("invalid offset")? as usize;
+            let snapshot = super::intelligence::load(&root, &scope);
+            aiseeu_report::intelligence::Snapshot::page(snapshot.as_ref(), &scope, view, offset, 20).map_err(str::to_string)
+        }
         "models" if exact(v, &["op", "offset"]) => {
             let offset = v["offset"]
                 .as_u64()
@@ -412,6 +419,7 @@ fn audit_action(op: &str) -> &'static str {
     match op {
         "status" => "status",
         "models" => "models",
+        "intelligence" => "intelligence",
         "discover" => "discover",
         "configure" => "configure",
         "template" => "template",
