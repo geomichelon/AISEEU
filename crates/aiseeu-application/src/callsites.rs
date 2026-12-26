@@ -32,10 +32,7 @@ fn metrics(
 ) -> Result<Metrics, EvidenceError> {
     // Inputs are deduplicated by the caller; pricing also validates scope and links.
     let costs = summarize_optional(catalog, scope, events)?;
-    let mut latency: Vec<_> = events
-        .iter()
-        .map(|e| e.observation.duration_ms)
-        .collect();
+    let mut latency: Vec<_> = events.iter().map(|e| e.observation.duration_ms).collect();
     latency.sort_unstable();
     let percentile = |pct: usize| {
         if latency.is_empty() {
@@ -146,7 +143,10 @@ pub fn inventory(
             ("no_observed_attempts", None)
         } else {
             matched_attempts += attempts.len();
-            ("exact_marker_match", Some(metrics(scope, &attempts, catalog)?))
+            (
+                "exact_marker_match",
+                Some(metrics(scope, &attempts, catalog)?),
+            )
         };
         callsites.push(Callsite {
             id,
@@ -276,7 +276,11 @@ mod tests {
         assert_eq!(report.unattributed.costs.total.attempts, 3);
         assert_eq!(report.unattributed.costs.total.confirmed_retries, 0);
         assert_eq!(report.unattributed.costs.total.unresolved_retry_links, 1);
-        let matched = report.callsites.iter().find(|c| c.id == "generate").unwrap();
+        let matched = report
+            .callsites
+            .iter()
+            .find(|c| c.id == "generate")
+            .unwrap();
         let metrics = matched.metrics.as_ref().unwrap();
         assert_eq!(matched.state, "exact_marker_match");
         assert_eq!(metrics.costs.total.known_cost, Some(400));

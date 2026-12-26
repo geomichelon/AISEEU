@@ -32,10 +32,18 @@ fn totals(t: &Totals) -> Value {
 }
 
 fn metrics(m: &Metrics) -> Value {
-    let groups: Vec<_> = m.costs.groups.iter().take(PREVIEW_LIMIT).map(|(g, t)| json!({
-        "provider": g.provider, "model": g.model, "profile": g.profile,
-        "resolution": g.resolution, "totals": totals(t)
-    })).collect();
+    let groups: Vec<_> = m
+        .costs
+        .groups
+        .iter()
+        .take(PREVIEW_LIMIT)
+        .map(|(g, t)| {
+            json!({
+                "provider": g.provider, "model": g.model, "profile": g.profile,
+                "resolution": g.resolution, "totals": totals(t)
+            })
+        })
+        .collect();
     json!({
         "totals": totals(&m.costs.total),
         "errors": m.errors,
@@ -56,7 +64,12 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     let [p, project, r, revision, rep, repo, d, db, options @ ..] = args else {
         return Err("usage: report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...".into());
     };
-    if p != "--project" || r != "--revision" || rep != "--repo" || d != "--db" || !full_oid(revision) {
+    if p != "--project"
+        || r != "--revision"
+        || rep != "--repo"
+        || d != "--db"
+        || !full_oid(revision)
+    {
         return Err("invalid callsite report arguments".into());
     }
     let scope = Scope {
@@ -68,8 +81,11 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     let mut catalog_path = None;
     for pair in options.chunks(2) {
         match pair {
-            [flag, file] if flag == "--file" && valid_relative_path(file) && files.insert(file) => {}
-            [flag, path] if flag == "--catalog" && catalog_path.is_none() => catalog_path = Some(path),
+            [flag, file] if flag == "--file" && valid_relative_path(file) && files.insert(file) => {
+            }
+            [flag, path] if flag == "--catalog" && catalog_path.is_none() => {
+                catalog_path = Some(path)
+            }
             _ => return Err("invalid or duplicate callsite report option".into()),
         }
     }
@@ -80,49 +96,63 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
     let adapter = SourceAdapters::new(Path::new(repo)).with_structural(true);
     let mut hints = Vec::new();
     for file in &files {
-        hints.extend(adapter.invocation_hints(&scope, file).map_err(|e| e.to_string())?);
+        hints.extend(
+            adapter
+                .invocation_hints(&scope, file)
+                .map_err(|e| e.to_string())?,
+        );
         if hints.len() > MAX_SITES {
             return Err("callsite inventory limit; select fewer source files".into());
         }
     }
     let reader = SqliteStore::open_read_only(Path::new(db), scope.clone(), 10_000)
         .map_err(|e| format!("snapshot rejected: {e:?}"))?;
-    let runtime = reader.load_runtime(&scope).map_err(|e| format!("snapshot rejected: {e:?}"))?;
-    let report = inventory(&scope, &hints, &runtime, catalog.as_ref())
-        .map_err(|e| e.to_string())?;
-    let rows: Vec<_> = report.callsites.iter().map(|site| {
-        let locations: Vec<_> = site.locations.iter().map(|location| json!({
+    let runtime = reader
+        .load_runtime(&scope)
+        .map_err(|e| format!("snapshot rejected: {e:?}"))?;
+    let report =
+        inventory(&scope, &hints, &runtime, catalog.as_ref()).map_err(|e| e.to_string())?;
+    let rows: Vec<_> =
+        report
+            .callsites
+            .iter()
+            .map(|site| {
+                let locations: Vec<_> = site.locations.iter().map(|location| json!({
             "language": location.language.label(), "file": location.relative_path,
             "blob": location.blob, "line": location.line, "selector": location.method,
             "same_line_calls": location.same_line_calls
         })).collect();
+                json!({
+                    "callsite": site.id, "state": site.state, "locations": locations,
+                    "metrics": site.metrics.as_ref().map(metrics)
+                })
+            })
+            .collect();
+    println!(
+        "{}",
         json!({
-            "callsite": site.id, "state": site.state, "locations": locations,
-            "metrics": site.metrics.as_ref().map(metrics)
+            "schema": "aiseeu.callsite-inventory.v1",
+            "scope": {"project": scope.project, "revision": scope.revision},
+            "selected_files": files,
+            "coverage": "selected_committed_files_only",
+            "runtime_source": report.source,
+            "price_catalog": catalog.as_ref().map(|c| &c.version),
+            "observed_attempts": report.observed_attempts,
+            "matched_attempts": report.matched_attempts,
+            "ambiguous_attempts": report.ambiguous_attempts,
+            "runtime_only_attempts": report.runtime_only_attempts,
+            "runtime_only_callsites": report.runtime_only_callsites,
+            "runtime_only_preview": report.runtime_only_preview.iter().map(|(id, count)| {
+                json!({"callsite": id, "observed_attempts": count})
+            }).collect::<Vec<_>>(),
+            "runtime_only_preview_truncated": report.runtime_only_callsites > PREVIEW_LIMIT,
+            "unmarked_invocations": report.unmarked_invocations,
+            "callsites": rows,
+            "unattributed_runtime_metrics": metrics(&report.unattributed),
+            "actual_charges_usd_micros": null,
+            "verified_savings_usd_micros": null,
+            "limitations": "Explicit marker ID in selected committed files and same-revision runtime claim only; not deployment attestation, global marker uniqueness, causal attribution or provider binding. One saved runtime source; no cross-source aggregation. Missing price/usage remains unknown. Unattributed runtime has no source location. No changes applied."
         })
-    }).collect();
-    println!("{}", json!({
-        "schema": "aiseeu.callsite-inventory.v1",
-        "scope": {"project": scope.project, "revision": scope.revision},
-        "selected_files": files,
-        "coverage": "selected_committed_files_only",
-        "runtime_source": report.source,
-        "price_catalog": catalog.as_ref().map(|c| &c.version),
-        "observed_attempts": report.observed_attempts,
-        "matched_attempts": report.matched_attempts,
-        "ambiguous_attempts": report.ambiguous_attempts,
-        "runtime_only_attempts": report.runtime_only_attempts,
-        "runtime_only_callsites": report.runtime_only_callsites,
-        "runtime_only_preview": report.runtime_only_preview.iter().map(|(id, count)| {
-            json!({"callsite": id, "observed_attempts": count})
-        }).collect::<Vec<_>>(),
-        "runtime_only_preview_truncated": report.runtime_only_callsites > PREVIEW_LIMIT,
-        "unmarked_invocations": report.unmarked_invocations,
-        "callsites": rows,
-        "unattributed_runtime_metrics": metrics(&report.unattributed),
-        "actual_charges_usd_micros": null,
-        "verified_savings_usd_micros": null,
-        "limitations": "Explicit marker ID in selected committed files and same-revision runtime claim only; not deployment attestation, global marker uniqueness, causal attribution or provider binding. One saved runtime source; no cross-source aggregation. Missing price/usage remains unknown. Unattributed runtime has no source location. No changes applied."
-    }));
+    );
     Ok(())
 }
