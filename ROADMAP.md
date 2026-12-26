@@ -103,8 +103,11 @@ The development increment is independent of the published experimental alpha.4 f
 - [ ] Multi-callsite inventory candidate: explicit committed markers, one validated
   runtime source, attempt/cost/latency metrics, ambiguous and runtime-only partition,
   bounded evidence previews; synthetic and selected-file acceptance required.
+- [ ] Deterministic recommendation review candidate: exact selected-file matches,
+  bounded retry/failure/latency/cost rules, explicit coverage and validation plans;
+  synthetic acceptance required. No automatic model selection or code changes.
 - [ ] Real deployment identity verification, project-wide marker coverage,
-  evidence-backed recommendations and validation.
+  equivalent-workload benchmark and owner-reviewed recommendation validation.
 - [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security
   review, and signed/attested release candidate.
 

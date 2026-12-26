@@ -49,3 +49,39 @@ deployment attestation, provider binding, causal analysis or verified billed
 costs/savings. No mutable workspace, network request or source edit is required.
 Real staging acceptance, structured gateway/configuration resolution, and MCP
 and dashboard presentation remain future gates.
+
+## Evidence-backed review candidates (alpha.5 development)
+
+```sh
+aiseeu report recommendations --project pilot --revision "$REV" --repo /path/to/project \
+  --db /private/telemetry.sqlite --catalog /private/pricing.catalog --file gateway.py
+```
+
+Uses the same inventory, read-only database, bounds and exact selected-file
+marker checks. JSON schema: `aiseeu.recommendation-review.v1`. Candidate rules
+are explicit experimental heuristics; they are not operating SLOs or
+statistical confidence levels:
+
+- Inspect confirmed retry links (at least one, even with a small sample).
+- Investigate failures (at least 20 attempts, all outcomes known, at least 10%
+  error or timeout).
+- Investigate latency tail (at least 20 attempts, p95 >= 1000 ms, p95 >
+  p50 and at least twice p50).
+- Benchmark model cost (at least 20 attempts, complete estimated price coverage,
+  positive estimated cost and one recorded provider/model/profile group).
+  This is a request to benchmark an owner-approved alternative, not an
+  assertion that a cheaper or equivalent model exists.
+
+Order is fixed by rule above, descending observed count (retry or failure),
+p95 (latency), or known subtotal (cost) within each rule, then callsite ID.
+These different signals are not a common severity score. Each candidate has
+the committed location, metrics, bounded callsite evidence preview and
+a validation plan; the preview may not include every triggering event.
+Coverage rows include missing estimates, unknown outcomes, unresolved retry
+links and insufficient sample flags. Ambiguous/unobserved markers and
+runtime-only attempts never receive source-linked recommendations. An empty
+candidate list is not proof of health. No actual charges, verified savings,
+model substitutions, provider requests or code/config changes are produced.
+Benchmark quality, latency and cost under comparable inputs and owner-approved
+guardrails before accepting a recommendation. MCP/dashboard exposure and real
+staging validation are separate steps.

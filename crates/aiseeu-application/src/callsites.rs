@@ -311,4 +311,70 @@ mod tests {
         conflict.observation.duration_ms = 11;
         assert!(inventory(&scope(), &hints, &[one, conflict], None).is_err());
     }
+
+    #[test]
+    fn recommendation_rules_are_bounded_and_do_not_invent_savings() {
+        use crate::recommendations::{Rule, review_candidates};
+        let hints = [
+            hint("generate", "first.py", 1),
+            hint("ambiguous", "second.py", 1),
+            hint("ambiguous", "third.py", 1),
+        ];
+        let mut events: Vec<_> = (0..20)
+            .map(|i| {
+                let mut e = event(&format!("e{i}"), "generate", i * 10_000, Outcome::Success);
+                if i < 2 {
+                    e.observation.outcome = Outcome::Timeout;
+                    e.observation.duration_ms = 2_000;
+                }
+                e
+            })
+            .collect();
+        events[1].observation.retry_of = Some("e0".into());
+        events.push(event("extra", "ambiguous", 300_000, Outcome::Error));
+        let catalog = Catalog::parse(
+            "aiseeu-pricing-v1|fixture|test|0|1000000\nopenai|gpt-4o|text|-|1000000|2000000|-\n",
+        )
+        .unwrap();
+        let report = inventory(&scope(), &hints, &events, Some(&catalog)).unwrap();
+        let candidates = review_candidates(&report);
+        assert_eq!(
+            candidates.iter().map(|c| c.rule).collect::<Vec<_>>(),
+            vec![
+                Rule::InspectConfirmedRetries,
+                Rule::InvestigateFailures,
+                Rule::InvestigateLatencyTail,
+                Rule::BenchmarkModelCost
+            ]
+        );
+        assert!(candidates.iter().all(|c| c.site.id == "generate"));
+        let no_price = inventory(&scope(), &hints, &events, None).unwrap();
+        assert_eq!(review_candidates(&no_price).len(), 3);
+        events[2].observation.outcome = Outcome::Unknown;
+        events[3].input_tokens = None;
+        let gaps = inventory(&scope(), &hints, &events, Some(&catalog)).unwrap();
+        assert_eq!(
+            review_candidates(&gaps)
+                .iter()
+                .map(|c| c.rule)
+                .collect::<Vec<_>>(),
+            vec![Rule::InspectConfirmedRetries, Rule::InvestigateLatencyTail]
+        );
+        let small = inventory(&scope(), &hints, &events[..2], Some(&catalog)).unwrap();
+        assert_eq!(review_candidates(&small).len(), 1);
+        let absent = inventory(&scope(), &hints, &[], Some(&catalog)).unwrap();
+        assert!(review_candidates(&absent).is_empty());
+        let reversed: Vec<_> = events.iter().rev().cloned().collect();
+        let replay = inventory(&scope(), &hints, &reversed, Some(&catalog)).unwrap();
+        assert_eq!(
+            review_candidates(&gaps)
+                .iter()
+                .map(|c| (c.rule, c.observed_signal))
+                .collect::<Vec<_>>(),
+            review_candidates(&replay)
+                .iter()
+                .map(|c| (c.rule, c.observed_signal))
+                .collect::<Vec<_>>()
+        );
+    }
 }

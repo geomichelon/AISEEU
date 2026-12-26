@@ -61,6 +61,25 @@ def main():
         assert ambiguous["callsites"][0]["state"] == "ambiguous_marker"
         assert ambiguous["callsites"][0]["metrics"] is None
         assert len(ambiguous["callsites"][0]["locations"]) == 2
+        review_args = inventory_args.copy()
+        review_args[2] = "recommendations"
+
+        def review(*options):
+            return json.loads(subprocess.check_output(review_args + list(options), text=True, timeout=15))
+
+        recommendations = review("--catalog", str(catalog), "--file", "gateway.py")
+        assert recommendations["schema"] == "aiseeu.recommendation-review.v1"
+        assert recommendations["verified_savings_usd_micros"] is None
+        assert recommendations["callsite_coverage"][0]["sample_below_threshold"] is True
+        candidates = recommendations["review_candidates"]
+        assert len(candidates) == 1 and candidates[0]["rule"] == "inspect_confirmed_retries"
+        assert candidates[0]["source_location"]["file"] == "gateway.py"
+        assert candidates[0]["state"] == "review_required"
+        assert candidates[0]["alternative_model"] is None
+        assert candidates[0]["verified_savings_usd_micros"] is None
+        assert review("--file", "gateway.py")["review_candidates"][0]["metrics"]["totals"]["known_estimated_cost_usd_micros"] is None
+        assert review("--file", "gateway.py", "--file", "duplicate.py")["review_candidates"] == []
+        assert review("--file", "unused.py")["review_candidates"] == []
         wrong_scope = inventory_args.copy()
         wrong_scope[wrong_scope.index("--revision") + 1] = "0" * 40
         assert subprocess.run(wrong_scope + ["--file", "gateway.py"],

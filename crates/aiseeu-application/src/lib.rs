@@ -8,6 +8,7 @@ pub mod discovery;
 pub mod evaluation;
 pub mod instrumentation;
 pub mod pricing;
+pub mod recommendations;
 pub mod replicate;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};

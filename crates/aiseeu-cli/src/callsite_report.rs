@@ -7,6 +7,7 @@ use aiseeu_application::{
     code::full_oid,
     instrumentation::{InstrumentationSource, MAX_FILES, MAX_SITES},
     pricing::Totals,
+    recommendations::{MIN_SAMPLE, MIN_TAIL_MS, review_candidates},
 };
 use aiseeu_domain::{Scope, valid_relative_path};
 use aiseeu_infrastructure::sqlite::SqliteStore;
@@ -60,7 +61,7 @@ fn metrics(m: &Metrics) -> Value {
     })
 }
 
-pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
+pub(super) fn dispatch(args: &[String], recommendations: bool) -> Result<(), String> {
     let [p, project, r, revision, rep, repo, d, db, options @ ..] = args else {
         return Err("usage: report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...".into());
     };
@@ -112,6 +113,66 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         .map_err(|e| format!("snapshot rejected: {e:?}"))?;
     let report =
         inventory(&scope, &hints, &runtime, catalog.as_ref()).map_err(|e| e.to_string())?;
+    if recommendations {
+        let candidates = review_candidates(&report);
+        let reviews: Vec<_> = candidates
+            .iter()
+            .filter_map(|candidate| {
+                let site = candidate.site;
+                let m = site.metrics.as_ref()?;
+                let location = site.locations.first()?;
+                Some(json!({
+                    "rule": candidate.rule.id(),
+                    "callsite": site.id,
+                    "source_location": {
+                        "file": location.relative_path, "line": location.line, "blob": location.blob
+                    },
+                    "state": "review_required",
+                    "validation_plan": candidate.rule.validation(),
+                    "metrics": metrics(m),
+                    "verified_savings_usd_micros": null,
+                    "alternative_model": null
+                }))
+            })
+            .collect();
+        let coverage: Vec<_> = report
+            .callsites
+            .iter()
+            .map(|site| {
+                json!({
+                    "callsite": site.id, "state": site.state,
+                    "sample_below_threshold": site.metrics.as_ref().map(|m| m.costs.total.attempts < MIN_SAMPLE),
+                    "unknown_cost_attempts": site.metrics.as_ref().map(|m| m.costs.total.attempts - m.costs.total.known),
+                    "unknown_outcome_attempts": site.metrics.as_ref().map(|m| m.costs.total.unknown_outcomes),
+                    "unresolved_retry_links": site.metrics.as_ref().map(|m| m.costs.total.unresolved_retry_links)
+                })
+            })
+            .collect();
+        println!(
+            "{}",
+            json!({
+                "schema": "aiseeu.recommendation-review.v1",
+                "scope": {"project": scope.project, "revision": scope.revision},
+                "selected_files": files,
+                "runtime_source": report.source,
+                "price_catalog": catalog.as_ref().map(|c| &c.version),
+                "observed_attempts": report.observed_attempts,
+                "matched_attempts": report.matched_attempts,
+                "ambiguous_attempts": report.ambiguous_attempts,
+                "runtime_only_attempts": report.runtime_only_attempts,
+                "unmarked_invocations": report.unmarked_invocations,
+                "minimum_sample": MIN_SAMPLE,
+                "minimum_tail_ms": MIN_TAIL_MS,
+                "order": "rule_then_observed_signal_descending_then_callsite_id",
+                "callsite_coverage": coverage,
+                "review_candidates": reviews,
+                "actual_charges_usd_micros": null,
+                "verified_savings_usd_micros": null,
+                "limitations": "Review heuristics, not causal diagnosis, SLO, statistical confidence, or validated optimization. Selected committed files and one runtime source only. Evidence preview is a bounded sample of the callsite, not necessarily the triggering attempts. Empty candidates are not proof of healthy performance. No code or configuration changes applied."
+            })
+        );
+        return Ok(());
+    }
     let rows: Vec<_> =
         report
             .callsites

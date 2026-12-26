@@ -55,6 +55,7 @@ ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory
 cost estimate: read-only estimated costs using a user-supplied versioned catalog\n\
 code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go ...]\n\
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+report recommendations --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
@@ -452,9 +453,11 @@ fn main() -> ExitCode {
         };
     }
     if args.first().is_some_and(|arg| arg == "report")
-        && args.get(1).is_some_and(|arg| arg == "callsites")
+        && args
+            .get(1)
+            .is_some_and(|arg| arg == "callsites" || arg == "recommendations")
     {
-        return match callsite_report::dispatch(&args[2..]) {
+        return match callsite_report::dispatch(&args[2..], args[1] == "recommendations") {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("callsite report failed: {error}");

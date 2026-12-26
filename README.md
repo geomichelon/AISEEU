@@ -79,6 +79,10 @@ A new `aiseeu report callsites` candidate inventories multiple explicit markers
 in reviewed committed files, correlates same-revision saved runtime evidence,
 and reports per-location latency, errors, retries and optional estimated costs.
 Unmatched and ambiguous telemetry remains a separate unattributed aggregate.
+The candidate `aiseeu report recommendations` uses the same read-only input
+and returns deterministic, evidence-linked review candidates for retries,
+failures, latency tails and model-cost benchmarks, not automatic fixes or
+verified savings. Small samples and missing evidence remain visible.
 See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
 This increment is not yet distributed through Homebrew.
 
