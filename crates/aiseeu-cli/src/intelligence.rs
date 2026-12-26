@@ -24,7 +24,10 @@ pub(super) fn load(workspace: &Path, scope: &Scope) -> Option<Snapshot> {
 }
 
 fn rows<'a>(v: &'a Value, key: &str) -> Result<&'a [Value], String> {
-    v[key].as_array().map(Vec::as_slice).ok_or_else(|| "missing report rows".into())
+    v[key]
+        .as_array()
+        .map(Vec::as_slice)
+        .ok_or_else(|| "missing report rows".into())
 }
 
 fn project(
@@ -40,10 +43,19 @@ fn project(
         let t = &m["totals"];
         for location in rows(row, "locations")? {
             callsites.push(json!([
-                row["callsite"], row["state"], location["file"], location["line"],
-                location["blob"], t["observed_attempts"], m["errors"], m["timeouts"],
-                t["confirmed_retries"], m["p95_duration_ms"], t["known_estimated_cost_usd_micros"],
-                t["known_cost_attempts"], m["runtime_evidence_preview"][0]
+                row["callsite"],
+                row["state"],
+                location["file"],
+                location["line"],
+                location["blob"],
+                t["observed_attempts"],
+                m["errors"],
+                m["timeouts"],
+                t["confirmed_retries"],
+                m["p95_duration_ms"],
+                t["known_estimated_cost_usd_micros"],
+                t["known_cost_attempts"],
+                m["runtime_evidence_preview"][0]
             ]));
         }
     }
@@ -53,14 +65,24 @@ fn project(
         let sources = rows(row, "observed_sources")?;
         if sources.is_empty() {
             model_rows.push(json!([
-                row["provider_hint"], row["model"], row["correlation"], row["catalog_status"],
-                refs, null, null
+                row["provider_hint"],
+                row["model"],
+                row["correlation"],
+                row["catalog_status"],
+                refs,
+                null,
+                null
             ]));
         }
         for source in sources {
             model_rows.push(json!([
-                row["provider_hint"], row["model"], row["correlation"], row["catalog_status"],
-                refs, source["source"], source["matched_group_rows"]
+                row["provider_hint"],
+                row["model"],
+                row["correlation"],
+                row["catalog_status"],
+                refs,
+                source["source"],
+                source["matched_group_rows"]
             ]));
         }
     }
@@ -70,9 +92,17 @@ fn project(
         let t = &m["totals"];
         let location = &row["source_location"];
         recommendations.push(json!([
-            row["callsite"], row["rule"], row["state"], location["file"], location["line"],
-            location["blob"], t["observed_attempts"], t["confirmed_retries"], m["p95_duration_ms"],
-            t["known_estimated_cost_usd_micros"], t["known_cost_attempts"],
+            row["callsite"],
+            row["rule"],
+            row["state"],
+            location["file"],
+            location["line"],
+            location["blob"],
+            t["observed_attempts"],
+            t["confirmed_retries"],
+            m["p95_duration_ms"],
+            t["known_estimated_cost_usd_micros"],
+            t["known_cost_attempts"],
             m["runtime_evidence_preview"][0]
         ]));
     }
@@ -80,10 +110,18 @@ fn project(
     if let Some(row) = validation {
         let delta = &row["candidate_minus_baseline"];
         validations.push(json!([
-            row["callsite"], row["rule"], row["status"], row["candidate_revision"],
-            row["paired_cases"], row["complete_fresh_pairs"], row["quality_regressions"],
-            delta["confirmed_retries"], delta["case_latency_p95_ms"],
-            delta["estimated_cost_usd_micros"], row["review_sha256"], row["projection_sha256"]
+            row["callsite"],
+            row["rule"],
+            row["status"],
+            row["candidate_revision"],
+            row["paired_cases"],
+            row["complete_fresh_pairs"],
+            row["quality_regressions"],
+            delta["confirmed_retries"],
+            delta["case_latency_p95_ms"],
+            delta["estimated_cost_usd_micros"],
+            row["review_sha256"],
+            row["projection_sha256"]
         ]));
     }
     Ok(json!({
@@ -116,8 +154,13 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
                 }
                 files.push(file.clone());
             }
-            "--model-catalog" | "--bindings" | "--review" | "--benchmark" | "--candidate-revision"
-            | "--callsite" | "--rule" => {
+            "--model-catalog"
+            | "--bindings"
+            | "--review"
+            | "--benchmark"
+            | "--candidate-revision"
+            | "--callsite"
+            | "--rule" => {
                 let value = iter.next().ok_or("missing option value")?;
                 if options.insert(flag.as_str(), value.as_str()).is_some() {
                     return Err("duplicate intelligence option".into());
@@ -127,7 +170,9 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
         }
     }
     if !apply || files.is_empty() {
-        return Err("select committed files and explicitly authorize preparation with --apply".into());
+        return Err(
+            "select committed files and explicitly authorize preparation with --apply".into(),
+        );
     }
     let (workspace, scope) = super::onboarding::connector_workspace()?;
     let root = workspace.parent().ok_or("workspace unavailable")?;
@@ -135,8 +180,14 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
     super::onboarding::regular(&db)?;
     let path = |p: &Path| p.to_str().map(str::to_owned).ok_or("invalid local path");
     let mut report_args = vec![
-        "--project".into(), scope.project.clone(), "--revision".into(),
-        scope.revision.clone(), "--repo".into(), path(root)?, "--db".into(), path(&db)?,
+        "--project".into(),
+        scope.project.clone(),
+        "--revision".into(),
+        scope.revision.clone(),
+        "--repo".into(),
+        path(root)?,
+        "--db".into(),
+        path(&db)?,
     ];
     let catalog = workspace.join("pricing.catalog");
     if std::fs::symlink_metadata(&catalog).is_ok() {
@@ -153,22 +204,39 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
         options.get("--model-catalog").map(Path::new),
         options.get("--bindings").map(Path::new),
     )?;
-    let benchmark_keys = ["--review","--benchmark","--candidate-revision","--callsite","--rule"];
+    let benchmark_keys = [
+        "--review",
+        "--benchmark",
+        "--candidate-revision",
+        "--callsite",
+        "--rule",
+    ];
     let validation = if confirmed || benchmark_keys.iter().any(|k| options.contains_key(k)) {
         if !confirmed || benchmark_keys.iter().any(|k| !options.contains_key(k)) {
-            return Err("benchmark options and owner confirmation must be supplied together".into());
+            return Err(
+                "benchmark options and owner confirmation must be supplied together".into(),
+            );
         }
-        let mut args = vec!["--project".into(),scope.project.clone(),"--baseline-revision".into(),
-            scope.revision.clone(),"--confirm-equivalent-workload".into()];
+        let mut args = vec![
+            "--project".into(),
+            scope.project.clone(),
+            "--baseline-revision".into(),
+            scope.revision.clone(),
+            "--confirm-equivalent-workload".into(),
+        ];
         for key in benchmark_keys {
-            args.push(if key == "--benchmark" {"--file".into()} else {key.into()});
+            args.push(if key == "--benchmark" {
+                "--file".into()
+            } else {
+                key.into()
+            });
             args.push(options[key].to_owned());
         }
         Some(super::recommendation_validation::build(&args)?)
     } else {
         None
     };
-    let snapshot = project(&scope,&inventory,&models,&review,validation.as_ref())?;
+    let snapshot = project(&scope, &inventory, &models, &review, validation.as_ref())?;
     Snapshot::parse(snapshot.clone(), &scope)?;
     if super::onboarding::head(root)? != scope.revision {
         return Err("project revision changed during preparation".into());
@@ -178,6 +246,8 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
         return Err("intelligence snapshot exceeds limit".into());
     }
     super::onboarding::write_new(&workspace.join(FILE), &text)?;
-    println!("Prepared private intelligence snapshot. Restart MCP; refresh dashboard. To replace, review and remove the previous snapshot in the terminal first.");
+    println!(
+        "Prepared private intelligence snapshot. Restart MCP; refresh dashboard. To replace, review and remove the previous snapshot in the terminal first."
+    );
     Ok(())
 }

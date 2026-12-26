@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from smoke_code import git
+from smoke_dashboard_live import session
 from smoke_otlp import run_receiver
 
 
@@ -140,6 +141,23 @@ def main():
         stored = json.loads((workspace / "intelligence.snapshot.json").read_text())
         assert stored["tables"]["validation"][0][2] == "supported_in_reviewed_benchmark"
         assert stored["tables"]["validation"][0][10] == digest
+        # Both real local transports expose only the approved compact projection.
+        with session(Path(absolute_binary), repo, os.environ.copy()) as (_, api, _):
+            page = api({"op": "intelligence", "view": "validation", "offset": 0})
+            assert page["rows"] == stored["tables"]["validation"]
+        messages = [
+            {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "protocolVersion": "2025-11-25", "capabilities": {},
+                "clientInfo": {"name": "fixture", "version": "1"}}},
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
+                "name": "get_recommendation_validation", "arguments": {"limit": 1}}},
+        ]
+        response = subprocess.run([absolute_binary, "mcp", "serve"], cwd=repo,
+                                  input="".join(json.dumps(m)+"\n" for m in messages),
+                                  text=True, capture_output=True, check=True, timeout=15)
+        reply = json.loads(response.stdout.splitlines()[-1])
+        assert json.loads(reply["result"]["content"][0]["text"])["rows"] == page["rows"]
         assert subprocess.run(validate_args[:-1], capture_output=True,
                               timeout=15).returncode != 0
         review_path.write_bytes(review_path.read_bytes() + b" ")

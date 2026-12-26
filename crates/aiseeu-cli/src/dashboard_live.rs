@@ -342,9 +342,13 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
         }
         "intelligence" if exact(v, &["op", "view", "offset"]) => {
             let view = v["view"].as_str().ok_or("invalid intelligence view")?;
-            let offset = v["offset"].as_u64().filter(|n| *n <= 2048).ok_or("invalid offset")? as usize;
+            let offset = v["offset"]
+                .as_u64()
+                .filter(|n| *n <= 2048)
+                .ok_or("invalid offset")? as usize;
             let snapshot = super::intelligence::load(&root, &scope);
-            aiseeu_report::intelligence::Snapshot::page(snapshot.as_ref(), &scope, view, offset, 20).map_err(str::to_string)
+            aiseeu_report::intelligence::Snapshot::page(snapshot.as_ref(), &scope, view, offset, 20)
+                .map_err(str::to_string)
         }
         "models" if exact(v, &["op", "offset"]) => {
             let offset = v["offset"]

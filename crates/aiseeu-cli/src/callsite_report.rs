@@ -149,25 +149,25 @@ pub(super) fn build(args: &[String]) -> Result<(Value, Value), String> {
             })
             .collect();
         json!({
-                "schema": "aiseeu.recommendation-review.v1",
-                "scope": {"project": scope.project, "revision": scope.revision},
-                "selected_files": files,
-                "runtime_source": report.source,
-                "price_catalog": catalog.as_ref().map(|c| &c.version),
-                "observed_attempts": report.observed_attempts,
-                "matched_attempts": report.matched_attempts,
-                "ambiguous_attempts": report.ambiguous_attempts,
-                "runtime_only_attempts": report.runtime_only_attempts,
-                "unmarked_invocations": report.unmarked_invocations,
-                "minimum_sample": MIN_SAMPLE,
-                "minimum_tail_ms": MIN_TAIL_MS,
-                "order": "rule_then_observed_signal_descending_then_callsite_id",
-                "callsite_coverage": coverage,
-                "review_candidates": reviews,
-                "actual_charges_usd_micros": null,
-                "verified_savings_usd_micros": null,
-                "limitations": "Review heuristics, not causal diagnosis, SLO, statistical confidence, or validated optimization. Selected committed files and one runtime source only. Evidence preview is a bounded sample of the callsite, not necessarily the triggering attempts. Empty candidates are not proof of healthy performance. No code or configuration changes applied."
-            })
+            "schema": "aiseeu.recommendation-review.v1",
+            "scope": {"project": scope.project, "revision": scope.revision},
+            "selected_files": files,
+            "runtime_source": report.source,
+            "price_catalog": catalog.as_ref().map(|c| &c.version),
+            "observed_attempts": report.observed_attempts,
+            "matched_attempts": report.matched_attempts,
+            "ambiguous_attempts": report.ambiguous_attempts,
+            "runtime_only_attempts": report.runtime_only_attempts,
+            "unmarked_invocations": report.unmarked_invocations,
+            "minimum_sample": MIN_SAMPLE,
+            "minimum_tail_ms": MIN_TAIL_MS,
+            "order": "rule_then_observed_signal_descending_then_callsite_id",
+            "callsite_coverage": coverage,
+            "review_candidates": reviews,
+            "actual_charges_usd_micros": null,
+            "verified_savings_usd_micros": null,
+            "limitations": "Review heuristics, not causal diagnosis, SLO, statistical confidence, or validated optimization. Selected committed files and one runtime source only. Evidence preview is a bounded sample of the callsite, not necessarily the triggering attempts. Empty candidates are not proof of healthy performance. No code or configuration changes applied."
+        })
     };
     let rows: Vec<_> =
         report
@@ -186,28 +186,28 @@ pub(super) fn build(args: &[String]) -> Result<(Value, Value), String> {
             })
             .collect();
     let inventory_report = json!({
-            "schema": "aiseeu.callsite-inventory.v1",
-            "scope": {"project": scope.project, "revision": scope.revision},
-            "selected_files": files,
-            "coverage": "selected_committed_files_only",
-            "runtime_source": report.source,
-            "price_catalog": catalog.as_ref().map(|c| &c.version),
-            "observed_attempts": report.observed_attempts,
-            "matched_attempts": report.matched_attempts,
-            "ambiguous_attempts": report.ambiguous_attempts,
-            "runtime_only_attempts": report.runtime_only_attempts,
-            "runtime_only_callsites": report.runtime_only_callsites,
-            "runtime_only_preview": report.runtime_only_preview.iter().map(|(id, count)| {
-                json!({"callsite": id, "observed_attempts": count})
-            }).collect::<Vec<_>>(),
-            "runtime_only_preview_truncated": report.runtime_only_callsites > PREVIEW_LIMIT,
-            "unmarked_invocations": report.unmarked_invocations,
-            "callsites": rows,
-            "unattributed_runtime_metrics": metrics(&report.unattributed),
-            "actual_charges_usd_micros": null,
-            "verified_savings_usd_micros": null,
-            "limitations": "Explicit marker ID in selected committed files and same-revision runtime claim only; not deployment attestation, global marker uniqueness, causal attribution or provider binding. One saved runtime source; no cross-source aggregation. Missing price/usage remains unknown. Unattributed runtime has no source location. No changes applied."
-        });
+        "schema": "aiseeu.callsite-inventory.v1",
+        "scope": {"project": scope.project, "revision": scope.revision},
+        "selected_files": files,
+        "coverage": "selected_committed_files_only",
+        "runtime_source": report.source,
+        "price_catalog": catalog.as_ref().map(|c| &c.version),
+        "observed_attempts": report.observed_attempts,
+        "matched_attempts": report.matched_attempts,
+        "ambiguous_attempts": report.ambiguous_attempts,
+        "runtime_only_attempts": report.runtime_only_attempts,
+        "runtime_only_callsites": report.runtime_only_callsites,
+        "runtime_only_preview": report.runtime_only_preview.iter().map(|(id, count)| {
+            json!({"callsite": id, "observed_attempts": count})
+        }).collect::<Vec<_>>(),
+        "runtime_only_preview_truncated": report.runtime_only_callsites > PREVIEW_LIMIT,
+        "unmarked_invocations": report.unmarked_invocations,
+        "callsites": rows,
+        "unattributed_runtime_metrics": metrics(&report.unattributed),
+        "actual_charges_usd_micros": null,
+        "verified_savings_usd_micros": null,
+        "limitations": "Explicit marker ID in selected committed files and same-revision runtime claim only; not deployment attestation, global marker uniqueness, causal attribution or provider binding. One saved runtime source; no cross-source aggregation. Missing price/usage remains unknown. Unattributed runtime has no source location. No changes applied."
+    });
     Ok((inventory_report, recommendation_report))
 }
 

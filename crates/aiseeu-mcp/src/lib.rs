@@ -117,7 +117,12 @@ fn project_tools() -> Value {
             &["source"],
         )
     };
-    let intelligence_page = || schema(json!({"offset":{"type":"integer","minimum":0,"maximum":2048},"limit":{"type":"integer","minimum":1,"maximum":50}}), &[]);
+    let intelligence_page = || {
+        schema(
+            json!({"offset":{"type":"integer","minimum":0,"maximum":2048},"limit":{"type":"integer","minimum":1,"maximum":50}}),
+            &[],
+        )
+    };
     list.extend([
         tool("get_callsite_inventory","Read prepared selected-file callsite evidence.",intelligence_page()),
         tool("get_model_intelligence","Read prepared model identity matches; not execution or availability.",intelligence_page()),
@@ -159,13 +164,23 @@ fn call_project(
     let finding = report.and_then(Report::finding);
     use aiseeu_report::connector_contract as contract;
     let result = match name {
-        "get_callsite_inventory" | "get_model_intelligence" | "get_recommendation_review" | "get_recommendation_validation" => {
-            if obj.keys().any(|k| !["offset", "limit"].contains(&k.as_str())) {
+        "get_callsite_inventory"
+        | "get_model_intelligence"
+        | "get_recommendation_review"
+        | "get_recommendation_validation" => {
+            if obj
+                .keys()
+                .any(|k| !["offset", "limit"].contains(&k.as_str()))
+            {
                 return Err("unexpected arguments");
             }
             let number = |key: &str, default: u64, min: u64, max: u64| match obj.get(key) {
                 None => Ok(default as usize),
-                Some(v) => v.as_u64().filter(|n| (min..=max).contains(n)).map(|n| n as usize).ok_or("invalid pagination"),
+                Some(v) => v
+                    .as_u64()
+                    .filter(|n| (min..=max).contains(n))
+                    .map(|n| n as usize)
+                    .ok_or("invalid pagination"),
             };
             let view = match name {
                 "get_callsite_inventory" => "callsites",
@@ -173,7 +188,13 @@ fn call_project(
                 "get_recommendation_review" => "recommendations",
                 _ => "validation",
             };
-            Snapshot::page(intelligence, &overview.scope, view, number("offset",0,0,2048)?, number("limit",20,1,50)?)?
+            Snapshot::page(
+                intelligence,
+                &overview.scope,
+                view,
+                number("offset", 0, 0, 2048)?,
+                number("limit", 20, 1, 50)?,
+            )?
         }
         "get_connector_hub" if obj.is_empty() => overview.connector_hub(),
         "get_model_registry" => {
