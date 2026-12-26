@@ -96,8 +96,10 @@ The development increment is independent of the published experimental alpha.4 f
   projection; mock contract and offline CLI acceptance required.
 - [ ] Real provider acceptance, verified account context where supported, retry
   policy/rate-limit handling and independent security review (not proven by mocks).
-- [ ] Dynamic or custom identifiers with explicit reviewed mapping; no arbitrary
-  committed-string export or alias guessing.
+- [ ] Dynamic environment-reference candidate: Go/Python/JS/TS lexical hints and
+  opt-in reviewed model-only mappings scoped to committed revision; offline acceptance.
+- [ ] Structured configuration, gateway routing and reviewed custom or indirect
+  identifiers; no arbitrary committed-string export or alias guessing.
 - [ ] Callsite-level correlation via validated runtime attributes and revision identity,
   then multi-language instrumentation, evidence-backed recommendations and verification.
 - [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security

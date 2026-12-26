@@ -39,9 +39,12 @@ evidence input, not a pricing catalog or a live provider response. The native li
 credential-header separation, bounded pagination, an in-memory provider listing
 and exact correlation with vetted references. Public Replicate listings are separate
 from credential-visible lists. No provider response is persisted, and scope does
-not prove account identity, entitlement or invocation capability. Dynamic resolution,
-verified callsite attribution, UI/MCP exposure and real provider acceptance remain
-future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
+not prove account identity, entitlement or invocation capability. A bounded committed lexical environment-reference candidate adds
+allowlisted variable names and optional reviewed project/revision mappings.
+It never reads effective environment values or secret/configuration files;
+reviewed identities remain assertions and are distinct from runtime observation.
+Structured configuration and gateway resolution, verified callsite attribution,
+UI/MCP exposure and real provider acceptance remain future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
 
 ### Implementation checkpoint (development branch)
 

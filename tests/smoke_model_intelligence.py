@@ -15,7 +15,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="aiseeu-models-") as tmp:
         root = Path(tmp)
         git(root, "init", "-q", "--template=")
-        (root / "gateway.py").write_text('model = "gpt-4o"\n')
+        (root / "gateway.py").write_text(
+            'model = "gpt-4o"\n'
+            'model = os.getenv("GEMINI_MODEL")\n'
+            'model = os.getenv("ANTHROPIC_MODEL")\n'
+            'model = os.getenv("SYNTHETIC_SECRET_NAME")\n'
+        )
         git(root, "add", "gateway.py")
         git(root, "commit", "-qm", "synthetic model reference")
         revision = git(root, "rev-parse", "HEAD")
@@ -51,6 +56,40 @@ def main():
         assert empty["models"][0]["model"] == "gpt-4o"
         assert empty["models"][0]["correlation"] == "no_identity_match"
         assert empty["models"][0]["catalog_status"] == "not_supplied"
+        unresolved = empty["dynamic_bindings"]["unresolved_references"]
+        assert {r["variable"] for r in unresolved} == {"GEMINI_MODEL", "ANTHROPIC_MODEL"}
+        assert "SYNTHETIC_SECRET_NAME" not in json.dumps(empty)
+        # Actual runtime environment values are not read, even for allowlisted names.
+        os.environ["GEMINI_MODEL"] = "synthetic-private-value"
+        bindings = root / "reviewed-bindings.json"
+        binding_fixture = {
+            "schema": "aiseeu.model-bindings.v1",
+            "project": "pilot", "revision": revision,
+            "bindings": [
+                {"variable": "GEMINI_MODEL", "provider": "google", "model": "gemini-2.5-flash"},
+                {"variable": "LLM_MODEL", "provider": "openai", "model": "gpt-4o"},
+            ],
+        }
+        bindings.write_text(json.dumps(binding_fixture))
+        raw = run("models", "correlate", "--bindings", str(bindings)).stdout
+        assert "synthetic-private-value" not in raw
+        resolved = json.loads(raw)
+        google = next(row for row in resolved["models"] if row["provider_hint"] == "google")
+        assert google["model"] == "gemini-2.5-flash"
+        assert google["references"][0]["status"] == "reviewed_binding_reference"
+        assert resolved["dynamic_bindings"]["mapped_reference_count"] == 1
+        assert resolved["dynamic_bindings"]["unused_mapping_count"] == 1
+        assert resolved["dynamic_bindings"]["unresolved_references"][0]["variable"] == "ANTHROPIC_MODEL"
+        binding_fixture["bindings"][0]["provider"] = "openai"
+        bindings.write_text(json.dumps(binding_fixture))
+        run("models", "correlate", "--bindings", str(bindings), ok=False)
+        binding_fixture["bindings"][0]["provider"] = "google"
+        binding_fixture["bindings"][0]["model"] = "synthetic-private-model"
+        bindings.write_text(json.dumps(binding_fixture))
+        rejected = run("models", "correlate", "--bindings", str(bindings), ok=False)
+        assert "synthetic-private-model" not in rejected.stderr
+        binding_fixture["bindings"][0]["model"] = "gemini-2.5-flash"
+        bindings.write_text(json.dumps(binding_fixture))
         catalog = root / "catalog.json"
         fixture = {
             "schema": "aiseeu.provider-model-catalog.v1",
@@ -68,6 +107,13 @@ def main():
         assert report["models"][0]["catalog_status"] == "listed_in_snapshot"
         assert report["catalog"]["kind"] == "user_supplied_unverified_snapshot"
         assert report["models"][0]["correlation"] == "no_identity_match"
+        combined = json.loads(run("models", "correlate", "--catalog", str(catalog),
+                                  "--bindings", str(bindings)).stdout)
+        assert len(combined["models"]) == 2
+        assert combined["dynamic_bindings"]["mapped_reference_count"] == 1
+        binding_fixture["revision"] = "other"
+        bindings.write_text(json.dumps(binding_fixture))
+        run("models", "correlate", "--bindings", str(bindings), ok=False)
         fixture["revision"] = "other"
         catalog.write_text(json.dumps(fixture))
         run("models", "correlate", "--catalog", str(catalog), ok=False)

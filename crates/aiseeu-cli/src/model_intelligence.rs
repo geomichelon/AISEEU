@@ -76,6 +76,96 @@ fn load_catalog(path: &Path, scope: &Scope) -> Result<Catalog, String> {
     parse_catalog(&value, scope)
 }
 
+type Bindings = BTreeMap<&'static str, (&'static str, &'static str)>;
+
+fn parse_bindings(value: &Value, scope: &Scope) -> Result<Bindings, String> {
+    use aiseeu_application::discovery::models::{env_binding, known};
+    let invalid = || "invalid or out-of-scope reviewed model bindings".to_owned();
+    if value.as_object().map(|o| o.len()) != Some(4)
+        || value["schema"] != "aiseeu.model-bindings.v1"
+        || value["project"].as_str() != Some(scope.project.as_str())
+        || value["revision"].as_str() != Some(scope.revision.as_str())
+    {
+        return Err(invalid());
+    }
+    let entries = value["bindings"].as_array().ok_or_else(invalid)?;
+    if entries.len() > 16 {
+        return Err(invalid());
+    }
+    let mut bindings = BTreeMap::new();
+    for entry in entries {
+        let (variable, expected) = entry["variable"]
+            .as_str()
+            .and_then(env_binding)
+            .ok_or_else(invalid)?;
+        let (provider, model) = entry["model"]
+            .as_str()
+            .and_then(known)
+            .ok_or_else(invalid)?;
+        if entry.as_object().map(|o| o.len()) != Some(3)
+            || entry["provider"].as_str() != Some(provider)
+            || expected.is_some_and(|expected| expected != provider)
+            || bindings.insert(variable, (provider, model)).is_some()
+        {
+            return Err(invalid());
+        }
+    }
+    Ok(bindings)
+}
+
+fn load_bindings(path: &Path, scope: &Scope) -> Result<Bindings, String> {
+    const MAX_BYTES: u64 = 16 * 1024;
+    super::onboarding::regular(path)?;
+    let mut bytes = Vec::new();
+    File::open(path)
+        .map_err(|_| "reviewed model bindings unavailable")?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "reviewed model bindings read failed")?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("reviewed model bindings too large".into());
+    }
+    let value = serde_json::from_slice(&bytes).map_err(|_| "invalid model bindings JSON")?;
+    parse_bindings(&value, scope)
+}
+
+fn apply_bindings(discovery: &mut Value, bindings: Option<&Bindings>) -> Result<Value, String> {
+    let dynamic = discovery["dynamic_references"]
+        .as_array()
+        .ok_or("dynamic model references missing")?;
+    let mut reviewed = Vec::new();
+    let mut unresolved = Vec::new();
+    let mut used = BTreeSet::new();
+    for reference in dynamic {
+        let variable = reference["variable"]
+            .as_str()
+            .ok_or("dynamic model reference missing variable")?;
+        if let Some(&(provider, model)) = bindings.and_then(|b| b.get(variable)) {
+            let mut matched = reference.clone();
+            matched["status"] = json!("reviewed_binding_reference");
+            matched["provider_hint"] = json!(provider);
+            matched["model"] = json!(model);
+            reviewed.push(matched);
+            used.insert(variable.to_owned());
+        } else {
+            unresolved.push(reference.clone());
+        }
+    }
+    let metadata = json!({
+        "kind": if bindings.is_some() {"user_supplied_unverified_mapping"} else {"not_supplied"},
+        "mapped_reference_count": reviewed.len(),
+        "mapped_variables": used.len(),
+        "unused_mapping_count": bindings.map_or(0, |b| b.len() - used.len()),
+        "unresolved_references": unresolved,
+        "limitations": "Reviewed mappings are user assertions for this project revision, not effective environment values, deployment configuration, or proof of execution."
+    });
+    discovery["references"]
+        .as_array_mut()
+        .ok_or("model discovery references missing")?
+        .extend(reviewed);
+    Ok(metadata)
+}
+
 #[derive(Default)]
 struct Evidence<'a> {
     references: Vec<&'a Value>,
@@ -197,6 +287,12 @@ fn correlate(
 
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     use super::provider_catalog::{Provider, fetch};
+    let (args, bindings_path) = match args {
+        [first, rest @ .., flag, file] if first == "correlate" && flag == "--bindings" => {
+            (&args[..rest.len() + 1], Some(Path::new(file)))
+        }
+        _ => (args, None),
+    };
     let (catalog_path, live_provider) = match args {
         [action] if action == "correlate" => (None, None),
         [action, flag, path] if action == "correlate" && flag == "--catalog" => {
@@ -216,7 +312,7 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes]; models catalog PROVIDER --yes"
+                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE]; models catalog PROVIDER --yes"
                     .into(),
             );
         }
@@ -228,8 +324,14 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         .map(|path| load_catalog(path, &scope))
         .transpose()?;
     let overview = super::overview::collect(&workspace, &scope);
-    let hints = discovery.connector_hints();
-    let mut result = correlate(&hints["model_discovery"], &overview, catalog.as_ref())?;
+    let bindings = bindings_path
+        .map(|path| load_bindings(path, &scope))
+        .transpose()?;
+    let mut hints = discovery.connector_hints();
+    let model_discovery = &mut hints["model_discovery"];
+    let binding_evidence = apply_bindings(model_discovery, bindings.as_ref())?;
+    let mut result = correlate(model_discovery, &overview, catalog.as_ref())?;
+    result["dynamic_bindings"] = binding_evidence;
     if let Some(provider) = live_provider {
         let live = fetch(&workspace, provider)?;
         result["live_catalog"] = live.metadata();

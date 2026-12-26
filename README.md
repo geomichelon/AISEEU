@@ -70,6 +70,11 @@ OpenAI, Anthropic and the Gemini Developer API, plus Replicate's public catalog:
 `aiseeu models correlate --provider PROVIDER --yes` to compare listed models
 with committed references in memory. It does not make inference requests and
 never treats listing as proof of entitlement or earlier usage.
+The committed scanner also discovers selected model environment-reference
+syntax in Go, Python and JavaScript/TypeScript. Use
+`aiseeu models correlate --bindings FILE` with a reviewed, revision-scoped
+model-only mapping to correlate these references without reading environment
+values or secrets. Unmapped references remain unresolved.
 This increment is not yet distributed through Homebrew.
 
 ### Alpha.4 development — Connector Hub and AI Model Registry

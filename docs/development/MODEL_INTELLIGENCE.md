@@ -113,10 +113,56 @@ Provider contracts: [OpenAI](https://developers.openai.com/api/reference/resourc
 [Gemini](https://aistudio.google.com/api-reference/models/list-models),
 [Replicate](https://replicate.com/docs/reference/http#models.list).
 
+## Reviewed dynamic environment bindings
+
+The committed source scan now detects same-line, simple model-key assignments
+using Go `os.Getenv`, Python `os.getenv`, `os.environ[]` or
+`os.environ.get`, and JavaScript/TypeScript `process.env.NAME` or
+`process.env["NAME"]`. These are lexical syntax hints, not dataflow or
+language parsing. Comments and string/template contents are skipped.
+Only a fixed reviewed list of model-related variable names is returned;
+unknown names and values are not exposed. Neither the current environment nor
+`.env`, deployment configuration, secrets or working-tree contents are read.
+Fallbacks, indirect aliases, gateway routing and custom identifiers remain
+unsupported. Each file and project has separate bounded dynamic-reference
+coverage.
+
+By default `models correlate` shows unresolved environment references separately.
+To review an explicit project/revision mapping, create a local JSON file
+containing only the reviewed variable, provider and model IDs:
+
+```json
+{
+  "schema": "aiseeu.model-bindings.v1",
+  "project": "pilot",
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "bindings": [
+    {"variable":"GEMINI_MODEL","provider":"google","model":"gemini-2.5-flash"}
+  ]
+}
+```
+
+Replace the sample scope with the initialized project's exact scope. Run:
+
+```sh
+aiseeu models correlate --bindings /path/to/reviewed-bindings.json
+aiseeu models correlate --catalog /path/to/reviewed-models.json --bindings /path/to/reviewed-bindings.json
+aiseeu models correlate --provider google --yes --bindings /path/to/reviewed-bindings.json
+```
+
+The mapping is opt-in, regular-file-only, bounded to 16 KiB / 16 entries, and
+validates scope, exact fields, unique variable names, known model IDs and
+provider consistency. Unknown inputs are rejected without echoing their values.
+Only variables detected in committed code contribute identity candidates,
+tagged `reviewed_binding_reference`; unused mappings are counted without
+exposing their values. A mapping is a user assertion, not the effective
+environment value, deployment state, or source-to-runtime proof. No files are
+written and no provider calls occur unless the separate live option is approved.
+
 ## Next acceptance stages
 
 - Live provider authorization/response compatibility, explicit account/workspace
   binding where supported, Retry-After handling, and independent security review.
-- Explicit reviewed dynamic/custom model mappings and runtime callsite identity.
+- Real project acceptance of reviewed bindings; custom identifiers, structured configuration/gateway routing, and verified runtime callsite identity.
 - Dashboard and MCP integration, staging acceptance with a real project, and
   independent security review before a release or Homebrew update.
