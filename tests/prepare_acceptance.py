@@ -9,12 +9,13 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import tomllib
 from unittest.mock import patch
 
 from smoke_otlp import run_receiver
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "aiseeu 0.1.0-alpha.4"
+VERSION = "aiseeu " + tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
 
 
 def digest(path):
