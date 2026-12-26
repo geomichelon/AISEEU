@@ -455,7 +455,9 @@ fn main() -> ExitCode {
         };
     }
     if args.first().is_some_and(|arg| arg == "report")
-        && args.get(1).is_some_and(|arg| arg == "validate-recommendation")
+        && args
+            .get(1)
+            .is_some_and(|arg| arg == "validate-recommendation")
     {
         return match recommendation_validation::dispatch(&args[2..]) {
             Ok(()) => ExitCode::SUCCESS,

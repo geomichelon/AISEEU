@@ -27,7 +27,9 @@ impl Measurement {
                 .is_some_and(|(a, f)| f > a)
             || self.attempts.zip(self.retries).is_some_and(|(a, r)| r >= a)
             || self.latency_ms.is_some_and(|n| n > 86_400_000)
-            || self.estimated_cost_micros.is_some_and(|n| n > 1_000_000_000_000)
+            || self
+                .estimated_cost_micros
+                .is_some_and(|n| n > 1_000_000_000_000)
             || (self.terminal_error == Some(true) && self.quality_pass == Some(true))
             || (self.terminal_error == Some(true) && self.failed_attempts == Some(0))
         {
@@ -143,7 +145,9 @@ pub fn validate(rule: Rule, pairs: &[Pair]) -> Result<Decision, EvidenceError> {
     let candidate = summarize(pairs.iter().map(|p| &p.candidate));
     let quality_regressions = pairs
         .iter()
-        .filter(|p| p.baseline.quality_pass == Some(true) && p.candidate.quality_pass == Some(false))
+        .filter(|p| {
+            p.baseline.quality_pass == Some(true) && p.candidate.quality_pass == Some(false)
+        })
         .count();
     if candidate.quality_passes == 0 {
         reasons.push("no_candidate_quality_pass");
@@ -173,7 +177,9 @@ pub fn validate(rule: Rule, pairs: &[Pair]) -> Result<Decision, EvidenceError> {
         Rule::InspectConfirmedRetries => candidate.retries < baseline.retries,
         Rule::InvestigateFailures => candidate.failed_attempts < baseline.failed_attempts,
         Rule::InvestigateLatencyTail => candidate.p95_ms < baseline.p95_ms,
-        Rule::BenchmarkModelCost => candidate.estimated_cost_micros < baseline.estimated_cost_micros,
+        Rule::BenchmarkModelCost => {
+            candidate.estimated_cost_micros < baseline.estimated_cost_micros
+        }
     };
     if !improved {
         reasons.push("objective_not_improved");
@@ -240,7 +246,9 @@ mod tests {
         rows.reverse();
         assert_eq!(decision, validate(Rule::BenchmarkModelCost, &rows).unwrap());
         assert_eq!(
-            validate(Rule::BenchmarkModelCost, &rows[..19]).unwrap().status,
+            validate(Rule::BenchmarkModelCost, &rows[..19])
+                .unwrap()
+                .status,
             "insufficient_evidence"
         );
         rows[0].candidate.estimated_cost_micros = None;
