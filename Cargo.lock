@@ -13,14 +13,14 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-application"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-domain",
 ]
 
 [[package]]
 name = "aiseeu-cli"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -41,11 +41,11 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-domain"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 
 [[package]]
 name = "aiseeu-go"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-infrastructure"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -71,7 +71,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-mcp"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-report",
  "serde_json",
@@ -79,7 +79,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-otlp"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",
@@ -93,7 +93,7 @@ dependencies = [
 
 [[package]]
 name = "aiseeu-report"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 dependencies = [
  "aiseeu-application",
  "aiseeu-domain",

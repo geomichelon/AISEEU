@@ -42,7 +42,7 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
-### Experimental alpha.4 source formula
+### Experimental source formula
 
 The separate keg-only experimental source-build formula is available from the tap.
 It compiles locally with developer tools; it is not a signed/notarized prebuilt artifact.
@@ -50,6 +50,7 @@ It compiles locally with developer tools; it is not a signed/notarized prebuilt 
 ```sh
 brew update
 brew install --formula geomichelon/tap/aiseeu-alpha
+# If already installed: brew upgrade --formula geomichelon/tap/aiseeu-alpha
 export PATH="$(brew --prefix geomichelon/tap/aiseeu-alpha)/bin:$PATH"
 aiseeu --version
 ```
@@ -91,7 +92,7 @@ Prepare an opt-in private snapshot with `aiseeu intelligence prepare --file REL 
 The configured MCP and live dashboard expose four paginated intelligence views
 without network access or arbitrary path arguments. See [unified MCP](docs/development/UNIFIED_MCP.md).
 See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
-This increment is not yet distributed through Homebrew.
+Alpha.5 is the next experimental source-formula candidate. Check the [tap](https://github.com/geomichelon/homebrew-tap) for the currently approved revision and version. No prebuilt alpha.5 release is authorized by this source-channel update.
 
 ### Alpha.4 development — Connector Hub and AI Model Registry
 

@@ -84,7 +84,7 @@ Next increment:
 ## Alpha.5 — Intelligent Discovery & Correlation (development)
 
 First candidate: [Model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
-The development increment is independent of the published experimental alpha.4 formula.
+The alpha.5 increment is a candidate for the experimental source-build formula after exact-revision CI and tap acceptance. The binary Cask, attested archive and production gates are separate.
 
 - [ ] Exact case-sensitive provider/model joins of committed literal references and
   validated activity groups, preserving source boundaries and revision scope; require
