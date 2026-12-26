@@ -89,9 +89,10 @@ pub fn review_candidates(inventory: &Inventory) -> Vec<Candidate<'_>> {
         if t.attempts >= MIN_SAMPLE
             && t.known == t.attempts
             && m.costs.groups.len() == 1
-            && m.costs.groups.keys().all(|g| {
-                g.provider.is_some() && g.model.is_some() && g.profile.is_some()
-            })
+            && m.costs
+                .groups
+                .keys()
+                .all(|g| g.provider.is_some() && g.model.is_some() && g.profile.is_some())
             && let Some(cost) = t.known_cost.filter(|cost| *cost > 0)
         {
             add(Rule::BenchmarkModelCost, cost);
