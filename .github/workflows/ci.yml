@@ -26,6 +26,7 @@ jobs:
         run: |
           bash -n scripts/notarize_macos.sh
           python3 tests/test_notarization_evidence.py
+          python3 tests/test_release_notice_retry.py
       - name: Offline dashboard interaction contract
         run: node tests/dashboard_interaction.cjs
       - name: Live dashboard role and discovery UI contract

@@ -22,6 +22,7 @@ mod aws_billing;
 mod azure_billing;
 mod billing;
 mod billing_projection;
+mod callsite_report;
 mod cloud_metrics;
 mod connector;
 mod connector_builder;
@@ -54,6 +55,7 @@ ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory
 cost estimate: read-only estimated costs using a user-supplied versioned catalog\n\
 code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go ...]\n\
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--since COMMIT] [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
@@ -445,6 +447,17 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("billing failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "report")
+        && args.get(1).is_some_and(|arg| arg == "callsites")
+    {
+        return match callsite_report::dispatch(&args[2..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("callsite report failed: {error}");
                 ExitCode::FAILURE
             }
         };

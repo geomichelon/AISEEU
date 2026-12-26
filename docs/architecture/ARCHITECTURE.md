@@ -43,7 +43,14 @@ not prove account identity, entitlement or invocation capability. A bounded comm
 allowlisted variable names and optional reviewed project/revision mappings.
 It never reads effective environment values or secret/configuration files;
 reviewed identities remain assertions and are distinct from runtime observation.
-Structured configuration and gateway resolution, verified callsite attribution,
+A multi-callsite inventory candidate validates one revision-scoped runtime
+snapshot before partitioning deduplicated attempts against explicit marker IDs
+in bounded selected committed files. Only unambiguous markers receive
+per-location metrics; unmatched and ambiguous attempts stay unattributed.
+Optional reviewed pricing yields known estimated subtotals and missing coverage,
+never actual charges or verified savings. Selected-file identity is not
+project-wide marker uniqueness, deployment attestation or causation.
+Structured configuration/gateway resolution, verified deployment attribution,
 UI/MCP exposure and real provider acceptance remain future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
 
 ### Implementation checkpoint (development branch)

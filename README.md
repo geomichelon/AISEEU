@@ -75,6 +75,11 @@ syntax in Go, Python and JavaScript/TypeScript. Use
 `aiseeu models correlate --bindings FILE` with a reviewed, revision-scoped
 model-only mapping to correlate these references without reading environment
 values or secrets. Unmapped references remain unresolved.
+A new `aiseeu report callsites` candidate inventories multiple explicit markers
+in reviewed committed files, correlates same-revision saved runtime evidence,
+and reports per-location latency, errors, retries and optional estimated costs.
+Unmatched and ambiguous telemetry remains a separate unattributed aggregate.
+See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
 This increment is not yet distributed through Homebrew.
 
 ### Alpha.4 development — Connector Hub and AI Model Registry

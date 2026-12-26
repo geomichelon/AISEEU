@@ -100,8 +100,11 @@ The development increment is independent of the published experimental alpha.4 f
   opt-in reviewed model-only mappings scoped to committed revision; offline acceptance.
 - [ ] Structured configuration, gateway routing and reviewed custom or indirect
   identifiers; no arbitrary committed-string export or alias guessing.
-- [ ] Callsite-level correlation via validated runtime attributes and revision identity,
-  then multi-language instrumentation, evidence-backed recommendations and verification.
+- [ ] Multi-callsite inventory candidate: explicit committed markers, one validated
+  runtime source, attempt/cost/latency metrics, ambiguous and runtime-only partition,
+  bounded evidence previews; synthetic and selected-file acceptance required.
+- [ ] Real deployment identity verification, project-wide marker coverage,
+  evidence-backed recommendations and validation.
 - [ ] Dashboard/MCP presentation, staging pilot (Archmazing), independent security
   review, and signed/attested release candidate.
 

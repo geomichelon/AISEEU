@@ -18,6 +18,8 @@ def main():
         repo.mkdir()
         git(repo, "init", "-q", "--template=")
         (repo / "gateway.py").write_text("# aiseeu:callsite generate\nclient.responses.create(x)\n")
+        (repo / "unused.py").write_text("# aiseeu:callsite unused\nclient.responses.create(x)\n")
+        (repo / "duplicate.py").write_text("# aiseeu:callsite generate\nclient.responses.create(x)\n")
         git(repo, "add", ".")
         git(repo, "commit", "-qm", "synthetic marker")
         revision = git(repo, "rev-parse", "HEAD")
@@ -32,6 +34,37 @@ def main():
         assert data["known_estimated_cost_usd_micros"] == "200004"
         assert data["p95_duration_ms"] is not None and data["retry_policy_location"] is None
         assert data["verified_savings_usd_micros"] is None
+        # Selected scope, exact marker association and no inferred location.
+        inventory_args = [binary, "report", "callsites", "--project", "pilot", "--revision", revision,
+                          "--repo", str(repo), "--db", str(db)]
+        def inventory(*options):
+            return json.loads(subprocess.check_output(inventory_args + list(options), text=True, timeout=15))
+
+        result = inventory("--catalog", str(catalog), "--file", "gateway.py", "--file", "unused.py")
+        assert result["observed_attempts"] == 2 and result["matched_attempts"] == 2
+        assert result["runtime_only_attempts"] == result["ambiguous_attempts"] == 0
+        rows = {row["callsite"]: row for row in result["callsites"]}
+        assert rows["generate"]["state"] == "exact_marker_match"
+        assert rows["generate"]["metrics"]["totals"]["known_estimated_cost_usd_micros"] == "200004"
+        assert rows["generate"]["metrics"]["totals"]["confirmed_retries"] == 1
+        assert rows["unused"]["state"] == "no_observed_attempts" and rows["unused"]["metrics"] is None
+        assert result["actual_charges_usd_micros"] is None
+        assert result["verified_savings_usd_micros"] is None
+        no_price = inventory("--file", "gateway.py")
+        assert no_price["callsites"][0]["metrics"]["totals"]["known_estimated_cost_usd_micros"] is None
+        assert no_price["callsites"][0]["metrics"]["totals"]["unknown_cost_attempts"] == 2
+        missing = inventory("--file", "unused.py")
+        assert missing["matched_attempts"] == 0 and missing["runtime_only_attempts"] == 2
+        assert missing["unattributed_runtime_metrics"]["totals"]["observed_attempts"] == 2
+        ambiguous = inventory("--file", "gateway.py", "--file", "duplicate.py")
+        assert ambiguous["matched_attempts"] == 0 and ambiguous["ambiguous_attempts"] == 2
+        assert ambiguous["callsites"][0]["state"] == "ambiguous_marker"
+        assert ambiguous["callsites"][0]["metrics"] is None
+        assert len(ambiguous["callsites"][0]["locations"]) == 2
+        wrong_scope = inventory_args.copy()
+        wrong_scope[wrong_scope.index("--revision") + 1] = "0" * 40
+        assert subprocess.run(wrong_scope + ["--file", "gateway.py"],
+                              capture_output=True, timeout=15).returncode != 0
         assert hashlib.sha256(db.read_bytes()).hexdigest() == before
         print("Marked non-Go source-cost report smoke passed")
 

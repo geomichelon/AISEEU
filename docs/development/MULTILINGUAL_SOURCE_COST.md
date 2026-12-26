@@ -7,3 +7,45 @@ aiseeu report source-cost --project pilot --revision "$REV" --repo /path/to/proj
 ```
 
 The JSON report links the committed language, file, blob and line to observed attempts, error and unknown outcome counts, confirmed and unresolved retry links, estimated cost coverage and retry cost, nearest-rank p50/p95 latency and bounded evidence IDs. Only the selected files are checked. Exact marker equality is not proof of provider identity or of causation; the report leaves retry-policy location, actual charges and verified savings null. The existing Go-only retry-policy report and six MCP tools remain unchanged. No source edits, automatic recommendations, broad policy analysis or paid requests are made. Test real language/package patterns and validate source identity on staging before relying on this experimental report.
+
+## Multi-callsite inventory (alpha.5 development)
+
+For a selected set of up to 16 committed supported source files and exactly one
+saved normalized runtime snapshot:
+
+```sh
+aiseeu report callsites --project pilot --revision "$REV" --repo /path/to/project \
+  --db /private/telemetry.sqlite --catalog /private/pricing.catalog \
+  --file gateway.py --file retry.go
+```
+
+The optional pricing catalog can be omitted: counts, errors, timeouts,
+retry links and p50/p95 latency are still available; costs remain unknown.
+The inventory validates all stored observations first (exact project/revision,
+single source, no conflicting identities), deduplicates exact replay, then
+partitions the saved attempts into exact marker matches, ambiguous marker
+attempts and runtime-only attempts. A unique explicit marker and supported
+unambiguous invocation in the selected files are required to associate
+metrics with a committed location. Duplicate marker IDs across selected
+files, or a line with more than one candidate, never receive attributed metrics.
+Malformed or unavailable selected source fails closed. Unmarked candidates are
+counted, and unique markers without observed attempts receive a distinct state
+with null metrics, not a claim that the code was never used.
+
+The JSON schema is `aiseeu.callsite-inventory.v1`. It includes scope, selected
+files, source, counts, source blob/location, attempt/error/timeout and retry
+counts, nearest-rank p50/p95, time envelope, known estimated cost subtotal,
+known/unknown estimate coverage, and bounded provider/model/profile/resolution
+group previews. All amounts are integer USD millionths encoded as strings;
+missing cost is null. Runtime evidence IDs and group previews are limited to
+32 per row; truncation is explicit. Up to 256 invocation hints and 10,000
+observations are validated, with no silent truncation at input.
+Unmatched/ambiguous runtime metrics appear only in a separate aggregate
+without a source location. Runtime-only ID previews are bounded and may include
+private identifiers; review before sharing.
+
+This is a single-source, selected-file report, not whole-project uniqueness,
+deployment attestation, provider binding, causal analysis or verified billed
+costs/savings. No mutable workspace, network request or source edit is required.
+Real staging acceptance, structured gateway/configuration resolution, and MCP
+and dashboard presentation remain future gates.
