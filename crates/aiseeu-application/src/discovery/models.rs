@@ -321,12 +321,72 @@ fn dynamic_references(
             continue;
         };
         let found = match (language, rhs) {
-            ("go", [W("os"), P("."), W("Getenv"), P("("), Q(name), P(")"), tail @ ..])
-            | ("python", [W("os"), P("."), W("getenv"), P("("), Q(name), P(")"), tail @ ..])
-            | ("python", [W("os"), P("."), W("environ"), P("["), Q(name), P("]"), tail @ ..])
-            | ("python", [W("os"), P("."), W("environ"), P("."), W("get"), P("("), Q(name), P(")"), tail @ ..])
-            | ("javascript" | "typescript", [W("process"), P("."), W("env"), P("."), W(name), tail @ ..])
-            | ("javascript" | "typescript", [W("process"), P("."), W("env"), P("["), Q(name), P("]"), tail @ ..]) => {
+            (
+                "go",
+                [
+                    W("os"),
+                    P("."),
+                    W("Getenv"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("getenv"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("environ"),
+                    P("["),
+                    Q(name),
+                    P("]"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("environ"),
+                    P("."),
+                    W("get"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "javascript" | "typescript",
+                [W("process"), P("."), W("env"), P("."), W(name), tail @ ..],
+            )
+            | (
+                "javascript" | "typescript",
+                [
+                    W("process"),
+                    P("."),
+                    W("env"),
+                    P("["),
+                    Q(name),
+                    P("]"),
+                    tail @ ..,
+                ],
+            ) => {
                 if tail.is_empty() || matches!(tail[0], P("," | ";" | ")" | "}")) {
                     env_binding(name)
                 } else {
@@ -336,7 +396,9 @@ fn dynamic_references(
             _ => None,
         };
         if let Some((variable, provider_hint)) = found
-            && !refs.iter().any(|r: &DynamicReference| r.line == line && r.variable == variable)
+            && !refs
+                .iter()
+                .any(|r: &DynamicReference| r.line == line && r.variable == variable)
         {
             if refs.len() == MAX_PER_FILE {
                 truncated = true;
