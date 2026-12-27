@@ -4,7 +4,7 @@
   "requirements_commit": "f6e31fbaf3c245badcc966f54b359863d4e4e605",
   "created_at": "2026-12-27T20:55:24.751920+00:00",
   "files": {
-    ".github/workflows/ci.yml": "53b7b9e8c1e2bf39e88674eaca9da6084229c71aa69094e875c9cc3517273a06",
+    ".github/workflows/ci.yml": "8138b70adbc23bc0380900ce36ee85f1bc29851f82ed394562e07dbc1fee26f5",
     "README.md": "a0230a253474c0798950653ea57166de48785bd75e06db74b24fff503670d258",
     "ROADMAP.md": "d5c4d38ee1f7950ab08522cdd82a6fb139d7d2113e14212c35f07030b809d2f1",
     "crates/aiseeu-cli/src/credentials.rs": "a369476900330df8e9921484e47bd05184f3c394a2e250c64fe544a4071320d6",
@@ -14,7 +14,7 @@
     "crates/aiseeu-cli/src/onboarding.rs": "0b2cfbbc0c487a46b133c7024f9e9576b94e3404d2790a1b4e65970c40db404e",
     "crates/aiseeu-cli/tests/discovery_checkpoint.rs": "eda18f744c71f2889ba5f23e1da6b9ce3e3793123e254d521c3c5436234b33f4",
     "docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md": "2f8e81597cdd419ab0b9b29b27477aac6a4708975001041fbbdd680e6237d0f8",
-    "docs/alpha6/A6-02/implementation-report.md": "464f18b5a57411dc838a6c5c56e145deb56a69cfa94603abbbe09fdffce891d0"
+    "docs/alpha6/A6-02/implementation-report.md": "2391afdab210a7631f5fa9f6ab027bb125f02c6fa363bdce2e04952acad0ed3f"
   },
   "preserved_user_feature_sha256": "0c6fd0c5dc9ed25728e81172675398a9603716f2afd11213d4fdcc9278007ff1",
   "local_tests": {
@@ -36,5 +36,21 @@
     "macos_functional_ci": "PENDING",
     "real_project_or_provider_acceptance": "NOT_RUN",
     "release_distribution": "NOT_RUN"
-  }
+  },
+  "ci_history": [
+    {
+      "head": "f2c73c96649d3defc4f83805bcf5002e5cd1faab",
+      "job": "161323437253",
+      "runner": "ubuntu-22.04",
+      "result": "FAILED_INFRASTRUCTURE",
+      "step": "offline test_notarization_evidence.py",
+      "cause": "Python 3.10 lacks hashlib.file_digest",
+      "correction": "Pinned actions/setup-python selects Python 3.12",
+      "new_run": "PENDING",
+      "rust_tree_unchanged": true,
+      "rust_tests_repeated": false,
+      "actionlint": "PASS reported by root for all three workflows"
+    }
+  ],
+  "updated_at": "2026-12-27T20:57:37.962990+00:00"
 }

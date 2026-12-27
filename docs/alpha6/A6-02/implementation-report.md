@@ -33,3 +33,9 @@ Root contributions included CLI/help wiring, README/roadmap links, the shared me
 The first own target (821 MiB, debug enabled) was removed only after its process exited and logs were retained; it was rebuilt at `/private/tmp/aiseeu-alpha6-target-a602` using debug=0, incremental=0, jobs=2. No other agent's artifacts, user files or credentials were touched.
 
 Not claimed: real project/staging accuracy, complete semantic dependency/model resolution, runtime attribution, provider authorization, crash/power-loss directory durability, hostile OS filesystem isolation, release readiness or distribution acceptance. Cross-platform functional CI remains pending execution on the pushed SHA.
+
+## CI infrastructure correction after first push
+
+The Ubuntu 22.04 PR36 job `161323437253` on `f2c73c96649d3defc4f83805bcf5002e5cd1faab` failed in the existing offline `tests/test_notarization_evidence.py` before Rust feature acceptance: its Python 3.10 runtime lacks `hashlib.file_digest` (`AttributeError`). The retained job log is `/private/tmp/a602-ubuntu-job.log`. This is an acceptance-runner prerequisite failure, not a discovery test failure or a notarization/distribution result.
+
+Root added checksum-pinned `actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065` selecting Python 3.12 before the offline scripts, consistently across the three feature branches. No Rust, test, notarization, distribution or Homebrew source changed in this correction. The 116-test local Rust evidence applies to the unchanged Rust tree; Rust gates were not rerun for this workflow/document-only commit. Root reported Actionlint PASS for all three workflow copies. The replacement CI run on the new pushed SHA remains pending and must be checked independently.
