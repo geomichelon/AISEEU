@@ -2,12 +2,15 @@
 //! Application use case and source port: the domain never depends on adapters.
 
 pub mod billing;
+pub mod callsites;
 pub mod code;
 pub mod discovery;
 pub mod evaluation;
 pub mod instrumentation;
 pub mod pricing;
+pub mod recommendations;
 pub mod replicate;
+pub mod validation;
 
 use aiseeu_domain::{EvidenceError, EvidenceSet, Finding, Observation, Outcome, Scope};
 use std::collections::{BTreeMap, BTreeSet};

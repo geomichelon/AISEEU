@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import subprocess
 import tomllib
+import time
 import urllib.error
 import urllib.request
 
@@ -52,6 +53,24 @@ def native_graph(metadata):
     return [packages[k] for k in sorted(seen)]
 
 
+def fetch_notice(url):
+    # Retry only transient HTTP/transport failures on the exact pinned URL.
+    # Never substitute content or suppress a required notice after exhaustion.
+    for delay in (1, 3, 7, None):
+        try:
+            with urllib.request.urlopen(url, timeout=15) as response:
+                return response.read(1024 * 1024 + 1)
+        except urllib.error.HTTPError as error:
+            if error.code not in (429, 500, 502, 503, 504) or delay is None:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if delay is None:
+                raise
+        print("Transient upstream notice retrieval failure; retrying pinned URL", flush=True)
+        time.sleep(delay)
+    raise RuntimeError("Unreachable notice retry state")
+
+
 def upstream_notices(package, crate):
     name = package["name"]
     if name not in UPSTREAM:
@@ -64,8 +83,7 @@ def upstream_notices(package, crate):
     for filename in ("LICENSE", "NOTICE", "NOTICE.txt", "NOTICE.md", "COPYRIGHT"):
         url = f"https://raw.githubusercontent.com/{UPSTREAM[name]}/{commit}/{filename}"
         try:
-            with urllib.request.urlopen(url, timeout=15) as response:
-                data = response.read(1024 * 1024 + 1)
+            data = fetch_notice(url)
         except urllib.error.HTTPError as error:
             if error.code == 404 and filename != "LICENSE":
                 continue

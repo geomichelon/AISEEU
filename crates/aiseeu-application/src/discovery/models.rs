@@ -125,7 +125,7 @@ const KNOWN: &[(&str, &[&str])] = &[
     ),
 ];
 
-fn known(value: &str) -> Option<(&'static str, &'static str)> {
+pub fn known(value: &str) -> Option<(&'static str, &'static str)> {
     for &(provider, models) in KNOWN {
         if let Some(&model) = models.iter().find(|&&model| model == value) {
             return Some((provider, model));
@@ -261,11 +261,176 @@ impl ModelMap {
     }
 }
 
+/// Only these reviewed environment variable names may leave the scanner.
+/// The optional provider is a constraint on a reviewed mapping, not usage evidence.
+pub fn env_binding(name: &str) -> Option<(&'static str, Option<&'static str>)> {
+    const NAMES: &[(&str, Option<&str>)] = &[
+        ("OPENAI_MODEL", Some("openai")),
+        ("ANTHROPIC_MODEL", Some("anthropic")),
+        ("GEMINI_MODEL", Some("google")),
+        ("GOOGLE_MODEL", Some("google")),
+        ("REPLICATE_MODEL", Some("replicate")),
+        ("MISTRAL_MODEL", Some("mistral")),
+        ("DEEPSEEK_MODEL", Some("deepseek")),
+        ("COHERE_MODEL", Some("cohere")),
+        ("LLM_MODEL", None),
+        ("AI_MODEL", None),
+        ("MODEL_NAME", None),
+        ("MODEL_ID", None),
+        ("DEFAULT_MODEL", None),
+        ("IMAGE_MODEL", None),
+        ("VIDEO_MODEL", None),
+        ("EMBEDDING_MODEL", None),
+    ];
+    NAMES.iter().find(|(key, _)| *key == name).copied()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct DynamicReference {
+    pub variable: &'static str,
+    pub provider_hint: Option<&'static str>,
+    pub line: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Token<'a> {
+    Word(&'a str),
+    Quoted(&'a str),
+    Punct(&'a str),
+    Other,
+}
+
+fn dynamic_references(
+    tokens: &[(u32, Token<'_>)],
+    language: &str,
+) -> (Vec<DynamicReference>, bool) {
+    use Token::{Punct as P, Quoted as Q, Word as W};
+    let mut refs = Vec::new();
+    let mut truncated = false;
+    for (i, &(line, token)) in tokens.iter().enumerate() {
+        if !matches!(token, W(name) | Q(name) if key(name) || env_binding(name).is_some()) {
+            continue;
+        }
+        let same_line: Vec<_> = tokens[i + 1..]
+            .iter()
+            .take(12)
+            .take_while(|(token_line, _)| *token_line == line)
+            .map(|&(_, t)| t)
+            .collect();
+        let [P("=" | ":" | ":="), rhs @ ..] = same_line.as_slice() else {
+            continue;
+        };
+        let found = match (language, rhs) {
+            (
+                "go",
+                [
+                    W("os"),
+                    P("."),
+                    W("Getenv"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("getenv"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("environ"),
+                    P("["),
+                    Q(name),
+                    P("]"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "python",
+                [
+                    W("os"),
+                    P("."),
+                    W("environ"),
+                    P("."),
+                    W("get"),
+                    P("("),
+                    Q(name),
+                    P(")"),
+                    tail @ ..,
+                ],
+            )
+            | (
+                "javascript" | "typescript",
+                [W("process"), P("."), W("env"), P("."), W(name), tail @ ..],
+            )
+            | (
+                "javascript" | "typescript",
+                [
+                    W("process"),
+                    P("."),
+                    W("env"),
+                    P("["),
+                    Q(name),
+                    P("]"),
+                    tail @ ..,
+                ],
+            ) => {
+                if tail.is_empty() || matches!(tail[0], P("," | ";" | ")" | "}")) {
+                    env_binding(name)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        if let Some((variable, provider_hint)) = found
+            && !refs
+                .iter()
+                .any(|r: &DynamicReference| r.line == line && r.variable == variable)
+        {
+            if refs.len() == MAX_PER_FILE {
+                truncated = true;
+            } else {
+                refs.push(DynamicReference {
+                    variable,
+                    provider_hint,
+                    line,
+                });
+            }
+        }
+    }
+    (refs, truncated)
+}
+
+pub struct ModelScan {
+    pub references: Vec<ModelReference>,
+    pub truncated: bool,
+    pub dynamic: Vec<DynamicReference>,
+    pub dynamic_truncated: bool,
+}
+
 /// Recognize simple key = "known-id" or key: "known-id" pairs and explicit
 /// Go model alias maps on committed source. Skip comments and multiline/escaped
 /// or template strings; do not
 /// evaluate code, follow aliases, read environment values or return unknowns.
 pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
+    let result = scan_with_bindings(text, language);
+    (result.references, result.truncated)
+}
+
+pub fn scan_with_bindings(text: &str, language: &str) -> ModelScan {
     let bytes = text.as_bytes();
     let mut i = 0;
     let mut line = 1_u32;
@@ -273,6 +438,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
     let mut model_map = ModelMap::None;
     let mut refs = Vec::new();
     let mut truncated = false;
+    let mut tokens = Vec::new();
     while i < bytes.len() {
         let start = i;
         let c = bytes[i];
@@ -339,6 +505,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
                 i += 1;
             }
             let value = end.filter(|_| valid).map(|n| &text[content_start..n]);
+            tokens.push((literal_line, value.map_or(Token::Other, Token::Quoted)));
             if matches!(state, State::Assignment)
                 && let Some((provider, model)) = value.and_then(known)
                 && !refs
@@ -377,6 +544,7 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
                 i += 1;
             }
             let word = &text[start..i];
+            tokens.push((line, Token::Word(word)));
             if language == "go" {
                 model_map = model_map.word(word);
             }
@@ -396,13 +564,78 @@ pub fn scan(text: &str, language: &str) -> (Vec<ModelReference>, bool) {
         } else {
             1
         };
+        let token = if c.is_ascii() {
+            Token::Punct(&text[start..i])
+        } else {
+            Token::Other
+        };
+        tokens.push((line, token));
     }
-    (refs, truncated)
+    let (dynamic, dynamic_truncated) = dynamic_references(&tokens, language);
+    ModelScan {
+        references: refs,
+        truncated,
+        dynamic,
+        dynamic_truncated,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dynamic_hints_recognize_only_reviewed_model_environment_names() {
+        let go = scan_with_bindings(
+            r#"model := os.Getenv("GEMINI_MODEL")
+model = os.Getenv("API_KEY")
+model = os.Getenv("GEMINI_MODEL") + suffix
+// model = os.Getenv("OPENAI_MODEL")
+message := "model = os.Getenv('ANTHROPIC_MODEL')"
+"#,
+            "go",
+        );
+        assert_eq!(go.dynamic.len(), 1);
+        assert_eq!(go.dynamic[0].variable, "GEMINI_MODEL");
+        assert_eq!(go.dynamic[0].provider_hint, Some("google"));
+        assert_eq!(go.dynamic[0].line, 1);
+        assert!(go.references.is_empty());
+
+        let python = scan_with_bindings(
+            r#"model = os.getenv("OPENAI_MODEL")
+model = os.environ["LLM_MODEL"]
+model = os.environ.get("MODEL_NAME")
+model = os.getenv("API_KEY")
+model = os.getenv("GEMINI_MODEL", "unknown")
+# model = os.getenv("ANTHROPIC_MODEL")
+model = os.getenv("OPENAI_MODEL") or "fallback"
+"#,
+            "python",
+        );
+        assert_eq!(python.dynamic.len(), 3);
+        assert_eq!(python.dynamic[1].provider_hint, None);
+        let js = scan_with_bindings(
+            r#"const model = process.env.ANTHROPIC_MODEL;
+const config = {model: process.env["IMAGE_MODEL"]};
+const model = process.env.SECRET_TOKEN;
+const model = process.env.GEMINI_MODEL ?? fallback;
+/* model = process.env.OPENAI_MODEL; */
+"#,
+            "typescript",
+        );
+        assert_eq!(js.dynamic.len(), 2);
+        assert_eq!(js.dynamic[1].variable, "IMAGE_MODEL");
+        assert!(!js.dynamic_truncated);
+    }
+
+    #[test]
+    fn dynamic_hints_are_bounded_separately_from_literals() {
+        let text = "model = os.getenv(\"OPENAI_MODEL\")\n".repeat(MAX_PER_FILE + 1);
+        let scan = scan_with_bindings(&text, "python");
+        assert_eq!(scan.dynamic.len(), MAX_PER_FILE);
+        assert!(scan.dynamic_truncated);
+        assert!(!scan.truncated);
+    }
 
     #[test]
     fn prioritizes_production_in_large_trees() {

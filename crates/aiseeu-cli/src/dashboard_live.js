@@ -12,7 +12,7 @@
   }
   let busy = false, selected = null, snapshot = null, page = null, validated = null;
   let discoveredIds = new Set();
-  let auditBefore = null;
+  let auditBefore = null, intelligencePage = null;
   const api = async (data) => {
     const response = await fetch("/api", {
       method: "POST", credentials: "omit", cache: "no-store",
@@ -77,6 +77,9 @@
     if (!data.permissions.can_manage_members) clearInvite();
     set("role-notice",data.permissions.identity_scope==="local_project_member"?
       "Project member: "+data.permissions.member_id+" · Local credentials; role rechecked by the server on every request.":data.permissions.can_manage?"Local management session. Changes and provider requests require approval.":data.permissions.can_preview?"Developer session: draft and preview only; management is restricted.":"Viewer session: read-only saved evidence and discovery. This is a local capability, not an individual account.");
+    $("intelligence").hidden=!data.permissions.can_intelligence;
+    $("intelligence-link").hidden=!data.permissions.can_intelligence;
+    if (!data.permissions.can_intelligence) clearIntelligence();
     $("workspace").hidden=false;
     $("connector-rows").replaceChildren();
     for (const item of data.hub.connectors) {
@@ -252,6 +255,39 @@
   $("refresh").addEventListener("click",()=>run("session",refresh));
   $("rescan").addEventListener("click",()=>run("discovery-status",discover));
   $("search").addEventListener("input",()=>filter("search","connector-rows"));
+  function clearIntelligence() {
+    intelligencePage=null;
+    $("intelligence-head").replaceChildren();
+    $("intelligence-rows").replaceChildren();
+    $("intelligence-prev").disabled=true;
+    $("intelligence-next").disabled=true;
+  }
+  async function loadIntelligence(offset) {
+    if (!snapshot?.permissions.can_intelligence) return;
+    const view=$("intelligence-view").value || "callsites";
+    clearIntelligence();
+    set("intelligence-status","Loading prepared evidence…");
+    const data=await api({op:"intelligence",view,offset});
+    intelligencePage=data;
+    const head=document.createElement("tr");
+    for (const label of data.columns) {
+      const th=document.createElement("th");th.textContent=label;head.append(th);
+    }
+    $("intelligence-head").append(head);
+    for (const values of data.rows) {
+      const row=document.createElement("tr");
+      for (const value of values) cell(row,value);
+      $("intelligence-rows").append(row);
+    }
+    const coverage=data.coverage?.map((v,i)=>data.coverage_columns[i]+": "+(v??"unknown")).join(" · ") || "No valid prepared snapshot.";
+    set("intelligence-status",data.status+" · "+data.total+" rows · "+coverage+". "+data.limitations);
+    $("intelligence-prev").disabled=data.offset===0;
+    $("intelligence-next").disabled=data.next_offset==null;
+  }
+  $("intelligence-view").addEventListener("change",()=>run("intelligence-status",()=>loadIntelligence(0)));
+  $("intelligence-refresh").addEventListener("click",()=>run("intelligence-status",()=>loadIntelligence(0)));
+  $("intelligence-prev").addEventListener("click",()=>run("intelligence-status",()=>loadIntelligence(Math.max(0,(intelligencePage?.offset||0)-20))));
+  $("intelligence-next").addEventListener("click",()=>run("intelligence-status",async()=>{if(intelligencePage?.next_offset!=null)await loadIntelligence(intelligencePage.next_offset);}));
   $("model-search").addEventListener("input",()=>filter("model-search","model-rows"));
   $("detected-model-search").addEventListener("input",()=>filter("detected-model-search","detected-model-rows"));
   $("prev").addEventListener("click",()=>run("session",async()=>renderModels(await api({op:"models",offset:Math.max(0,page.offset-50)}))));

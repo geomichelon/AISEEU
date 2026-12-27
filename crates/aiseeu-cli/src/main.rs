@@ -22,6 +22,7 @@ mod aws_billing;
 mod azure_billing;
 mod billing;
 mod billing_projection;
+mod callsite_report;
 mod cloud_metrics;
 mod connector;
 mod connector_builder;
@@ -31,8 +32,10 @@ mod discovery;
 mod examples;
 mod external_import;
 mod instrumentation;
+mod intelligence;
 mod langfuse;
 mod langsmith;
+mod model_intelligence;
 mod native_billing;
 mod onboarding;
 mod openai_billing;
@@ -40,6 +43,8 @@ mod openai_native;
 mod overview;
 mod phoenix_quality;
 mod promptfoo;
+mod provider_catalog;
+mod recommendation_validation;
 mod replicate_billing;
 mod replicate_native;
 mod source_adapters;
@@ -52,9 +57,14 @@ ingest serve: experimental loopback OTLP/HTTP protobuf receiver; volatile memory
 cost estimate: read-only estimated costs using a user-supplied versioned catalog\n\
 code scan --project ID --revision SHA --repo PATH --file REL.go [--file REL.go ...]\n\
 analyze retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
+report validate-recommendation --review PATH --file PATH --project ID --baseline-revision SHA --candidate-revision SHA --callsite ID --rule ID --confirm-equivalent-workload\n\
+report recommendations --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
+report callsites --project ID --revision SHA --repo PATH --db PATH [--catalog PATH] --file REL ...\n\
 report retry-cost --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --format json|markdown --file REL.go [--file REL.go ...]\n\
 mcp serve --project ID --revision SHA --repo PATH --callsite ID --db PATH --catalog PATH --file REL.go [--file REL.go ...]\n\
 Discovery: discover [--since COMMIT] [--format text|json]; onboard [--project ID] [--apply] (dry-run by default)\n\
+Intelligence: intelligence prepare --file REL [--file REL ...] --apply (optional reviewed benchmark and model inputs)\n\
+Model intelligence: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE]; models catalog PROVIDER --yes (read-only JSON)\n\
 Instrumentation: instrument --preview [--format markdown|json] [--language LANGUAGE] [--syntax lexical|tree-sitter] [--file REL ...]\n\
 Project onboarding: init [--project ID]; doctor; configure --callsite ID --file REL.go [--file REL.go ...]\n\
 Configured project: scan; analyze; report --format json|markdown; ingest serve [--listen ADDR]; mcp serve [--repo PATH]\n\
@@ -378,6 +388,24 @@ fn main() -> ExitCode {
             }
         };
     }
+    if args.first().is_some_and(|arg| arg == "intelligence") {
+        return match intelligence::prepare(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("intelligence: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "models") {
+        return match model_intelligence::run(&args[1..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("models: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if args.first().is_some_and(|arg| arg == "connect") {
         return match connector::connect(&args[1..]) {
             Ok(()) => ExitCode::SUCCESS,
@@ -433,6 +461,32 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("billing failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "report")
+        && args
+            .get(1)
+            .is_some_and(|arg| arg == "validate-recommendation")
+    {
+        return match recommendation_validation::dispatch(&args[2..]) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("recommendation validation failed: {error}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if args.first().is_some_and(|arg| arg == "report")
+        && args
+            .get(1)
+            .is_some_and(|arg| arg == "callsites" || arg == "recommendations")
+    {
+        return match callsite_report::dispatch(&args[2..], args[1] == "recommendations") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("callsite report failed: {error}");
                 ExitCode::FAILURE
             }
         };

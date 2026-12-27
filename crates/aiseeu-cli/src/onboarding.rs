@@ -742,9 +742,11 @@ pub(super) fn example_overview(root: &Path) -> Result<(), String> {
 fn serve(project: &Project) -> Result<(), String> {
     let overview = super::overview::collect(&project.workspace(), &project.scope);
     let report = project.report().ok();
-    aiseeu_mcp::serve_project(
+    let intelligence = super::intelligence::load(&project.workspace(), &project.scope);
+    aiseeu_mcp::serve_project_with_intelligence(
         &overview,
         report.as_ref(),
+        intelligence.as_ref(),
         std::io::stdin().lock(),
         std::io::stdout().lock(),
     )

@@ -81,6 +81,43 @@ Next increment:
 - [ ] Provider catalog availability and committed-code detected model IDs as distinct evidence classes, never inferred from usage.
 - [ ] Community connector registry with versioned manifests, licensing, security review and explicit installation; multi-project Pro and Okovia Cloud remain future products.
 
+## Alpha.5 — Intelligent Discovery & Correlation (development)
+
+First candidate: [Model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
+The alpha.5 increment is a candidate for the experimental source-build formula after exact-revision CI and tap acceptance. The binary Cask, attested archive and production gates are separate.
+
+- [ ] Exact case-sensitive provider/model joins of committed literal references and
+  validated activity groups, preserving source boundaries and revision scope; require
+  synthetic tests and CI. Identity is not execution, causation or callsite cost.
+- [ ] Bounded, opt-in reviewed local provider catalog snapshot with explicit scope and
+  capture timestamp. Membership is not live availability or entitlement.
+- [ ] Native read-only listing candidate: OpenAI, Anthropic, Gemini Developer API
+  and Replicate public catalog, explicit opt-in, bounded pagination and response
+  projection; mock contract and offline CLI acceptance required.
+- [ ] Real provider acceptance, verified account context where supported, retry
+  policy/rate-limit handling and independent security review (not proven by mocks).
+- [ ] Dynamic environment-reference candidate: Go/Python/JS/TS lexical hints and
+  opt-in reviewed model-only mappings scoped to committed revision; offline acceptance.
+- [ ] Structured configuration, gateway routing and reviewed custom or indirect
+  identifiers; no arbitrary committed-string export or alias guessing.
+- [ ] Multi-callsite inventory candidate: explicit committed markers, one validated
+  runtime source, attempt/cost/latency metrics, ambiguous and runtime-only partition,
+  bounded evidence previews; synthetic and selected-file acceptance required.
+- [ ] Deterministic recommendation review candidate: exact selected-file matches,
+  bounded retry/failure/latency/cost rules, explicit coverage and validation plans;
+  synthetic acceptance required. No automatic model selection or code changes.
+- [ ] Offline recommendation validation candidate: SHA-256 reference to a reviewed
+  recommendation, paired equivalent-workload projection, fixed no-regression
+  policy, explicit insufficient/refuted/supported benchmark states; synthetic
+  acceptance required. Real benchmark provenance remains owner-reviewed.
+- [ ] Real deployment identity verification, project-wide marker coverage,
+  equivalent-workload benchmark and owner-reviewed recommendation validation.
+- [ ] Opt-in private intelligence projection; configured project MCP and role-gated
+  live dashboard pagination for callsites, model identity, review and benchmark validation.
+  Synthetic acceptance required; source/benchmark freshness and real agent workflow remain separate.
+- [ ] Staging pilot (Archmazing), independent security
+  review, and signed/attested release candidate.
+
 ## Immediate release priority: unified Community experience
 
 Freeze new provider expansion for the alpha.2 packaging candidate. Keep the one-project

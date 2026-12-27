@@ -42,6 +42,58 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Experimental source formula
+
+The separate keg-only experimental source-build formula is available from the tap.
+It compiles locally with developer tools; it is not a signed/notarized prebuilt artifact.
+
+```sh
+brew update
+brew install --formula geomichelon/tap/aiseeu-alpha
+# If already installed: brew upgrade --formula geomichelon/tap/aiseeu-alpha
+export PATH="$(brew --prefix geomichelon/tap/aiseeu-alpha)/bin:$PATH"
+aiseeu --version
+```
+
+The alpha.2 Cask remains unchanged. Confirm the executable version before use.
+
+### Alpha.5 development — Model intelligence
+
+In a revision-pinned initialized project, the development command
+`aiseeu models correlate` returns JSON evidence for exact provider/model identity
+matches between committed references and saved activity groups. Optional
+`--catalog FILE` accepts a bounded user-supplied snapshot. Neither a match nor
+catalog membership proves callsite execution, current availability or cost attribution.
+See [the model intelligence contract](docs/development/MODEL_INTELLIGENCE.md).
+The development CLI also supports explicit credential-visible listing from
+OpenAI, Anthropic and the Gemini Developer API, plus Replicate's public catalog:
+`aiseeu models catalog PROVIDER --yes`. Use
+`aiseeu models correlate --provider PROVIDER --yes` to compare listed models
+with committed references in memory. It does not make inference requests and
+never treats listing as proof of entitlement or earlier usage.
+The committed scanner also discovers selected model environment-reference
+syntax in Go, Python and JavaScript/TypeScript. Use
+`aiseeu models correlate --bindings FILE` with a reviewed, revision-scoped
+model-only mapping to correlate these references without reading environment
+values or secrets. Unmapped references remain unresolved.
+A new `aiseeu report callsites` candidate inventories multiple explicit markers
+in reviewed committed files, correlates same-revision saved runtime evidence,
+and reports per-location latency, errors, retries and optional estimated costs.
+Unmatched and ambiguous telemetry remains a separate unattributed aggregate.
+The candidate `aiseeu report recommendations` uses the same read-only input
+and returns deterministic, evidence-linked review candidates for retries,
+failures, latency tails and model-cost benchmarks, not automatic fixes or
+verified savings. Small samples and missing evidence remain visible.
+The read-only `aiseeu report validate-recommendation` candidate binds a reviewed
+recommendation to a matched owner-reviewed benchmark projection, compares
+quality, errors, retries, latency and estimated cost, and refuses to treat
+incomplete or nonfresh evidence as a validated improvement.
+Prepare an opt-in private snapshot with `aiseeu intelligence prepare --file REL --apply`.
+The configured MCP and live dashboard expose four paginated intelligence views
+without network access or arbitrary path arguments. See [unified MCP](docs/development/UNIFIED_MCP.md).
+See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
+Alpha.5 is the next experimental source-formula candidate. Check the [tap](https://github.com/geomichelon/homebrew-tap) for the currently approved revision and version. No prebuilt alpha.5 release is authorized by this source-channel update.
+
 ### Alpha.4 development — Connector Hub and AI Model Registry
 
 The development branch introduces an interactive, **offline local dashboard**:

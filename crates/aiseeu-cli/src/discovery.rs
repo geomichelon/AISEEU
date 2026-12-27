@@ -171,6 +171,8 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     // Prefer production model/gateway paths, preserving stable ordering.
     model_files.sort_by_key(|(path, _)| (models::path_priority(path), *path));
     let mut model_references = Vec::new();
+    let mut dynamic_references = Vec::new();
+    let mut dynamic_truncated = false;
     let mut model_attempts = 0;
     let mut model_failures = 0;
     let mut model_truncated = false;
@@ -183,9 +185,24 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             models::MAX_FILE_BYTES,
         ) {
             Ok(text) => {
-                let (references, truncated) = models::scan(&text, language);
-                model_truncated |= truncated;
-                for reference in references {
+                let scan = models::scan_with_bindings(&text, language);
+                model_truncated |= scan.truncated;
+                dynamic_truncated |= scan.dynamic_truncated;
+                for reference in scan.dynamic {
+                    if dynamic_references.len() == models::MAX_REFERENCES {
+                        dynamic_truncated = true;
+                        break;
+                    }
+                    dynamic_references.push(json!({
+                        "variable": reference.variable,
+                        "provider_hint": reference.provider_hint,
+                        "file": path,
+                        "line": reference.line,
+                        "language": language,
+                        "status": "unresolved_environment_reference"
+                    }));
+                }
+                for reference in scan.references {
                     if model_references.len() == models::MAX_REFERENCES {
                         model_truncated = true;
                         break;
@@ -207,6 +224,7 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
         "schema": "aiseeu.model-discovery.v1",
         "revision": revision,
         "references": model_references,
+        "dynamic_references": dynamic_references,
         "coverage": {
             "eligible_files": model_files.len(),
             "attempted_files": model_attempts,
@@ -214,10 +232,11 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
             "skipped_unsupported_entries": model_skipped,
             "excluded_generated_or_vendor_paths": model_excluded,
             "truncated_references": model_truncated,
+            "truncated_dynamic_references": dynamic_truncated,
             "partial": since.is_some() || model_skipped > 0 || model_failures > 0
-                || model_attempts < model_files.len() || model_truncated
+                || model_attempts < model_files.len() || model_truncated || dynamic_truncated
         },
-        "limitations": "Recognized literal references and explicit Go model alias maps only, not runtime usage or provider availability. Unknown values, dynamic resolution, unsupported syntax and excluded files are not inferred."
+        "limitations": "Recognized literals, explicit Go model alias maps and allowlisted environment-reference syntax hints only, not runtime usage or provider availability. No environment values or configuration files are read; unsupported syntax and excluded files are not inferred."
     });
     let manifest_count = manifests.len();
     let go_count = go_files.len();
@@ -410,6 +429,16 @@ impl Discovery {
                 reference["model"],
                 reference["file"],
                 reference["line"]
+            );
+        }
+        for reference in self.report["model_discovery"]["dynamic_references"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            println!(
+                "Unresolved environment reference: {} ({}:{})",
+                reference["variable"], reference["file"], reference["line"]
             );
         }
         println!(

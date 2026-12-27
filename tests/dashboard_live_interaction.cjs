@@ -29,7 +29,7 @@ async function testRole(role, team=false) {
   for (const match of html.matchAll(/id="([^"]+)"/g)) nodes.set(match[1], new Element(match[1]));
   const get = id => { assert(nodes.has(id), "Missing DOM element: " + id); return nodes.get(id); };
   const document = {getElementById: get, createElement: () => new Element()};
-  const permissions = {role, can_manage: role === "owner" || role === "admin", can_preview: role !== "viewer"};
+  const permissions = {role, can_manage: role === "owner" || role === "admin", can_preview: role !== "viewer",can_intelligence:role!=="viewer"};
   if (team) Object.assign(permissions,{identity_scope:"local_project_member",member_id:role==="owner"?"local-owner":"member-01",
     can_list_members:role==="owner"||role==="admin",can_manage_members:role==="owner",can_view_audit:role==="owner"||role==="admin"});
   const discovery = {
@@ -61,6 +61,7 @@ async function testRole(role, team=false) {
     switch (data.op) {
       case "status": value=status; break;
       case "discover": value=discovery; break;
+      case "intelligence": value={columns:["Callsite"],rows:[["generate"]],status:"owner_prepared_snapshot",total:1,offset:0,next_offset:null,coverage:null,limitations:"Saved only"};break;
       case "validate": value={message:"Validated locally"}; break;
       case "team_list": value={members:[{id:"member-02",role:"viewer",active:true,expired:false,expires_at:2000000000}]};break;
       case "team_audit": value={entries:[{seq:2,timestamp:1700000000,actor:"member-02",role:"viewer",action:"configure",target:null,outcome:"denied",correlation:1}],next_before:null};break;
@@ -73,6 +74,12 @@ async function testRole(role, team=false) {
     history:{replaceState(){}},confirm:()=>team});
   await settle(); await settle();
   assert.deepEqual(calls,permissions.can_list_members?["status","discover","team_list","team_audit"]:["status","discover"]);
+  assert.equal(get("intelligence").hidden, role==="viewer");
+  if (role!=="viewer") {
+    get("intelligence-refresh").emit("click"); await settle(); await settle();
+    assert.match(get("intelligence-rows").textContent,/generate/);
+    assert.equal(calls.pop(),"intelligence");
+  }
   assert.equal(get("team").hidden,!permissions.can_list_members);
   assert.equal(get("team-create-panel").hidden,!permissions.can_manage_members);
   if (team) assert.match(get("role-notice").textContent,/Project member:/);

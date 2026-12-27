@@ -1,7 +1,7 @@
 //! SPDX-License-Identifier: Apache-2.0
 //! Narrow read-only MCP stdio transport. No network, dynamic paths or mutations.
 
-use aiseeu_report::{Report, overview::Overview};
+use aiseeu_report::{Report, intelligence::Snapshot, overview::Overview};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Read, Write};
 
@@ -117,7 +117,17 @@ fn project_tools() -> Value {
             &["source"],
         )
     };
+    let intelligence_page = || {
+        schema(
+            json!({"offset":{"type":"integer","minimum":0,"maximum":2048},"limit":{"type":"integer","minimum":1,"maximum":50}}),
+            &[],
+        )
+    };
     list.extend([
+        tool("get_callsite_inventory","Read prepared selected-file callsite evidence.",intelligence_page()),
+        tool("get_model_intelligence","Read prepared model identity matches; not execution or availability.",intelligence_page()),
+        tool("get_recommendation_review","Read prepared review candidates, not verified savings.",intelligence_page()),
+        tool("get_recommendation_validation","Read prepared owner-reviewed benchmark result, not production savings.",intelligence_page()),
         tool("get_project_overview", "Discover source IDs, snapshot state, evidence coverage and limitations.", empty()),
         tool("get_model_registry", "Page saved observed model groups across sources without merging overlapping evidence.", schema(json!({"offset":{"type":"integer","minimum":0,"maximum":100000},"limit":{"type":"integer","minimum":1,"maximum":50}}), &[])),
         tool("get_connector_hub", "Read saved connector state and suggested CLI commands; no secret or network access.", empty()),
@@ -143,6 +153,7 @@ fn project_tools() -> Value {
 fn call_project(
     overview: &Overview,
     report: Option<&Report>,
+    intelligence: Option<&Snapshot>,
     name: &str,
     args: &Value,
 ) -> Result<Value, &'static str> {
@@ -153,6 +164,38 @@ fn call_project(
     let finding = report.and_then(Report::finding);
     use aiseeu_report::connector_contract as contract;
     let result = match name {
+        "get_callsite_inventory"
+        | "get_model_intelligence"
+        | "get_recommendation_review"
+        | "get_recommendation_validation" => {
+            if obj
+                .keys()
+                .any(|k| !["offset", "limit"].contains(&k.as_str()))
+            {
+                return Err("unexpected arguments");
+            }
+            let number = |key: &str, default: u64, min: u64, max: u64| match obj.get(key) {
+                None => Ok(default as usize),
+                Some(v) => v
+                    .as_u64()
+                    .filter(|n| (min..=max).contains(n))
+                    .map(|n| n as usize)
+                    .ok_or("invalid pagination"),
+            };
+            let view = match name {
+                "get_callsite_inventory" => "callsites",
+                "get_model_intelligence" => "models",
+                "get_recommendation_review" => "recommendations",
+                _ => "validation",
+            };
+            Snapshot::page(
+                intelligence,
+                &overview.scope,
+                view,
+                number("offset", 0, 0, 2048)?,
+                number("limit", 20, 1, 50)?,
+            )?
+        }
         "get_connector_hub" if obj.is_empty() => overview.connector_hub(),
         "get_model_registry" => {
             if obj
@@ -354,6 +397,7 @@ fn call_project(
 fn handle(
     report: Option<&Report>,
     overview: Option<&Overview>,
+    intelligence: Option<&Snapshot>,
     state: &mut State,
     request: Value,
 ) -> Option<Value> {
@@ -432,7 +476,7 @@ fn handle(
             let empty = json!({});
             let args = params.get("arguments").unwrap_or(&empty);
             match if let Some(overview) = overview {
-                call_project(overview, report, name, args)
+                call_project(overview, report, intelligence, name, args)
             } else if let Some(report) = report {
                 call(report, name, args)
             } else {
@@ -449,7 +493,7 @@ fn handle(
 /// One UTF-8 JSON message per line. Oversized input terminates the connection;
 /// EOF is normal shutdown. stdout contains only protocol responses.
 pub fn serve(report: &Report, input: impl BufRead, output: impl Write) -> io::Result<()> {
-    serve_inner(Some(report), None, input, output)
+    serve_inner(Some(report), None, None, input, output)
 }
 
 pub fn serve_project(
@@ -458,12 +502,23 @@ pub fn serve_project(
     input: impl BufRead,
     output: impl Write,
 ) -> io::Result<()> {
-    serve_inner(report, Some(overview), input, output)
+    serve_inner(report, Some(overview), None, input, output)
+}
+
+pub fn serve_project_with_intelligence(
+    overview: &Overview,
+    report: Option<&Report>,
+    intelligence: Option<&Snapshot>,
+    input: impl BufRead,
+    output: impl Write,
+) -> io::Result<()> {
+    serve_inner(report, Some(overview), intelligence, input, output)
 }
 
 fn serve_inner(
     report: Option<&Report>,
     overview: Option<&Overview>,
+    intelligence: Option<&Snapshot>,
     mut input: impl BufRead,
     mut output: impl Write,
 ) -> io::Result<()> {
@@ -484,7 +539,7 @@ fn serve_inner(
             ));
         }
         let response = match serde_json::from_slice::<Value>(&line) {
-            Ok(request) => handle(report, overview, &mut state, request),
+            Ok(request) => handle(report, overview, intelligence, &mut state, request),
             Err(_) => Some(error(&Value::Null, -32700, "Parse error")),
         };
         if let Some(response) = response {

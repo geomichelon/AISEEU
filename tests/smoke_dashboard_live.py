@@ -103,8 +103,12 @@ def main():
             assert data["hub"]["project"] == "pilot"
             assert data["models"]["total"] == 0
             assert data["permissions"] == {"role": "owner", "can_preview": True,
-                                           "can_manage": True,
+                                           "can_manage": True, "can_intelligence": True,
                                            "identity_scope": "local_session_capability"}
+            page = api({"op": "intelligence", "view": "callsites", "offset": 0})
+            assert page["status"] == "not_prepared"
+            api({"op": "intelligence", "view": "callsites", "offset": 0, "file": "/tmp"}, 400)
+            api({"op": "intelligence", "view": "unknown", "offset": 0}, 400)
             discovery = api({"op": "discover"})
             assert discovery["revision"] == data["hub"]["revision"]
             hints = {h["integration"]: h["suggested_connector"] for h in discovery["integrations"]}
@@ -161,6 +165,7 @@ def main():
                     assert role_token != owner_token
                     role_api({"op": "status", "role": "owner"}, 400)
                     role_api({"op": "models", "offset": 0})
+                    role_api({"op": "intelligence", "view": "validation", "offset": 0}, 403 if role == "viewer" else 200)
                     role_api({"op": "discover"})
                     draft = dict(manifest, id="custom-denied")
                     for operation in (
