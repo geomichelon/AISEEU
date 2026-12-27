@@ -44,6 +44,7 @@ mod overview;
 mod phoenix_quality;
 mod promptfoo;
 mod provider_catalog;
+mod quality_gate;
 mod recommendation_validation;
 mod replicate_billing;
 mod replicate_native;
@@ -76,6 +77,7 @@ Billing: billing reconcile-azure --file PATH --project ID --revision SHA --db PA
 Billing: billing reconcile-aws --file PATH --project ID --revision SHA --db PATH --catalog PATH --account ID [--confirm-comparable-scope]\n\
 Billing: billing estimate-replicate --file PATH --project ID --revision SHA --catalog PATH\n\
 Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azure --scope ID --target ID\n\
+Evaluation: eval gate --baseline FILE --candidate FILE --manifest FILE --policy FILE --confirm-equivalent-workload [--format json|text]\n\
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
 Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open|--live [--team|--role owner|admin|developer|viewer]]\n\
@@ -441,6 +443,10 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+    if args.first().is_some_and(|arg| arg == "eval") && args.get(1).is_some_and(|arg| arg == "gate")
+    {
+        return ExitCode::from(quality_gate::dispatch(&args[2..]));
     }
     if args.first().is_some_and(|arg| arg == "eval") {
         let result = if args.get(1).is_some_and(|arg| arg == "phoenix") {
