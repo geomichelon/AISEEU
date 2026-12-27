@@ -26,6 +26,7 @@ mod callsite_report;
 mod cloud_metrics;
 mod connector;
 mod connector_builder;
+mod connector_lifecycle;
 mod credentials;
 mod dashboard_live;
 mod discovery;
@@ -79,7 +80,7 @@ Metrics: metrics cloud --file PATH --project ID --revision SHA --source aws|azur
 Evaluation: eval phoenix --file PATH --project ID --revision SHA --criterion ID\n\
 Evaluation: eval promptfoo --file PATH --project ID --revision SHA --run ID [--baseline ID --confirm-equivalent-tests]\n\
 Quick start: init; connect [datadog|google|langfuse|langsmith|openai|anthropic|replicate|cloudflare|custom-NAME]; sync [--yes]; analyze; dashboard [--no-open|--live [--team|--role owner|admin|developer|viewer]]\n\
-Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE\n\\
+Connectors: connector list|status|hub [--json]|add SOURCE|test SOURCE|sync SOURCE|report SOURCE; sync SOURCE; connector lifecycle ID|enable ID [--apply]|disable ID [--apply]|reconfigure ID FILE [--apply]|config-history ID\n\\
 Examples: examples; example run NAME [--here]\n\
 Builder: connector schema|template ID DRIVER|validate FILE|install FILE [--apply]|preview MANIFEST SAMPLE|history ID|ingest ID FILE --apply|ingest-sample ID SAMPLE --apply\n\
 Integrate: integrate claude|codex [--apply] (dry-run by default)";
