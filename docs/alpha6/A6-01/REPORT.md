@@ -71,3 +71,9 @@ The generated tests/__pycache__ directory was absent at initial preflight and
 contained only bytecode from this executor's smoke imports; removed after tests.
 Future Python test execution should use PYTHONDONTWRITEBYTECODE=1. User Gherkin
 SHA256 remains09f39dc95fd333de3ecee2531631b376b9c58c5017faaa61547057205c46f9e2.
+
+Evidence normalization: removed trailing whitespace and blank final lines from
+Cargo stdout/stderr logs without changing errors, statuses, test names or results.
+The first staged check reported those log-only whitespace issues; corrected in
+follow-up before publication. CLI help/discovery text was extended after runtime
+gates; a focal build/help check follows, with no lifecycle behavior change.

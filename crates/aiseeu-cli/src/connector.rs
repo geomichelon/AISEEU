@@ -1205,7 +1205,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         [a,source] if a == "report" => report(&root,&scope,source),
         [a] if a == "sync" => sync_all(&root, &scope, false),
         [a, flag] if a == "sync" && flag == "--yes" => sync_all(&root, &scope, true),
-        _ => Err("use connector list|status|add SOURCE|test SOURCE|sync SOURCE [--hours N]|report SOURCE".into()),
+        _ => Err("use connector list|status|add SOURCE|test SOURCE|sync SOURCE [--hours N]|report SOURCE|lifecycle ID|enable ID [--apply]|disable ID [--apply]|reconfigure ID FILE [--apply]|config-history ID".into()),
     }
 }
 

@@ -11,4 +11,3 @@ test custom_scope_reconfiguration_keeps_public_history_and_report_readable ... o
 test disabled_all_cli_sync_paths_refuse_before_missing_credentials ... ok
 
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
-
