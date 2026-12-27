@@ -216,3 +216,19 @@ ARM64 with Rust 1.89.0; the new gate smoke is added to both. Remote CI results
 must be checked on the exact draft PR SHA. They are not claimed by these local
 results. No live evaluation, model call, customer credential, production data,
 release, binary distribution, notarization or Homebrew acceptance was performed.
+
+### Functional CI infrastructure correction
+
+The coordinator confirmed an initial Ubuntu 22.04 functional-matrix failure on
+PR #36: its default Python 3.10 lacks `hashlib.file_digest`, required by an existing
+offline notarization-evidence test. This is a shared workflow/runtime failure,
+not an observed A6-03 Rust gate regression; A6-03 used the same unpinned Python
+setup. The coordinator verified the logs and added the repository's existing
+pinned `actions/setup-python` action to select Python 3.12 on both matrix hosts.
+Coordinator-run actionlint checks passed for all three alpha.6 branches.
+
+This follow-up changes only the workflow and this execution record. The Rust
+source tree and previously passing local gates are unchanged, so they were not
+rerun for this infrastructure-only correction. Exact-head remote CI reruns are
+pending and must be checked before acceptance. The offline notarization tests,
+distribution workflows, version and publication state were not changed.
