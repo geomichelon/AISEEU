@@ -57,6 +57,14 @@ aiseeu --version
 
 The alpha.2 Cask remains unchanged. Confirm the executable version before use.
 
+### Alpha.6 development — Discovery checkpoints
+
+This feature branch adds opt-in `discover --checkpoint` reuse and explicit
+`discover --write-checkpoint` persistence over the existing bounded committed-tree
+scanner. See [discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md)
+for scope, invalidation, coverage and private-storage limits. This branch does not
+publish alpha.6 or change published alpha.5 binaries, Homebrew formula or Cask.
+
 ### Alpha.5 development — Model intelligence
 
 In a revision-pinned initialized project, the development command
