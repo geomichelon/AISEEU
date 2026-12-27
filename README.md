@@ -57,6 +57,15 @@ aiseeu --version
 
 The alpha.2 Cask remains unchanged. Confirm the executable version before use.
 
+### Alpha.6 development — Connector lifecycle
+
+This feature branch adds explicit local connector enable, disable and compatible
+reconfiguration, preserving historical evidence and requiring separate sync
+approval. See [connector lifecycle](docs/development/CONNECTOR_LIFECYCLE.md) for
+the supported matrix, authorization, audit, concurrency and migration limits.
+This branch does not publish alpha.6 or change published alpha.5 binaries,
+Homebrew formula or Cask.
+
 ### Alpha.5 development — Model intelligence
 
 In a revision-pinned initialized project, the development command

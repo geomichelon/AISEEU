@@ -333,3 +333,12 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 ## Success metrics
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
+
+## Alpha.6 branch work — A6-01
+
+Connector lifecycle management is implemented for review on
+`feat/connector-lifecycle`; the supported native/custom scope and executed
+evidence are recorded in [CONNECTOR_LIFECYCLE.md](docs/development/CONNECTOR_LIFECYCLE.md).
+Consolidated integration, combined regression/security review and release approval
+remain pending. No automatic merge, version change or distribution update is part
+of this branch.

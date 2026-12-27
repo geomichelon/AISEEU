@@ -26,6 +26,7 @@ mod callsite_report;
 mod cloud_metrics;
 mod connector;
 mod connector_builder;
+mod connector_lifecycle;
 mod credentials;
 mod dashboard_live;
 mod discovery;

@@ -15,6 +15,10 @@
 <section id="discovery"><div class="actions"><h2>Detected integrations</h2><button id="rescan" type="button">Rescan committed project</button></div><p>Dependency hints from committed manifests. Detection does not activate a connector or verify credentials.</p><p id="discovery-status" role="status" class="muted">Scanning committed project…</p><div class="table"><table><thead><tr><th>Integration</th><th>Category</th><th>Manifest</th><th>Suggested connector</th><th>Review</th></tr></thead><tbody id="discovery-rows"></tbody></table></div></section>
 <section id="manage" hidden><h2 id="manage-title">Manage connector</h2><p id="credentials"></p><p class="muted">Do not paste API keys here. Use the local process environment or opted-in macOS Keychain; restart the dashboard after changing environment variables.</p>
 <div id="settings" class="grid"></div><div class="actions"><button id="save" type="button" class="primary">Save configuration</button><button id="test" type="button">Check credentials</button><button id="sync" type="button">Sync now</button></div>
+<p id="lifecycle-state" class="muted"></p>
+<div class="actions"><button id="lifecycle-enable" type="button">Enable</button><button id="lifecycle-disable" type="button">Disable</button></div>
+<label>Replacement configuration (validated non-secret JSON only)<textarea id="lifecycle-replacement" rows="5" maxlength="65536"></textarea></label>
+<button id="lifecycle-reconfigure" type="button">Apply replacement configuration</button>
 <p id="manage-status" role="status" class="status"></p></section>
 <section id="models"><h2>AI Model Registry</h2>
 <h3>Detected in committed code</h3><p>Recognized literal references with source locations. They are not proof of configuration, execution, or provider availability.</p>

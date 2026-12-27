@@ -127,7 +127,7 @@ fn bq_view(s: &str) -> bool {
         })
 }
 
-fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String> {
+pub(super) fn validate_config(v: &Value, source: &str, scope: &Scope) -> Result<(), String> {
     if v["source"] != source
         || v["project"] != scope.project
         || v["revision"] != scope.revision
@@ -208,13 +208,109 @@ pub(super) fn load_json(path: &Path) -> Result<Value, String> {
     serde_json::from_slice(&bytes).map_err(|_| "invalid JSON".into())
 }
 
-pub(super) fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
+pub(super) fn original_config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
     let path = config_path(root, source)?;
     let v = load_json(&path).map_err(|_| {
         format!("connector not configured or invalid; run aiseeu connector add {source}")
     })?;
     validate_config(&v, source, scope)?;
     Ok(v)
+}
+
+pub(super) fn config(root: &Path, scope: &Scope, source: &str) -> Result<Value, String> {
+    let original = original_config(root, scope, source)?;
+    let effective = super::connector_lifecycle::effective(root, scope, source, &original)?;
+    validate_config(&effective, source, scope)?;
+    Ok(effective)
+}
+
+pub(super) fn lifecycle_original(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    if aiseeu_report::connector_contract::valid_id(id) {
+        super::connector_builder::original_installed(root, scope, id)
+    } else {
+        original_config(root, scope, id)
+    }
+}
+pub(super) fn lifecycle_validate(scope: &Scope, id: &str, value: &Value) -> Result<(), String> {
+    if aiseeu_report::connector_contract::valid_id(id) {
+        if value["id"] != id {
+            return Err("connector identity cannot change".into());
+        }
+        Ok(aiseeu_report::connector_contract::validate_manifest(value)?)
+    } else {
+        validate_config(value, id, scope)
+    }
+}
+#[allow(clippy::too_many_arguments)]
+pub(super) fn lifecycle(
+    root: &Path,
+    scope: &Scope,
+    id: &str,
+    action: &str,
+    actor: &str,
+    role: &str,
+    apply: bool,
+    replacement: Option<&Value>,
+) -> Result<Value, String> {
+    if !matches!(action, "status" | "history") && !matches!(role, "owner" | "admin") {
+        return Err("lifecycle permission denied".into());
+    }
+    let original = lifecycle_original(root, scope, id)?;
+    match action {
+        "status" => super::connector_lifecycle::status(root, scope, id, &original),
+        "history" => {
+            let configs =
+                super::connector_lifecycle::configured_history(root, scope, id, &original)?;
+            Ok(
+                json!({"schema":"aiseeu.connector-config-history.v1", "id":id,"configurations":configs.iter().enumerate().map(|(i,c)|json!({"revision":i+1,"digest":super::connector_lifecycle::digest(c)})).collect::<Vec<_>>(),"note":"Original evidence files remain immutable and scoped; no network"}),
+            )
+        }
+        _ => {
+            super::connector_lifecycle::mutate(
+                root,
+                scope,
+                id,
+                &original,
+                action,
+                actor,
+                role,
+                apply,
+                replacement,
+                |v| {
+                    lifecycle_validate(scope, id, v)?;
+                    if action == "reconfigure" && !aiseeu_report::connector_contract::valid_id(id) {
+                        let previous =
+                            super::connector_lifecycle::effective(root, scope, id, &original)?;
+                        let mut a = previous.clone();
+                        let mut b = v.clone();
+                        // These bounds do not rename remote identity. All other native fields are frozen.
+                        for key in ["maximum_bytes_billed", "days"] {
+                            if let Some(o) = a.as_object_mut() {
+                                o.remove(key);
+                            }
+                            if let Some(o) = b.as_object_mut() {
+                                o.remove(key);
+                            }
+                        }
+                        if a != b {
+                            return Err("native remote-scope reconfiguration unsupported; prior state retained".into());
+                        }
+                    }
+                    Ok(())
+                },
+            )
+        }
+    }
+}
+pub(super) fn sync_guard(
+    root: &Path,
+    scope: &Scope,
+    id: &str,
+) -> Result<super::connector_lifecycle::Guard, String> {
+    let guard = super::connector_lifecycle::lock(root)?;
+    let original = lifecycle_original(root, scope, id)?;
+    super::connector_lifecycle::check(root, scope, id, &original)?;
+    Ok(guard)
 }
 
 pub(super) fn prompt(label: &str, default: &str) -> Result<String, String> {
@@ -414,6 +510,7 @@ pub(super) fn dashboard_preflight(root: &Path, scope: &Scope, source: &str) -> R
     if aiseeu_report::connector_contract::valid_id(source) {
         return super::connector_builder::preflight(root, scope, source);
     }
+    let _guard = sync_guard(root, scope, source)?;
     config(root, scope, source)?;
     headers(source)?;
     Ok(())
@@ -726,6 +823,7 @@ pub(super) fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Resu
     if aiseeu_report::connector_contract::valid_id(source) {
         return super::connector_builder::sync(root, scope, source);
     }
+    let _guard = sync_guard(root, scope, source)?;
     let cfg = config(root, scope, source)?;
     let auth = headers(source)?;
     if source == "replicate" {
@@ -918,6 +1016,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
     for source in SOURCES {
         let file = config_path(root, source)?;
         if std::fs::symlink_metadata(file).is_ok() {
+            let _guard = sync_guard(root, scope, source)?;
             let cfg = config(root, scope, source)?;
             headers(source)?;
             if source == "google" {
@@ -1063,6 +1162,12 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         return Err("Synthetic example: provider sync is disabled. Use your own project.".into());
     }
     match args {
+        [a,id] if a == "lifecycle" => { println!("{}", lifecycle(&root,&scope,id,"status","local_cli","owner",false,None)?); Ok(()) },
+        [a,id] if matches!(a.as_str(),"enable"|"disable") => { println!("{}", lifecycle(&root,&scope,id,a,"local_cli","owner",false,None)?); Ok(()) },
+        [a,id,flag] if matches!(a.as_str(),"enable"|"disable") && flag=="--apply" => { println!("{}", lifecycle(&root,&scope,id,a,"local_cli","owner",true,None)?); Ok(()) },
+        [a,id,file] if a=="reconfigure" => { let v=load_json(Path::new(file))?; println!("{}",lifecycle(&root,&scope,id,a,"local_cli","owner",false,Some(&v))?); Ok(()) },
+        [a,id,file,flag] if a=="reconfigure" && flag=="--apply" => { let v=load_json(Path::new(file))?; println!("{}",lifecycle(&root,&scope,id,a,"local_cli","owner",true,Some(&v))?); Ok(()) },
+        [a,id] if a=="config-history" => {println!("{}",lifecycle(&root,&scope,id,"history","local_cli","owner",false,None)?);Ok(())},
         [a] if a == "hub" => {
             let hub = super::overview::collect(&root, &scope).connector_hub();
             println!("AISeeU Connector Hub — local saved state, no network");
@@ -1086,6 +1191,7 @@ pub(super) fn dispatch(args: &[String]) -> Result<(), String> {
         [a,source] if a == "add" => add(&root,&scope,source),
         [a,source] if a=="test" && aiseeu_report::connector_contract::valid_id(source)=>{super::connector_builder::preflight(&root,&scope,source)?;println!("Local registration and credential presence checked; no network.");Ok(())},
         [a,source] if a == "test" => {
+            let _guard=sync_guard(&root,&scope,source)?;
             config(&root,&scope,source)?;
             headers(source)?;
             println!("Configuration and local credential presence verified. Network not contacted; sync validates provider access.");

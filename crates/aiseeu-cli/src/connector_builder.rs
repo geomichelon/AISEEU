@@ -21,7 +21,7 @@ fn file(root: &Path, id: &str) -> Result<PathBuf, String> {
 fn digest(v: &Value) -> String {
     format!("{:x}", Sha256::digest(v.to_string()))
 }
-pub(super) fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+pub(super) fn original_installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
     let v = load_json(&file(root, id)?)?;
     if v.as_object().is_none_or(|o| o.len() != 5)
         || v["schema"] != "aiseeu.connector-registration.v1"
@@ -34,6 +34,12 @@ pub(super) fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, S
     }
     contract::validate_manifest(&v["manifest"])?;
     Ok(v["manifest"].clone())
+}
+pub(super) fn installed(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
+    let original = original_installed(root, scope, id)?;
+    let effective = super::connector_lifecycle::effective(root, scope, id, &original)?;
+    super::connector::lifecycle_validate(scope, id, &effective)?;
+    Ok(effective)
 }
 pub(super) fn ids(root: &Path) -> Result<Vec<String>, String> {
     let mut ids = Vec::new();
@@ -231,6 +237,7 @@ fn persist_origin(
     Ok(())
 }
 pub(super) fn preflight(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    let _guard = super::connector::sync_guard(root, scope, id)?;
     auth(&installed(root, scope, id)?)?;
     Ok(())
 }
@@ -289,6 +296,7 @@ fn collect_mapped(
 }
 
 pub(super) fn sync(root: &Path, scope: &Scope, id: &str) -> Result<(), String> {
+    let _guard = super::connector::sync_guard(root, scope, id)?;
     let m = installed(root, scope, id)?;
     let auth = auth(&m)?;
     let end = now_ms()? / 3_600_000 * 3_600_000;
@@ -349,7 +357,9 @@ fn checked_saved(path: &Path, scope: &Scope, m: &Value) -> Result<Value, String>
 }
 
 pub(super) fn history(root: &Path, scope: &Scope, id: &str) -> Result<Value, String> {
-    let m = installed(root, scope, id)?;
+    let original = original_installed(root, scope, id)?;
+    let configurations =
+        super::connector_lifecycle::configured_history(root, scope, id, &original)?;
     let prefix = format!("builder-snapshot-{id}-");
     let mut paths = Vec::new();
     for (index, entry) in std::fs::read_dir(root)
@@ -383,11 +393,15 @@ pub(super) fn history(root: &Path, scope: &Scope, id: &str) -> Result<Value, Str
     let mut entries = Vec::new();
     let mut rejected = 0;
     for path in paths.iter().take(50) {
-        match checked_saved(path, scope, &m) {
+        match configurations
+            .iter()
+            .find_map(|m| checked_saved(path, scope, m).ok())
+            .ok_or("snapshot configuration unavailable")
+        {
             Ok(saved) => {
                 let v = &saved["snapshot"];
                 entries.push(json!({
-                    "start_ms":v["start_ms"],"end_ms":v["end_ms"],
+                    "manifest_digest":saved["manifest_digest"],"start_ms":v["start_ms"],"end_ms":v["end_ms"],
                     "origin":saved["origin"].as_str().unwrap_or("legacy_unspecified"),
                     "sampling":v["sampling"],"model_groups":v["rows"].as_array().map(Vec::len)
                 }));
@@ -399,14 +413,24 @@ pub(super) fn history(root: &Path, scope: &Scope, id: &str) -> Result<Value, Str
         "schema":"aiseeu.connector-history.v1","source":id,"project":scope.project,
         "revision":scope.revision,"entries":entries,"rejected":rejected,"matching_files":total,
         "truncated":total>50,
-        "note":"Latest 50 matching snapshots, validated against installed manifest and revision. Overlapping windows are not summed."
+        "note":"Latest 50 matching snapshots, validated against the saved configuration manifest and project revision. Overlapping windows are not summed."
     }))
 }
 
 fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
-    let m = installed(root, scope, id)?;
+    let original = original_installed(root, scope, id)?;
+    let configurations =
+        super::connector_lifecycle::configured_history(root, scope, id, &original)?;
     let path = latest_window_snapshot(root, &format!("builder-snapshot-{id}-"))?;
-    let saved = checked_saved(&path, scope, &m)?;
+    let (configuration_revision, saved) = configurations
+        .iter()
+        .enumerate()
+        .find_map(|(i, m)| {
+            checked_saved(&path, scope, m)
+                .ok()
+                .map(|saved| (i + 1, saved))
+        })
+        .ok_or("snapshot configuration unavailable")?;
     let v = &saved["snapshot"];
     let rows = v["rows"].as_array().ok_or("invalid rows")?;
     let mut headers = vec!["Provider", "Model", "Model requests", "Estimated cost"];
@@ -464,7 +488,8 @@ fn section(root: &Path, scope: &Scope, id: &str) -> Result<Section, String> {
     Ok(Section {
         title: format!("{id} — connector evidence"),
         detail: format!(
-            "{provenance}Window {} to {} (exclusive); sampling: {}. External observed aggregates; estimated USD only, not invoice. Missing mapped metrics remain unknown. Empty or unknown is not proof of zero or health. No source revision attribution.",
+            "{provenance}Saved configuration revision {configuration_revision}; manifest digest {}. Window {} to {} (exclusive); sampling: {}. External observed aggregates; estimated USD only, not invoice. Missing mapped metrics remain unknown. Empty or unknown is not proof of zero or health. No source revision attribution.",
+            field(&saved, "manifest_digest")?,
             iso(v["start_ms"].as_u64().unwrap())?,
             iso(v["end_ms"].as_u64().unwrap())?,
             field(v, "sampling")?
@@ -530,12 +555,14 @@ pub(super) fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         })()),
         [a,id,path,flag] if a=="ingest-sample"&&flag=="--apply"=>Some((||{
             let (root,scope)=super::onboarding::connector_workspace()?;
+            let _guard=super::connector::sync_guard(&root,&scope,id)?;
             let m=installed(&root,&scope,id)?;
             let v=universal::project(&m,&load_json(Path::new(path))?,&scope)?;
             persist_origin(&root,&scope,&m,&v,"owner_sample")
         })()),
         [a,id,path,flag] if a=="ingest"&&flag=="--apply"=>Some((||{
             let (root,scope)=super::onboarding::connector_workspace()?;
+            let _guard=super::connector::sync_guard(&root,&scope,id)?;
             let m=installed(&root,&scope,id)?;
             if m["driver"]=="https-json-map"{return Err("use connector ingest-sample for mapped sources".into());}
             persist(&root,&scope,&m,&load_json(Path::new(path))?)
