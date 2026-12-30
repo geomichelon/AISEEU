@@ -10,9 +10,30 @@ Connect your existing AI and observability tools. Inspect model usage, costs,
 latency, errors, retries and code-linked evidence in a local dashboard or your
 coding agent. Built in Rust, open source under Apache-2.0.
 
-> **Public experimental alpha.2** — [GitHub release](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) and [Homebrew tap](https://github.com/geomichelon/homebrew-tap) are published. Native distribution and provenance CI passed, including installation from the public release URL. Live provider authorization, authenticated agent sessions, a staging pilot and a clean end-user Mac check remain pending. Not production-ready.
+> **Current experimental source-build channel: alpha.5** — [Homebrew formula](https://github.com/geomichelon/homebrew-tap/blob/main/Formula/aiseeu-alpha.rb), for macOS 15+ Apple Silicon. This is a local source compilation, not an attested or notarized alpha.5 binary. Alpha.6 PRs are not integrated.
+
+> **Separate public experimental alpha.2 binary channel** — [GitHub release](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) and [Homebrew tap](https://github.com/geomichelon/homebrew-tap) are published. Native distribution and provenance CI passed, including installation from the public release URL. Live provider authorization, authenticated agent sessions, a staging pilot and a clean end-user Mac check remain pending. Not production-ready.
 
 ## Install AISeeU
+
+For the tutorials below, choose the experimental **alpha.5 source formula**. The Cask remains an older, separate channel.
+
+### Experimental source formula
+
+The separate keg-only experimental source-build formula is available from the tap.
+It compiles locally with developer tools; it is not a signed/notarized prebuilt artifact.
+
+```sh
+brew update
+brew install --formula geomichelon/tap/aiseeu-alpha
+# If already installed: brew upgrade --formula geomichelon/tap/aiseeu-alpha
+export PATH="$(brew --prefix geomichelon/tap/aiseeu-alpha)/bin:$PATH"
+aiseeu --version
+```
+
+The alpha.2 Cask remains unchanged. Confirm the executable version before use.
+
+### Binary-only alpha.2 Cask
 
 On macOS 15+ with Apple Silicon and Homebrew:
 
@@ -41,21 +62,6 @@ set of predictions. It is not available in the alpha.2 release. See
 [the developer preview](docs/development/NATIVE_REPLICATE.md) for its scope.
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
-
-### Experimental source formula
-
-The separate keg-only experimental source-build formula is available from the tap.
-It compiles locally with developer tools; it is not a signed/notarized prebuilt artifact.
-
-```sh
-brew update
-brew install --formula geomichelon/tap/aiseeu-alpha
-# If already installed: brew upgrade --formula geomichelon/tap/aiseeu-alpha
-export PATH="$(brew --prefix geomichelon/tap/aiseeu-alpha)/bin:$PATH"
-aiseeu --version
-```
-
-The alpha.2 Cask remains unchanged. Confirm the executable version before use.
 
 ### Alpha.5 development — Model intelligence
 
@@ -92,7 +98,7 @@ Prepare an opt-in private snapshot with `aiseeu intelligence prepare --file REL 
 The configured MCP and live dashboard expose four paginated intelligence views
 without network access or arbitrary path arguments. See [unified MCP](docs/development/UNIFIED_MCP.md).
 See [source cost inventory](docs/development/MULTILINGUAL_SOURCE_COST.md).
-Alpha.5 is the next experimental source-formula candidate. Check the [tap](https://github.com/geomichelon/homebrew-tap) for the currently approved revision and version. No prebuilt alpha.5 release is authorized by this source-channel update.
+Alpha.5 is available in the experimental source-formula channel. Check the [tap](https://github.com/geomichelon/homebrew-tap) for the currently approved revision and version. No prebuilt alpha.5 release is authorized by this source-channel update.
 
 ### Alpha.4 development — Connector Hub and AI Model Registry
 
@@ -111,7 +117,7 @@ the new paginated `get_model_registry` MCP tool. The registry lists **observed**
 named models with original source/window and metric meanings; no global model
 availability catalog or cross-source cost totals are inferred.
 
-The opt-in live workspace (`aiseeu dashboard --live`) now supports native non-secret settings, local credential checks, custom manifest validation/installation, redacted sample previews and explicitly authorized sync for supported sources. Google billing sync remains terminal-only, and API keys stay in environment or the opted-in macOS Keychain. Live provider-catalog discovery remains planned. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
+The opt-in live workspace (`aiseeu dashboard --live`) now supports native non-secret settings, local credential checks, custom manifest validation/installation, redacted sample previews and explicitly authorized sync for supported sources. Google billing sync remains terminal-only, and API keys stay in environment or the opted-in macOS Keychain. Live provider-catalog discovery is introduced separately in alpha.5. See [Alpha.4 Connector Hub](docs/development/CONNECTOR_HUB.md).
 The published Homebrew version remains separate from the development version.
 
 The live workspace automatically scans committed dependency manifests and shows
@@ -296,6 +302,478 @@ snapshot. Only the developer approves installation and authorizes sync. The firs
 version supports declarative HTTPS endpoints returning AISeeU's canonical aggregate
 snapshot and the fixed Cloudflare reference driver. Incompatible APIs need an adapter.
 See the [Connector Builder tutorial](https://github.com/geomichelon/AISEEU/blob/main/docs/development/CONNECTOR_BUILDER.md).
+
+## Hands-on tutorials: learn AISeeU by capability
+
+**Version guide:** tutorials 1–12 target the experimental alpha.5 source-build
+formula on macOS 15+ ARM64 (or the same source revision built on a development
+host). Tutorial 13 describes alpha.6 development PRs, not commands available in
+the published alpha.5 binary. The binary-only alpha.2 Cask is a separate channel.
+Always start with `aiseeu --version`. Use the offline exercises first; real
+provider authorization, browser/agent acceptance and production readiness are
+separate gates.
+
+| Tutorial | What you will learn |
+| --- | --- |
+| [1. First finding](#tutorial-1-first-finding-offline) | Read a synthetic retry-cost finding |
+| [2. Discovery and onboarding](#tutorial-2-discovery-and-onboarding) | Discover integrations in existing or new Git projects |
+| [3. Native connectors](#tutorial-3-native-connectors) | Configure and explicitly collect scoped evidence |
+| [4. Custom connector](#tutorial-4-build-a-custom-connector) | Map external JSON and validate a synthetic sample |
+| [5. Dashboard and model registry](#tutorial-5-dashboard-and-model-registry) | Inspect source-specific metrics and model identities |
+| [6. Model intelligence](#tutorial-6-model-intelligence) | Compare code, activity, reviewed bindings and catalog membership |
+| [7. Observability and instrumentation](#tutorial-7-observability-and-instrumentation) | Collect sanitized staging attempt traces |
+| [8. Cost and billing](#tutorial-8-cost-and-billing-intelligence) | Estimate costs and interpret billed aggregates |
+| [9. Source code and recommendations](#tutorial-9-source-code-and-recommendations) | Link reviewed callsites to runtime evidence and validate improvements |
+| [10. MCP and coding agents](#tutorial-10-mcp-and-coding-agents) | Use Claude Code or Codex with a project-scoped MCP |
+| [11. Local governance](#tutorial-11-local-governance) | Restrict access and review members/audit |
+| [12. Evaluation evidence](#tutorial-12-evaluation-evidence) | Analyze an offline Promptfoo projection |
+| [13. Alpha.6 previews](#tutorial-13-alpha6-development-previews) | Lifecycle, incremental checkpoints and cross-run quality gates |
+
+### Tutorial 1: first finding (offline)
+
+Install the alpha.5 source formula above and run from a fresh parent directory
+outside an existing Git repository:
+
+```sh
+aiseeu --version
+aiseeu demo
+aiseeu examples
+aiseeu example run northstar-helpdesk
+cd northstar-helpdesk
+aiseeu doctor
+aiseeu analyze
+aiseeu report --format markdown
+aiseeu dashboard
+```
+
+**Expected result:** synthetic attempts, explicit retry links, estimated cost
+coverage and a code-linked review finding, plus a private browser dashboard.
+The demo and example are distinct fixtures; their numerical outputs need not
+match. No inference, provider credentials or production data are required.
+Never interpret synthetic amounts as actual charges or verified savings.
+For a second offline lab (connector mapping and cloud-model metrics), return to
+a fresh parent directory and use `aiseeu example run northstar-cloud-metrics`.
+See [examples and ZIPs](downloads/README.md).
+
+### Tutorial 2: discovery and onboarding
+
+For a new application, commit an initial baseline first. For an existing
+application, use a trusted, committed repository; for example, your local
+Archmazing checkout. Run the preview before creating a workspace:
+
+```sh
+git status --short
+git rev-parse HEAD
+aiseeu discover --format json
+aiseeu instrument --preview
+aiseeu onboard --project myapp-staging
+```
+
+Review language/dependency hints, detected model identities, candidate source
+locations and coverage. Discovery inspects bounded committed content only;
+it does not read untracked secrets, execute application code, infer usage or
+enable connectors. The instrumentation preview is guidance, not a patch.
+If the workspace does not already exist and the proposed scope is correct:
+
+```sh
+aiseeu onboard --project myapp-staging --apply
+aiseeu doctor
+```
+
+Alternatively use `aiseeu init` for explicit initialization; do not run both
+initializers on the same workspace. The private `.aiseeu/` directory is pinned
+to the selected project and committed revision. Do not overwrite or relabel
+old evidence when the deployed revision changes. A reviewed migration/new
+workspace is necessary. Alpha.5 supports partial delta discovery using
+`aiseeu discover --since FULL_ANCESTOR_COMMIT --format json`; replace the
+placeholder with a locally available full ancestor SHA. This is not a cached
+complete scan. See [onboarding](docs/development/ONBOARDING.md) and
+[assisted instrumentation](docs/development/INSTRUMENTATION_ADVISOR.md).
+
+### Tutorial 3: native connectors
+
+From an initialized non-example project, list sources and preview the
+configuration flow. Datadog is an example; use only an authorized source:
+
+```sh
+aiseeu connector list
+aiseeu connect datadog
+aiseeu connector test datadog
+```
+
+Choose the approved region and remote project/environment. Obtain restricted
+credentials via your own secret manager, not Git, command history or an AI chat.
+`connector test` verifies local settings and credential presence, not remote
+authorization. Only after explicitly approving the read and potential
+provider charges:
+
+```sh
+aiseeu sync datadog
+aiseeu connector report datadog
+aiseeu analyze
+```
+
+Use the same pattern with explicit source IDs `google`, `langfuse`,
+`langsmith`, `openai`, `anthropic`, `cloudflare`, or `replicate`
+as appropriate. For Google billing, review the authorized BigQuery view,
+query scope and byte cap; sync is terminal-only. Replicate is a limited
+read-only preview of 1–10 owner-selected predictions, not account-wide
+history. For billing and usage, never assume two sources cover equivalent
+periods or sum overlapping data. Native provider access is experimental and
+requires real authorized acceptance. See [native connectors](docs/development/NATIVE_CONNECTORS.md),
+[Replicate](docs/development/NATIVE_REPLICATE.md) and the [source table above](#connect-to-existing-services).
+
+### Tutorial 4: build a custom connector
+
+Use a fixed approved HTTPS endpoint that returns a canonical aggregate snapshot
+or event-shaped JSON compatible with the reviewed mapping engine. In a private
+working directory, generate a draft:
+
+```sh
+aiseeu connector template custom-media https-json-map > manifest.json
+```
+
+Edit the draft's endpoint, remote scope, field pointers, paging and metric units
+according to the API contract. Never enter credentials or raw prompts/outputs.
+Create a private synthetic sample using the
+[Universal Connector Engine contract](docs/development/UNIVERSAL_CONNECTOR.md),
+then validate the draft and sample:
+
+```sh
+aiseeu connector validate manifest.json
+aiseeu connector preview manifest.json sample.json
+aiseeu connector install manifest.json
+```
+
+The final command is a dry run. Only from the intended initialized project (use the actual absolute paths
+if the draft/sample are outside the project), and after review, install explicitly using
+`aiseeu connector install manifest.json --apply`. For offline evidence, the
+reviewed mapped sample can be imported with
+`aiseeu connector ingest-sample custom-media sample.json --apply`.
+Then run `aiseeu connector report custom-media` and
+`aiseeu connector history custom-media`. Use `aiseeu sync custom-media`
+only if the real endpoint and scope are independently approved and you
+explicitly wish to contact it.
+
+**Expected result:** source-scoped model groups and, if mapped and supplied,
+multimodal image/video/audio/compute counters. Missing measurements remain
+unknown; output duration does not imply billed units. See
+[Connector Builder](docs/development/CONNECTOR_BUILDER.md).
+
+### Tutorial 5: dashboard and model registry
+
+```sh
+aiseeu dashboard
+# Optional live workspace:
+aiseeu dashboard --live
+```
+
+Open the private URL or offline page reported by the CLI. In the Connector Hub,
+search/select sources and inspect saved/configured status. Use Add connector
+to draft a manifest, validate it and preview a redacted sample; only explicit
+approved installation/sync changes state. The live server binds to loopback,
+not a remote network; do not share the private session URL. Stop with Ctrl+C.
+In AI Models, distinguish **detected committed references** from **observed
+telemetry**. Examine the original metric, time window, source and coverage
+rather than adding totals across sources. Engineering intelligence is available
+after preparing an explicit snapshot in tutorial 9. See
+[Connector Hub](docs/development/CONNECTOR_HUB.md).
+
+### Tutorial 6: model intelligence
+
+In an initialized, revision-pinned project with reviewed saved evidence:
+
+```sh
+aiseeu discover --format json
+aiseeu models correlate
+```
+
+The report joins exact, case-sensitive provider/model identities from supported
+committed references and positive saved activity groups. This does not prove
+execution at a source line or actual callsite cost. A non-match is not proof
+of non-use. For an independently reviewed, project/revision-scoped local
+catalog or model-only environment-binding mapping, create files matching the
+[model intelligence contract](docs/development/MODEL_INTELLIGENCE.md):
+
+```sh
+aiseeu models correlate --catalog /private/reviewed-models.json
+aiseeu models correlate --bindings /private/reviewed-bindings.json
+```
+
+Unresolved dynamic references remain unresolved; AISeeU does not read the
+actual environment value or secrets for this correlation. An optional
+live, read-only model-list query is available from fixed endpoints for
+OpenAI, Anthropic, Gemini Developer API (provider ID `google`), and Replicate
+public models. Only in an approved non-example workspace with a local key:
+
+```sh
+aiseeu models catalog google --yes
+aiseeu models correlate --provider google --yes
+```
+
+These commands contact the provider but do not run inference. A listing is
+not proof of availability, entitlement, historical activity, or deployable
+models. IDs may be private; review before sharing.
+
+### Tutorial 7: observability and instrumentation
+
+Run `aiseeu instrument --preview` against reviewed committed files before
+adding instrumentation; confirm the real attempt boundary (including retries)
+and the actual committed callsite marker. Use the existing application tracer
+and an independently reviewed staging-only exporter. From the initialized
+workspace, in a separate terminal:
+
+```sh
+aiseeu ingest serve --listen 127.0.0.1:4318
+```
+
+Check readiness from another terminal using
+`curl http://127.0.0.1:4318/health`. Configure only sanitized **staging**
+OTLP/HTTP protobuf traces at `http://127.0.0.1:4318/v1/traces`.
+One span must represent one provider attempt, with explicit project and
+deployed revision, operation and attempt IDs, reviewed callsite ID, actual
+outcome, observed usage and explicit retry link where relevant. Do not redirect
+production traffic, expose the receiver publicly or send prompts, responses,
+images, identities, keys or arbitrary attributes. The local receiver is
+experimental, bounded and lacks production auth/TLS.
+
+After approved traces arrive, run `aiseeu analyze` and
+`aiseeu report --format json`. Inspect attempts, errors, timeouts, confirmed
+retries, p50/p95 and coverage. SQLite persistence and replay handling do not
+prove the source captured every event. See
+[OTLP receiver](docs/development/OTLP_RECEIVER.md) and
+[multilingual instrumentation](docs/development/MULTILINGUAL_INSTRUMENTATION.md).
+
+### Tutorial 8: cost and billing intelligence
+
+Use an existing initialized project with real reviewed, sanitized runtime
+evidence, or tutorial 1 for invented demo amounts. For real data, create a
+versioned catalog containing the correct model, pricing profile, unit,
+resolution, validity window and authorized rate/provenance, following the
+[pricing format](docs/development/PRICING.md); place the reviewed catalog at
+`.aiseeu/pricing.catalog`. No live rates are bundled. From that project:
+
+```sh
+REV="$(git rev-parse HEAD)"
+# Substitute the project ID from your initialized config:
+aiseeu cost estimate --project myapp-staging --revision "$REV" \
+  --db .aiseeu/telemetry.sqlite --catalog .aiseeu/pricing.catalog
+aiseeu report --format markdown
+```
+
+Interpret known estimated cost, unknown cost coverage, retry and failure
+subtotals, and model/profile groups. Failure and retry costs may overlap.
+Billing sources such as Google BigQuery, OpenAI and Anthropic report separate
+provider aggregates; review scope, windows and units before any authorized
+reconciliation. Never treat missing price/usage as zero or estimate as invoice.
+See [BigQuery billing](docs/development/BIGQUERY_BILLING.md),
+[OpenAI billing](docs/development/OPENAI_BILLING.md) and
+[Anthropic billing](docs/development/ANTHROPIC_BILLING.md).
+
+### Tutorial 9: source code and recommendations
+
+In the reviewed staging project, substitute its exact initialized project ID
+and actual committed files containing reviewed explicit callsite markers.
+The database and selected committed revision must match. Do not invent markers
+or infer attribution from a model name alone.
+
+```sh
+REV="$(git rev-parse HEAD)"
+aiseeu report callsites --project myapp-staging --revision "$REV" \
+  --repo "$PWD" --db .aiseeu/telemetry.sqlite --catalog .aiseeu/pricing.catalog \
+  --file internal/gateway.go
+aiseeu report recommendations --project myapp-staging --revision "$REV" \
+  --repo "$PWD" --db .aiseeu/telemetry.sqlite --catalog .aiseeu/pricing.catalog \
+  --file internal/gateway.go
+```
+
+Omit the optional catalog if you do not have a reviewed one; costs remain
+unknown. Read exact source locations, runtime-only/ambiguous evidence,
+sample coverage and deterministic candidates for retries, failures, latency
+tails and cost benchmarks. The initial multicallsite report is bounded to
+selected files and one runtime source, not a complete architectural analysis.
+
+To validate a recommendation, privately save the original report and create an
+owner-reviewed paired benchmark projection with equivalent cases, grading,
+workload, cost basis and correct scope. Use
+`aiseeu report validate-recommendation` with the exact arguments and
+benchmark contract in
+[Multilingual Source Cost](docs/development/MULTILINGUAL_SOURCE_COST.md).
+Do not claim savings without measured evidence. To expose a private, bounded
+projection in the MCP/dashboard after review:
+
+```sh
+aiseeu intelligence prepare --file internal/gateway.go --apply
+aiseeu dashboard --live
+```
+
+Select Engineering intelligence to inspect its paginated views. The projection
+is explicitly created once; it is not an auto-refreshing report and existing
+files are not overwritten. See [Unified MCP](docs/development/UNIFIED_MCP.md)
+for replacing the reviewed snapshot and including a validated benchmark.
+
+### Tutorial 10: MCP and coding agents
+
+From the intended project with saved evidence, preview registration for the
+client you have installed. Choose **one** of the following:
+
+```sh
+aiseeu integrate claude
+# or
+aiseeu integrate codex
+```
+
+After checking the project/revision and client configuration, explicitly apply
+the chosen registration using `aiseeu integrate claude --apply` or
+`aiseeu integrate codex --apply`. Restart the client in the correct project
+after registration or a new sync/snapshot; inspect its MCP tool list and
+verify the connection. Codex registration may be user-level but is pinned
+to this project; do not reuse it for another project.
+
+Example prompt:
+> Use AISeeU MCP to summarize the project's available source evidence, model
+> usage, estimated and reported costs, latency, errors and retries. Identify
+> callsite-linked findings where evidence exists. Cite the source and window,
+> distinguish unknown values from zero, and propose a controlled validation
+> plan. Do not edit files, run paid inference or claim verified savings.
+
+MCP supports read-only project health, source metrics, evidence, reports,
+model registry, Connector Builder assistance and explicitly prepared
+intelligence views. It cannot sync providers, install connectors or modify
+application files. The external coding agent may have its own permissions and
+cost/privacy implications; independently review its proposed actions.
+
+### Tutorial 11: local governance
+
+In a private initialized project, choose the desired dashboard mode:
+
+```sh
+aiseeu dashboard --live --role viewer
+# Or launch the owner-controlled local membership workspace:
+aiseeu dashboard --live --team
+```
+
+Stop the previous local server before starting another. In team mode, use the
+private owner URL to review the Team panel, issue a local member link, assign
+owner-approved admin/developer/viewer capabilities, rotate or revoke member
+credentials, and inspect the operation audit (owner/admin). Owner-only
+membership changes are enforced server-side; viewer/developer cannot perform
+admin operations. Member credentials expire after 24 hours, are stored only
+as digests, and must never be shared in Git or chat. The viewer mode is
+restricted and cannot read detailed engineering-intelligence views. This is
+local capability-based access, not verified human identity, corporate SSO
+or remote team hosting. The trusted OS owner can still access local CLI/MCP
+and data. Keep the listener on loopback.
+
+### Tutorial 12: evaluation evidence
+
+Alpha.5 can analyze a private owner-reviewed completed Promptfoo v3 result
+export with the contributor normalization workflow, then evaluate the
+normalized projection in Rust. Do not upload raw prompts, outputs or
+credentials to AISeeU or an agent. From a trusted **AISeeU source checkout**
+with the matching version, review the private manifest and normalize:
+
+```sh
+python3 scripts/normalize_promptfoo.py --file /private/results.json \
+  --manifest /private/manifest.json --output /private/projection.json
+aiseeu eval promptfoo --file /private/projection.json \
+  --project pilot --revision rev-1 --run quality-1
+```
+
+Replace the illustrative project/revision/run IDs with the exact reviewed
+manifest scope; use the required schema and complete rectangular test grid
+in [Promptfoo evaluation](docs/development/PROMPTFOO_EVALUATION.md).
+The report includes outcomes, success rate, eligible fresh latency and
+estimated cost coverage. Compare reviewed equivalent configurations within
+a run using the documented baseline option. AISeeU does not launch Promptfoo,
+call models, infer actual charges, rank models or establish statistical
+significance. AWS/Azure, LiteLLM and Phoenix imports also have separate
+experimental contributor workflows; see [advanced usage](docs/ADVANCED_USAGE.md).
+
+### Tutorial 13: alpha.6 development previews
+
+**Not available in the published alpha.5 formula.** Each feature is implemented
+and passed its individual CI at the reviewed PR head; combined integration,
+independent review and release remain pending. The three commands below require
+a matching development build from the named PR. Do not run them on a live
+workspace or downgrade an alpha.6 lifecycle-managed workspace to alpha.5
+without reviewing the rollback boundary.
+
+**A6-01: Connector Lifecycle Management** — [PR #38](https://github.com/geomichelon/AISEEU/pull/38),
+[contract](https://github.com/geomichelon/AISEEU/blob/5c4c3af3ec26fe358e9aa94e6038d14c44a8171c/docs/development/CONNECTOR_LIFECYCLE.md).
+
+```sh
+aiseeu connector lifecycle datadog
+aiseeu connector disable datadog
+aiseeu connector disable datadog --apply
+aiseeu connector enable datadog --apply
+```
+
+Test only an approved disposable configured connector. The first disable is
+a dry run; the applied operation blocks sync before credential lookup,
+retains prior evidence and is audited. Enable does not start sync.
+Custom mapped connectors support validated reconfiguration and manifest
+history; native scope-changing reconfiguration is deliberately restricted.
+Owner/admin roles can manage lifecycle in the live dashboard.
+
+**A6-02: Incremental Project Discovery** — [PR #36](https://github.com/geomichelon/AISEEU/pull/36),
+[contract](https://github.com/geomichelon/AISEEU/blob/f800e310e1fb1327c321778fc77c4562551fd622/docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md).
+
+```sh
+aiseeu discover --write-checkpoint --format json
+# After a reviewed committed change:
+aiseeu discover --checkpoint --format json
+```
+
+Requires an initialized private workspace. The first command explicitly
+writes a checkpoint; the second reads/reuses without writing. It reuses
+eligible unchanged blobs, scans changes, removes deleted paths and falls
+back safely for incompatible data. Inspect coverage and reuse counts;
+no automatic connector activation. Use disposable repositories for the
+preview and do not share workspace metadata.
+
+**A6-03: AI Quality & Regression Gates** — [PR #37](https://github.com/geomichelon/AISEEU/pull/37),
+[contract](https://github.com/geomichelon/AISEEU/blob/1bf53c320ed339df960e589854e770179972b3ae/docs/development/QUALITY_GATES.md).
+
+Prepare two independently validated normalized Promptfoo projections,
+an exact comparison manifest with artifact digests, owner-reviewed equivalent
+test/grading/sampling conditions, and a reviewed policy with explicit
+thresholds and coverage. Run:
+
+```sh
+aiseeu eval gate --baseline baseline.json --candidate candidate.json \
+  --manifest comparison.json --policy policy.json \
+  --confirm-equivalent-workload --format json
+```
+
+Exit codes: 0 passed, 1 known policy failure, 2 insufficient comparable
+evidence, 3 invalid input. Known violations take precedence over missing
+metrics; invalid input is rejected first. Compare success, eligible fresh
+p95 and estimated cost only when comparable, never merge estimates into
+production billing. No inference is executed. This enables explicit CI/CD
+gates once the integrated release is approved.
+
+### Suggested adoption path for an existing AI application (e.g. Archmazing)
+
+1. Verify the installed alpha.5 version and run the offline example.
+2. Discover the application's committed Go/Python/other supported source;
+   review language, model and connector evidence. Initialize only the approved
+   staging project.
+3. Connect one existing authorized observability source first (or ingest
+   approved sanitized OTLP attempt traces). Keep existing exporters and
+   production paths unchanged.
+4. Inspect source coverage, model registry, costs and performance in the
+   dashboard. Compare source-scoped data rather than summing overlaps.
+5. Review a single exact callsite, a recommendation and a matched benchmark
+   with the engineering team. Use MCP for read-only analysis.
+6. Once the alpha.6 integrated build is approved, test incremental discovery,
+   connector lifecycle and an offline quality policy on a disposable staging
+   fixture before wider use.
+
+**Not yet shipped as stable functionality:** comprehensive architecture/complexity
+analysis, CPU/memory profiling, automatic AI optimization or model routing,
+commercial Pro/Okovia Cloud, enterprise SSO and remote organization-level RBAC.
+Refer to the [roadmap](ROADMAP.md) for future scope.
 
 ## Learn more
 
