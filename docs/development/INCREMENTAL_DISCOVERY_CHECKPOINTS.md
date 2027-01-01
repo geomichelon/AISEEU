@@ -43,3 +43,11 @@ Atomic rename is not a guarantee of power-loss durability: the parent directory 
 ## Evidence boundary
 
 The JSON `checkpoint` object exposes fallback/reuse, reused/scanned per-scanner entry counts and whether a checkpoint was written; text output includes the same summary. A Go file can have separate model and Go entries, so counts are not unique file counts. Full/incremental equivalence concerns identical bounded coverage and scanner versions, not unrestricted whole-project completeness. Static code references never establish telemetry, execution, provider entitlement or billed costs. See [the execution record](../alpha6/A6-02/implementation-report.md).
+
+## Alpha.7 configuration evidence
+
+[Extended discovery](EXTENDED_MODEL_DISCOVERY.md) includes the new parser and
+vocabulary in the scanner rules digest. Every run reads bounded committed
+configuration blobs again, recomputes cross-file alias ambiguity and validates
+any explicitly requested private map. These inputs and results are excluded
+from the checkpoint and its reuse counts.

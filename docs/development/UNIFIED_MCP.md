@@ -62,3 +62,13 @@ runs a benchmark. The report remains a saved projection, not verified billing,
 proof of deployment, or validated production savings. Full source evidence
 and benchmark reasons remain in the original CLI reports. A real agent turn
 and Archmazing staging acceptance remain future gates.
+
+## Alpha.7 configuration view
+
+The [extended discovery candidate](EXTENDED_MODEL_DISCOVERY.md) adds a
+`configuration` table to private v2 snapshots. Request
+`get_model_intelligence` with `{"view":"configuration","limit":20}`. Omitting
+`view` still requests `models`. Legacy v1 snapshots return `not_prepared` for
+the added view. The live dashboard uses the same read-only projection under
+**Configured models and gateway candidates**. Only the local operator may
+supply the optional private map when preparing evidence.

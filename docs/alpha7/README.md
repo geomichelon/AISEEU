@@ -1,11 +1,19 @@
 # AISeeU — next model discovery increment (proposed alpha.7)
-Status: planned, not implemented or released. Alpha.5 source formula remains published; alpha.6 PRs #36, #37 and #38 require integration and independent review. This handoff expands the existing model intelligence roadmap, not a new runtime gateway.
+
+A7-01 is a development candidate. PRs #36, #37 and #38 were combined and
+reviewed on `feat/alpha6-integration`. The accepted base for
+`feat/extended-model-discovery` is
+`ae5e66f051a3c26aae0bd1ddd57dcc96ba91830c`. The stacked draft leaves
+`main`, the published alpha.5 source formula and the binary Cask unchanged.
 
 ## A7-01 — Extended Model Discovery
 Discover more model declarations in committed structured configuration and explicitly reviewed gateway mappings, including text, image, video, audio and embedding use cases. Keep configured, detected, observed and catalog-listed evidence separate. No claims of effective routing, live availability, deployment, execution, entitlement, modality or cost attribution based on a declaration alone.
 
 - [Agent prompt](prompts/A7-01.md)
 - [Acceptance scenarios](features/A7-01.feature)
+- [Contract and security boundaries](../development/EXTENDED_MODEL_DISCOVERY.md)
+- [Offline tutorial and optional pilot](tutorial.md)
+- [Execution record and scenario coverage](validation.md)
 
 ## Sequence and worktree policy
 1. Finish alpha.6 integration from PRs #36–38 with one designated integrator, resolving shared CLI/discovery/RBAC/CI/README/roadmap edits; respect current project worktree ownership. Review combined CI and no-regression tests on macOS ARM64 and Ubuntu x86-64. Retain the published formula and Cask until explicit release approval.

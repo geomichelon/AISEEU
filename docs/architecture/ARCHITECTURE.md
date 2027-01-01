@@ -50,8 +50,19 @@ per-location metrics; unmatched and ambiguous attempts stay unattributed.
 Optional reviewed pricing yields known estimated subtotals and missing coverage,
 never actual charges or verified savings. Selected-file identity is not
 project-wide marker uniqueness, deployment attestation or causation.
-Structured configuration/gateway resolution, verified deployment attribution,
-UI/MCP exposure and real provider acceptance remain future increments. See [model intelligence](../development/MODEL_INTELLIGENCE.md).
+See [model intelligence](../development/MODEL_INTELLIGENCE.md) for the joins.
+
+### Alpha.7 extended discovery candidate
+
+The [configuration scanner](../development/EXTENDED_MODEL_DISCOVERY.md) reads
+allowlisted committed Git blobs and recomputes gateway ambiguity on every
+scan. The CLI owns bounded parsing and optional private map validation.
+Application vocabulary constrains the evidence emitted by discovery and
+accepted by report readers. The configuration projection is separate from
+line-based source references and observed activity. Dashboard and MCP reuse
+the private prepared snapshot without arbitrary paths or provider access.
+Effective routing, verified deployment and provider acceptance remain outside
+this increment.
 
 ### Implementation checkpoint (development branch)
 
