@@ -18,6 +18,12 @@ Schema `aiseeu.discovery-checkpoint.v1` binds the full committed revision, an op
 
 Each successful selected per-file scanner result records kind, current path, Git blob identity, regular-committed eligibility and bounded derived evidence. Model evidence includes per-file truncation flags; persisted aggregate coverage records discovery and model limits/failures. No source text, manifest strings, unknown model IDs, alias keys or environment values are persisted. Entry checksums detect accidental corruption; they are not signatures or protection against the trusted OS owner editing/recomputing a checkpoint.
 
+Before consulting any entry, discovery checks that the canonical repository
+root, committed HEAD and workspace identity still match the loaded inventory.
+A change during setup aborts the scan without reusing evidence. Discovery also
+checks HEAD after scanning, and the writer checks HEAD and workspace identity
+again before replacement.
+
 Every request inventories the current committed tree and reapplies the same production-first ordering and full-scan budgets. Only matching path/blob/rules/scope entries with locally available Git objects and validated evidence are reused. Eligible added/changed blobs are scanned through the existing adapters. Deleted paths disappear; renames scan under the new path. Manifest hints are rebuilt from the current selected retained/changed manifests, so removing dependencies removes old suggestions. Go uniqueness and selection are recomputed over the current selected scope. Report references receive the current committed revision; retained file/line/blob semantics remain unchanged.
 
 Missing, corrupt, oversized, incompatible, mis-scoped, unavailable-base or non-ancestor checkpoints fall back to the ordinary bounded full scan. An explicit `--since` that differs from the saved base also prevents reuse. Missing current blobs produce scan failure/partial coverage without stale references. A failed/oversized tree inventory reports an error rather than a whole-project conclusion. Unknown/failed files are never cached as successful evidence.

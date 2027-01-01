@@ -105,6 +105,17 @@ impl Checkpoint {
         }
         Ok(result)
     }
+    pub(super) fn validate_scope(&self, root: &Path, revision: &str) -> Result<(), String> {
+        if root != self.root || revision != self.revision || project_identity(root)? != self.project
+        {
+            return Err(
+                "repository, HEAD or workspace configuration changed before discovery; retry"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+
     pub fn value(
         &mut self,
         kind: &str,
@@ -396,8 +407,33 @@ pub(super) fn run(path: &Path, args: &[String]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn replacement_and_scope_change_failures_preserve_previous_bytes() {
+    struct Cleanup(PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn git_fixture(root: &Path, args: &[&str]) {
+        let output = std::process::Command::new("git")
+            .current_dir(root)
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+    }
+
+    fn fixture() -> Cleanup {
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
@@ -407,31 +443,8 @@ mod tests {
             std::process::id()
         ));
         fs::create_dir(&root).unwrap();
-        struct Cleanup(PathBuf);
-        impl Drop for Cleanup {
-            fn drop(&mut self) {
-                let _ = fs::remove_dir_all(&self.0);
-            }
-        }
-        let _cleanup = Cleanup(root.clone());
-        let git = |args: &[&str]| {
-            let output = std::process::Command::new("git")
-                .current_dir(&root)
-                .args([
-                    "-c",
-                    "user.name=Fixture",
-                    "-c",
-                    "user.email=fixture@example.invalid",
-                    "-c",
-                    "commit.gpgsign=false",
-                    "-c",
-                    "core.hooksPath=/dev/null",
-                ])
-                .args(args)
-                .output()
-                .unwrap();
-            assert!(output.status.success());
-        };
+        let root = fs::canonicalize(root).unwrap();
+        let git = |args: &[&str]| git_fixture(&root, args);
         git(&["init", "-q"]);
         git(&["commit", "--allow-empty", "-qm", "fixture"]);
         let workspace = root.join(".aiseeu");
@@ -442,6 +455,39 @@ mod tests {
             fs::set_permissions(&workspace, fs::Permissions::from_mode(0o700)).unwrap();
         }
         fs::write(workspace.join("config.toml"), "synthetic configuration").unwrap();
+        Cleanup(root)
+    }
+
+    #[test]
+    fn reject_head_change_between_checkpoint_load_and_scan() {
+        let temp = fixture();
+        let root = &temp.0;
+        let commit_model = |model: &str| {
+            fs::write(root.join("model.py"), format!("model = '{model}'\n")).unwrap();
+            git_fixture(root, &["add", "model.py"]);
+            git_fixture(root, &["commit", "-qm", "model"]);
+        };
+        commit_model("gpt-4o");
+        let revision = head(root).unwrap();
+        let mut first = Checkpoint::load(root, &revision, None).unwrap();
+        inspect_cached(root, None, Some(&mut first)).unwrap();
+        first.write(root).unwrap();
+        let mut cache = Checkpoint::load(root, &revision, None).unwrap();
+        assert_eq!(cache.status, "reused");
+        assert!(cache.previous.contains_key("model:model.py"));
+        commit_model("gpt-4o-mini");
+        let result = inspect_cached(root, None, Some(&mut cache));
+        assert!(matches!(result, Err(message) if message.contains("HEAD")));
+        assert_eq!((cache.reused, cache.scanned), (0, 0));
+        assert!(cache.next.is_empty());
+    }
+
+    #[test]
+    fn replacement_and_scope_change_failures_preserve_previous_bytes() {
+        let temp = fixture();
+        let root = temp.0.clone();
+        let workspace = root.join(".aiseeu");
+        let git = |args: &[&str]| git_fixture(&root, args);
         let cache = Checkpoint::load(&root, &head(&root).unwrap(), None).unwrap();
         cache.write(&root).unwrap();
         let before = fs::read(workspace.join(FILE)).unwrap();

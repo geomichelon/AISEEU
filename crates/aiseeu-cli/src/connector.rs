@@ -823,8 +823,33 @@ pub(super) fn sync(root: &Path, scope: &Scope, source: &str, hours: u64) -> Resu
     if aiseeu_report::connector_contract::valid_id(source) {
         return super::connector_builder::sync(root, scope, source);
     }
-    let _guard = sync_guard(root, scope, source)?;
+    sync_native(root, scope, source, hours, None)
+}
+
+fn native_sync_config(
+    root: &Path,
+    scope: &Scope,
+    source: &str,
+    approved: Option<&Value>,
+) -> Result<(super::connector_lifecycle::Guard, Value), String> {
+    let guard = sync_guard(root, scope, source)?;
     let cfg = config(root, scope, source)?;
+    // Lifecycle edits can happen during the prompt. Bind the entire native
+    // configuration, including the displayed BigQuery limit, to this sync.
+    if approved.is_some_and(|previous| previous != &cfg) {
+        return Err("connector configuration changed since preflight; review and retry".into());
+    }
+    Ok((guard, cfg))
+}
+
+fn sync_native(
+    root: &Path,
+    scope: &Scope,
+    source: &str,
+    hours: u64,
+    approved: Option<&Value>,
+) -> Result<(), String> {
+    let (_guard, cfg) = native_sync_config(root, scope, source, approved)?;
     let auth = headers(source)?;
     if source == "replicate" {
         return super::replicate_native::sync(root, scope, &cfg, &auth);
@@ -1016,8 +1041,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
     for source in SOURCES {
         let file = config_path(root, source)?;
         if std::fs::symlink_metadata(file).is_ok() {
-            let _guard = sync_guard(root, scope, source)?;
-            let cfg = config(root, scope, source)?;
+            let (_guard, cfg) = native_sync_config(root, scope, source, None)?;
             headers(source)?;
             if source == "google" {
                 println!(
@@ -1025,7 +1049,7 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
                     cfg["maximum_bytes_billed"]
                 );
             }
-            configured.push(source);
+            configured.push((source, cfg));
         }
     }
     let custom = super::connector_builder::ids(root)?;
@@ -1039,20 +1063,20 @@ fn sync_all(root: &Path, scope: &Scope, yes: bool) -> Result<(), String> {
         "Sync configured sources: {}. Runtime sources use previous hour; OpenAI and Anthropic use configured closed UTC days (Anthropic has one day reporting lag). Replicate reads only approved prediction IDs.",
         configured
             .iter()
-            .map(|s| s.to_string())
+            .map(|(source, _)| source.to_string())
             .chain(custom.iter().cloned())
             .collect::<Vec<_>>()
             .join(", ")
     );
-    if configured.contains(&"google")
+    if configured.iter().any(|(source, _)| *source == "google")
         && !yes
         && prompt("Authorize the Google billing query? Type yes", "no")? != "yes"
     {
         return Err("sync cancelled; no provider contacted".into());
     }
     let mut failures = 0;
-    for source in configured {
-        if let Err(error) = sync(root, scope, source, 1) {
+    for (source, approved) in configured {
+        if let Err(error) = sync_native(root, scope, source, 1, Some(&approved)) {
             eprintln!("{source}: {error}");
             failures += 1;
         }
@@ -1259,6 +1283,62 @@ mod tests {
         let mut foreign = row.clone();
         foreign["attributes"]["attributes"]["aiseeu.revision"] = json!("other");
         assert!(dd_row(&foreign, &s, start, end).is_err());
+    }
+
+    #[test]
+    fn reject_google_cap_change_between_preflight_and_sync() {
+        struct Fixture(PathBuf);
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let path = std::env::temp_dir().join(format!(
+            "aiseeu-google-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&path).unwrap();
+        let fixture = Fixture(path);
+        let root = &fixture.0;
+        let scope = scope();
+        let original = json!({
+            "schema":"aiseeu-connector-v1","source":"google","project":scope.project,
+            "revision":scope.revision,"query_project":"example","cloud_project":"example",
+            "view":"example.dataset.approved","location":"US","service":"service",
+            "maximum_bytes_billed":1000
+        });
+        super::super::onboarding::write_new(
+            &config_path(root, "google").unwrap(),
+            &original.to_string(),
+        )
+        .unwrap();
+        let approved = {
+            let (_guard, cfg) = native_sync_config(root, &scope, "google", None).unwrap();
+            cfg
+        };
+        let mut changed = original;
+        changed["maximum_bytes_billed"] = json!(2000);
+        lifecycle(
+            root,
+            &scope,
+            "google",
+            "reconfigure",
+            "fixture",
+            "owner",
+            true,
+            Some(&changed),
+        )
+        .unwrap();
+        let check = native_sync_config(root, &scope, "google", Some(&approved));
+        assert!(matches!(check, Err(message) if message.contains("changed")));
+        let (_guard, accepted) =
+            native_sync_config(root, &scope, "google", Some(&changed)).unwrap();
+        assert_eq!(accepted["maximum_bytes_billed"], 2000);
+        assert!(super::super::connector_lifecycle::lock(root).is_err());
     }
 
     #[test]

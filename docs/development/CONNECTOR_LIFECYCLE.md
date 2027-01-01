@@ -63,6 +63,12 @@ state and commits its action and audit together. It does not cancel a remote req
 a caller may need to wait. A process crash releases the kernel lock; no stale PID
 claim is treated as ownership. The dashboard operation semaphore remains in place.
 
+For multi-source sync, each native connector retains its validated preflight
+configuration through confirmation. Under the sync lock, the CLI verifies the
+entire effective configuration again before acquiring credentials for execution.
+A changed configuration, including a different Google maximum bytes billed,
+requires a new review and retry for that source. Other successful syncs remain saved.
+
 The atomic sidecar is authoritative for successful lifecycle mutation and failed
 configuration-validation outcomes. It records action, actor, role, outcome,
 generation, timestamp and config digest, never raw payloads/credential values.

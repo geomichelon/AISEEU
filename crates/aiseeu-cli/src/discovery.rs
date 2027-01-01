@@ -80,6 +80,9 @@ fn inspect_cached(
 ) -> Result<Discovery, String> {
     let root = repo_root(path)?;
     let revision = head(&root)?;
+    if let Some(checkpoint) = cache.as_deref() {
+        checkpoint.validate_scope(&root, &revision)?;
+    }
     let changed = if let Some(base) = since {
         if base.len() != revision.len()
             || !base
