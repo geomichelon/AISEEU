@@ -169,7 +169,39 @@ fn apply_bindings(discovery: &mut Value, bindings: Option<&Bindings>) -> Result<
 #[derive(Default)]
 struct Evidence<'a> {
     references: Vec<&'a Value>,
+    configuration_references: Vec<&'a Value>,
     sources: BTreeMap<&'a str, usize>,
+}
+
+// The legacy overview stores source-specific time bounds in its display
+// detail. Project only two validated timestamps, never copy the detail itself.
+fn source_window(id: &str, detail: &str) -> Option<Value> {
+    use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+    let (kind, range) = match id {
+        "local" | "datadog" => (
+            "observed_envelope",
+            detail
+                .split_once(" observed time envelope ")?
+                .1
+                .split_once(". Known estimate")?
+                .0,
+        ),
+        "openai-usage" | "anthropic-usage" => (
+            "closed_utc_end_exclusive",
+            detail
+                .strip_prefix("Closed UTC window ")?
+                .split_once(" (exclusive)")?
+                .0,
+        ),
+        _ => return None,
+    };
+    let (start, end) = range.split_once(" to ")?;
+    let start = OffsetDateTime::parse(start, &Rfc3339).ok()?;
+    let end = OffsetDateTime::parse(end, &Rfc3339).ok()?;
+    if start > end {
+        return None;
+    }
+    Some(json!({"kind":kind,"start":start.format(&Rfc3339).ok()?,"end":end.format(&Rfc3339).ok()?}))
 }
 
 fn correlate(
@@ -196,11 +228,12 @@ fn correlate(
         let model = reference["model"]
             .as_str()
             .ok_or("model discovery identity missing")?;
-        identities
-            .entry((provider, model))
-            .or_default()
-            .references
-            .push(reference);
+        let evidence = identities.entry((provider, model)).or_default();
+        if reference["status"] == "configured" {
+            evidence.configuration_references.push(reference);
+        } else {
+            evidence.references.push(reference);
+        }
     }
     let mut sources = Vec::new();
     for source in &overview.sources {
@@ -252,7 +285,7 @@ fn correlate(
             "source": source.id, "state": source.state,
             "identity_basis": if fixed_provider.is_some() {"native_provider_usage"} else {"explicit_provider_column"},
             "eligible_rows": eligible_rows, "matched_rows": matched_rows,
-            "saved_scope_and_window": (source.state=="saved_snapshot").then_some(&source.section.detail)
+            "saved_window":if source.state=="saved_snapshot"{source_window(&source.id,&source.section.detail)}else{None}
         }));
     }
     let models: Vec<_> = identities
@@ -272,6 +305,7 @@ fn correlate(
                 .collect();
             json!({
                 "provider_hint": provider, "model": model, "references": evidence.references,
+                "configuration_references":evidence.configuration_references,
                 "catalog_status": catalog_status,
                 "correlation": if observed.is_empty() {"no_identity_match"} else {"exact_identity_match"},
                 "observed_sources": observed
@@ -428,6 +462,23 @@ mod tests {
             "captured_at": "2026-12-23T00:00:00Z",
             "models": [{"provider": "openai", "model": "gpt-4o"}]
         })
+    }
+
+    #[test]
+    fn source_windows_exclude_unrelated_costs_and_arbitrary_text() {
+        let range = "2026-12-01T01:00:00Z to 2026-12-01T02:00:00Z";
+        let local=source_window("local",&format!("4 observed attempts; observed time envelope {range}. Known estimate subtotal: PRIVATE_SENTINEL")).unwrap();
+        assert_eq!(local["kind"], "observed_envelope");
+        assert!(!local.to_string().contains("PRIVATE_SENTINEL"));
+        let native = source_window(
+            "openai-usage",
+            &format!("Closed UTC window {range} (exclusive); extracted later"),
+        )
+        .unwrap();
+        assert_eq!(native["kind"], "closed_utc_end_exclusive");
+        assert_eq!(native["start"], local["start"]);
+        assert!(source_window("datadog", "unexpected").is_none());
+        assert!(source_window("replicate", range).is_none());
     }
 
     #[test]

@@ -105,7 +105,13 @@ fn insert(obj: &mut Map<String, Value>, name: &str, value: Value) -> Option<()> 
 // most one subordinate mapping per field. No flow documents, escaping,
 // alias/tag semantics, directives, includes, multiline values or expansion.
 pub(super) fn yaml(text: &str) -> Option<Value> {
-    if !text.is_ascii() || text.contains(['\t', '\0']) {
+    if !text.is_ascii()
+        || text.bytes().enumerate().any(|(i, b)| match b {
+            b'\n' => false,
+            b'\r' => text.as_bytes().get(i + 1) != Some(&b'\n'),
+            _ => b.is_ascii_control(),
+        })
+    {
         return None;
     }
     let mut top = Map::new();
@@ -170,6 +176,15 @@ pub(super) fn yaml(text: &str) -> Option<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reject_controls_even_inside_yaml_comments() {
+        let clean = "model_list:\r\n  - model_name: chat\r\n    litellm_params:\r\n      model: openai/gpt-4o\r\n";
+        assert!(yaml(clean).is_some());
+        for control in ['\r', '\x0b', '\x0c', '\t', '\0', '\x7f'] {
+            assert!(yaml(&format!("{clean}# comment{control}fallbacks: other\n")).is_none());
+        }
+    }
+
     #[test]
     fn duplicate_keys_depth_and_malformed_data_are_refused() {
         for s in [

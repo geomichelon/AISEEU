@@ -61,7 +61,7 @@ fn project(
     }
     let mut model_rows = Vec::new();
     for row in rows(models, "models")? {
-        let refs = rows(row, "references")?.len();
+        let refs = rows(row, "references")?.len() + rows(row, "configuration_references")?.len();
         let sources = rows(row, "observed_sources")?;
         if sources.is_empty() {
             model_rows.push(json!([

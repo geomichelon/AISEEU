@@ -133,6 +133,7 @@ fn inspect_cached(
     let mut model_files = Vec::new();
     let mut configs = Vec::new();
     let mut config_skipped = 0;
+    let mut incomplete_gateway = since.is_some();
     let mut model_skipped = 0;
     let mut model_excluded = 0;
     let mut skipped = 0;
@@ -148,7 +149,7 @@ fn inspect_cached(
         {
             instrumentation_languages.insert(language.label());
         }
-        if aiseeu_application::discovery::configuration::file_kind(path).is_some() {
+        if let Some(kind) = aiseeu_application::discovery::configuration::file_kind(path) {
             if let Some(blob) = header
                 .strip_prefix("100644 blob ")
                 .or_else(|| header.strip_prefix("100755 blob "))
@@ -157,6 +158,7 @@ fn inspect_cached(
                 configs.push((path, blob));
             } else {
                 config_skipped += 1;
+                incomplete_gateway |= kind == "gateway_candidate";
             }
         }
         if let Some(language) = models::language(path) {
@@ -260,6 +262,7 @@ fn inspect_cached(
         &revision,
         &configs,
         config_skipped,
+        incomplete_gateway,
         since.is_some(),
         map,
     )?;

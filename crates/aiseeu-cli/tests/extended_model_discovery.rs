@@ -17,8 +17,11 @@ impl Drop for Repo {
 }
 impl Repo {
     fn new() -> Self {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
         let root = std::env::temp_dir().join(format!(
-            "aiseeu-a701-{}-{}",
+            "aiseeu-a701-{}-{}-{}",
+            NEXT.fetch_add(1, Ordering::Relaxed),
             std::process::id(),
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -351,5 +354,106 @@ fn configured_identity_is_distinct_from_listing_and_observation() {
     assert_eq!(row["catalog_status"], "listed_in_snapshot");
     assert_eq!(row["correlation"], "no_identity_match");
     assert_eq!(row["observed_sources"], json!([]));
-    assert_eq!(row["references"][0]["kind"], "committed_configuration");
+    assert_eq!(row["references"], json!([]));
+    assert_eq!(
+        row["configuration_references"][0]["kind"],
+        "committed_configuration"
+    );
+    assert!(
+        report["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|m| m["references"].as_array().unwrap())
+            .all(|r| r["line"].is_u64())
+    );
+}
+
+#[test]
+fn checkpoint_recomputes_aliases_across_unsupported_modified_and_deleted_gateway_files() {
+    let r = Repo::new();
+    r.write("aiseeu-models.json", &generic("openai", "sora-2"));
+    r.write(
+        "litellm.json",
+        &json!({"model_list":[route("chat","openai/gpt-4o-mini")]}).to_string(),
+    );
+    let base = r.commit();
+    r.init();
+    let check = || {
+        let delta = r.discover(&["--write-checkpoint"]);
+        assert_eq!(delta, r.discover(&[]));
+        let rows = delta["references"].as_array().unwrap();
+        assert_eq!(rows[0]["model"], "sora-2");
+        rows.iter()
+            .find(|r| r["file"] == "litellm.json")
+            .cloned()
+            .unwrap_or(Value::Null)
+    };
+    assert_eq!(check()["model"], "gpt-4o-mini");
+    let mut other = route("chat", "openai/gpt-4o");
+    r.write(
+        "config/litellm.json",
+        &json!({"model_list":[other]}).to_string(),
+    );
+    r.commit();
+    assert_eq!(check()["status"], "ambiguous");
+    assert!(
+        r.discover(&[])["references"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["kind"] == "gateway_candidate")
+            .all(|r| r["model"].is_null())
+    );
+    other["litellm_params"]["api_key"] = json!("PRIVATE_SENTINEL");
+    r.write(
+        "config/litellm.json",
+        &json!({"model_list":[other]}).to_string(),
+    );
+    r.commit();
+    let hidden = check();
+    assert_eq!(hidden["status"], "ambiguous");
+    assert!(hidden["model"].is_null());
+    fs::remove_file(r.0.join("config/litellm.json")).unwrap();
+    r.write(
+        "litellm.json",
+        &json!({"model_list":[route("chat","google/gemini-2.5-flash")]}).to_string(),
+    );
+    r.commit();
+    assert_eq!(check()["model"], "gemini-2.5-flash");
+    let since = r.report(&["discover", "--since", &base, "--format", "json"]);
+    assert_eq!(
+        since["model_discovery"]["configuration"]["references"][0]["status"],
+        "ambiguous"
+    );
+    fs::remove_file(r.0.join("litellm.json")).unwrap();
+    r.commit();
+    assert!(check().is_null());
+}
+
+#[test]
+fn bounded_projection_marks_truncation_explicitly() {
+    let r = Repo::new();
+    let entries = vec![json!({"provider":"openai","model":"gpt-4o"}); 32];
+    for prefix in ["", "config/"] {
+        r.write(
+            &format!("{prefix}aiseeu-models.json"),
+            &json!({"schema":"aiseeu.models.v1","models":entries}).to_string(),
+        );
+        for ext in ["yml", "yaml"] {
+            r.write(
+                &format!("{prefix}aiseeu-models.{ext}"),
+                &format!(
+                    "schema: aiseeu.models.v1\nmodels:\n{}",
+                    "  - provider: openai\n    model: gpt-4o\n".repeat(32)
+                ),
+            );
+        }
+    }
+    r.commit();
+    let data = r.discover(&[]);
+    assert_eq!(data["coverage"]["attempted_files"], 6);
+    assert_eq!(data["coverage"]["truncated"], true);
+    assert_eq!(data["coverage"]["partial"], true);
+    assert_eq!(data["references"].as_array().unwrap().len(), 128);
 }

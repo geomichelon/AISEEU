@@ -233,6 +233,7 @@ pub(super) fn inspect(
     revision: &str,
     files: &[(&str, &str)],
     skipped: usize,
+    mut incomplete_gateway: bool,
     changed_only: bool,
     map_path: Option<&Path>,
 ) -> Result<Value, String> {
@@ -249,6 +250,8 @@ pub(super) fn inspect(
             .and_then(|s| parse(&s, path))
         else {
             unsupported += 1;
+            // An unreadable route may shadow any other alias in this scope.
+            incomplete_gateway |= file_kind(path) == Some("gateway_candidate");
             continue;
         };
         for (index, entry) in entries.into_iter().enumerate() {
@@ -266,7 +269,7 @@ pub(super) fn inspect(
         let repeated = item
             .alias
             .as_ref()
-            .is_some_and(|a| aliases[a] > 1 || changed_only);
+            .is_some_and(|a| aliases[a] > 1 || incomplete_gateway || files.len() > MAX_FILES);
         let mut row = reference(item, &assertions, repeated);
         row["file"] = json!(path);
         row["blob"] = json!(blob);
