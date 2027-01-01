@@ -49,7 +49,8 @@ def main():
         git(repo, "commit", "-qm", "synthetic")
         revision = git(repo, "rev-parse", "HEAD")
         digest = hashlib.sha256(b"openai/ft:private-fixture").hexdigest()
-        forbidden = ("ft:private-fixture", "hidden-alias", "SYNTHETIC_PRIVATE", "ignore-me", digest)
+        unused = hashlib.sha256(b"google/ft:unused").hexdigest()
+        forbidden = ("ft:private-fixture", "hidden-alias", "SYNTHETIC_PRIVATE", "ignore-me", digest, unused)
 
         def run(*args, stdin=None, success=True):
             proc = subprocess.run([str(binary), *args], cwd=repo, env=env,
@@ -63,7 +64,9 @@ def main():
         mapping = workspace / "model-map.json"
         mapping.write_text(json.dumps({
             "schema": "aiseeu.model-map.v1", "project": "pilot", "revision": revision,
-            "owner_reviewed": True, "models": [{"provider": "openai", "identity_sha256": digest}]}))
+            "owner_reviewed": True, "models": [
+                {"provider": "openai", "identity_sha256": digest},
+                {"provider": "google", "identity_sha256": unused}]}))
         mapping.chmod(0o600)
         options = ["--model-map", ".aiseeu/model-map.json"]
         discovered = json.loads(run("discover", "--format", "json", *options))["model_discovery"]
@@ -80,6 +83,7 @@ def main():
             "image", "video", "audio", "embedding", "text", "unknown"}
         assert config["references"][4]["status"] == "reviewed_custom_identity"
         assert config["references"][4]["assertion_index"] == 1
+        assert [r["assertion_index"] for r in config["references"] if r["assertion_index"] is not None] == [1]
         run("intelligence", "prepare", "--file", "gateway.py", *options, "--apply")
         snapshot = workspace / "intelligence.snapshot.json"
         stored = json.loads(snapshot.read_text())

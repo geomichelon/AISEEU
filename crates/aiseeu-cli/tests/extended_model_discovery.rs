@@ -242,7 +242,11 @@ fn reviewed_private_ids_are_redacted_scoped_and_never_cached() {
     r.write(path, &map.to_string());
     fs::set_permissions(r.0.join(path), fs::Permissions::from_mode(0o600)).unwrap();
     let d = r.discover(&["--model-map", path, "--write-checkpoint"]);
-    let row = &d["references"][0];
+    let references = d["references"].as_array().unwrap();
+    assert_eq!(references.len(), 1);
+    assert!(references.iter().all(|r| r["assertion_index"] != 2));
+    assert!(!d.to_string().contains(&"a".repeat(64)));
+    let row = &references[0];
     assert_eq!(row["provider_hint"], "openai");
     assert_eq!(row["status"], "reviewed_custom_identity");
     assert_eq!(row["assertion_index"], 1);
@@ -250,6 +254,7 @@ fn reviewed_private_ids_are_redacted_scoped_and_never_cached() {
     let stored = fs::read_to_string(r.0.join(".aiseeu/discovery-checkpoint.json")).unwrap();
     assert!(
         !stored.contains(&hash)
+            && !stored.contains(&"a".repeat(64))
             && !stored.contains("ft:custom-id")
             && !stored.contains("reviewed_custom_identity")
     );
