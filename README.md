@@ -10,7 +10,7 @@ Connect your existing AI and observability tools. Inspect model usage, costs,
 latency, errors, retries and code-linked evidence in a local dashboard or your
 coding agent. Built in Rust, open source under Apache-2.0.
 
-> **Current experimental source-build channel: alpha.5** — [Homebrew formula](https://github.com/geomichelon/homebrew-tap/blob/main/Formula/aiseeu-alpha.rb), for macOS 15+ Apple Silicon. This is a local source compilation, not an attested or notarized alpha.5 binary. Alpha.6 PRs are not integrated.
+> **Current experimental source-build channel: alpha.5** — [Homebrew formula](https://github.com/geomichelon/homebrew-tap/blob/main/Formula/aiseeu-alpha.rb), for macOS 15+ Apple Silicon. This is a local source compilation, not an attested or notarized alpha.5 binary. The alpha.6 integration candidate is available only in development.
 
 > **Separate public experimental alpha.2 binary channel** — [GitHub release](https://github.com/geomichelon/AISEEU/releases/tag/v0.1.0-alpha.2) and [Homebrew tap](https://github.com/geomichelon/homebrew-tap) are published. Native distribution and provenance CI passed, including installation from the public release URL. Live provider authorization, authenticated agent sessions, a staging pilot and a clean end-user Mac check remain pending. Not production-ready.
 
@@ -63,22 +63,20 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
-### Alpha.6 development — Discovery checkpoints
+### Alpha.6 development candidate
 
-This feature branch adds opt-in `discover --checkpoint` reuse and explicit
-`discover --write-checkpoint` persistence over the existing bounded committed-tree
-scanner. See [discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md)
-for scope, invalidation, coverage and private-storage limits. This branch does not
-publish alpha.6 or change published alpha.5 binaries, Homebrew formula or Cask.
+The combined development build supports three offline workflows.
+[Try them in a disposable workspace](#tutorial-13-alpha6-development-previews).
 
-### Alpha.6 development — Offline quality gates
-
-This feature branch adds `aiseeu eval gate` for owner-reviewed equivalent local
-evaluation workloads, with explicit policies and distinct pass, fail,
-insufficient-evidence and invalid-input results. See the
-[quality gate contract](docs/development/QUALITY_GATES.md) for schemas, coverage,
-numeric semantics and limits. This branch does not publish alpha.6 or change the
-published alpha.5 binaries, Homebrew formula or Cask.
+- [Connector lifecycle](docs/development/CONNECTOR_LIFECYCLE.md) lets authorized
+  users enable, disable and reconfigure compatible connectors while preserving
+  history. Sync requires separate approval.
+- [Discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md)
+  add opt-in `discover --checkpoint` reuse and explicit `discover --write-checkpoint`
+  persistence to the bounded committed-tree scanner.
+- [Quality gates](docs/development/QUALITY_GATES.md) compare owner-reviewed
+  equivalent local evaluation workloads with `aiseeu eval gate`. The policy
+  distinguishes pass, fail, insufficient evidence and invalid input.
 
 ### Alpha.5 development — Model intelligence
 
@@ -709,10 +707,9 @@ experimental contributor workflows; see [advanced usage](docs/ADVANCED_USAGE.md)
 
 ### Tutorial 13: alpha.6 development previews
 
-**Not available in the published alpha.5 formula.** Each feature is implemented
-and passed its individual CI at the reviewed PR head; combined integration,
-independent review and release remain pending. The three commands below require
-a matching development build from the named PR. Do not run them on a live
+Use a local build of the combined alpha.6 candidate for the three examples.
+The published alpha.5 formula and alpha.2 Cask lack these commands.
+Do not run them on a live
 workspace or downgrade an alpha.6 lifecycle-managed workspace to alpha.5
 without reviewing the rollback boundary.
 

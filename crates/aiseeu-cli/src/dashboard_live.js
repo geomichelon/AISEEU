@@ -226,7 +226,17 @@
     const fields=item.settings_schema;
     $("save").disabled = !fields || item.configured;
     $("test").disabled = !item.configured;
-    $("sync").disabled = snapshot.offline || item.id==="google" || !item.configured;
+    const enabled = item.lifecycle?.enabled !== false;
+    $("sync").disabled = snapshot.offline || item.id==="google" || !item.configured || !enabled;
+    $("test").disabled = !item.configured || !enabled;
+    $("lifecycle-enable").disabled = !item.configured || enabled || item.lifecycle?.unavailable === true;
+    $("lifecycle-disable").disabled = !item.configured || !enabled;
+    $("lifecycle-reconfigure").disabled = !item.configured || item.lifecycle?.unavailable === true;
+    $("lifecycle-replacement").value = "";
+    set("lifecycle-state", !item.configured ? "Configure this connector first." :
+      item.lifecycle?.unavailable ? "Lifecycle state unavailable; sync blocked." :
+      (enabled ? "Enabled for explicit sync." : "Disabled; saved evidence retained.") +
+      " Enabling or saving never starts sync.");
     if (item.id==="google") set("manage-status","Google query may incur charges; sync is restricted to the terminal.");
     else if (!fields) set("manage-status","Custom source: create/import a manifest below if not already installed.");
     else set("manage-status",item.configured?"Configuration saved. Check credentials or sync.":"Enter only non-secret scope settings.");
@@ -311,6 +321,21 @@
     if (!selected || !confirm("Authorize read-only provider retrieval for "+selected.name+"? API requests may incur charges.")) return;
     set("manage-status","Synchronizing selected source…");
     const value=await api({op:"sync",id:selected.id,approved:true});await refresh();set("manage-status",value.message);
+  }));
+  for (const action of ["enable", "disable"]) {
+    $("lifecycle-"+action).addEventListener("click",()=>run("manage-status",async()=>{
+      if (!selected || !selected.configured || !snapshot.permissions.can_manage) return;
+      if (!confirm(action+" "+selected.name+"? Saved evidence is retained; no sync starts.")) return;
+      await api({op:"lifecycle_"+action,id:selected.id,approved:true});
+      await refresh();set("manage-status","Lifecycle state saved. No provider contacted.");
+    }));
+  }
+  $("lifecycle-reconfigure").addEventListener("click",()=>run("manage-status",async()=>{
+    if (!selected || !selected.configured || !snapshot.permissions.can_manage) return;
+    const replacement=JSON.parse($("lifecycle-replacement").value);
+    if (!confirm("Apply validated non-secret replacement for "+selected.name+"? No sync starts.")) return;
+    await api({op:"lifecycle_reconfigure",id:selected.id,replacement,approved:true});
+    await refresh();set("manage-status","Replacement saved. Historical evidence retained; sync requires approval.");
   }));
   function invalidate() {validated=null;$("install").disabled=true;}
   function showDraft(draft) {

@@ -334,19 +334,21 @@ Do not add agent orchestration to the v0.1 critical path. Validate recurring dem
 
 Time to first useful finding; installation success; trace and cost coverage; reliable revision links; false-positive and unresolved-match rate; repeatability; number of baseline/candidate results actually validated; cost/quality/performance impact measured without conflating correlation and causation. Installs alone do not prove adoption. Maintain monthly infrastructure budgets from the architecture document and separate customer AI and observability charges; rebudget any hosted agent runtime independently. Measure connector setup time, parity with direct OTLP, provenance, unresolved overlap, and paid-pilot demand for advanced local or cloud workflows. Revisit milestones in issues based on reproducible evidence.
 
-## Alpha.6 branch work — A6-02
+## Alpha.6 integration candidate
 
-Opt-in incremental discovery checkpoints are implemented for review on
-`feat/incremental-discovery`; acceptance and executed evidence are recorded in
-[INCREMENTAL_DISCOVERY_CHECKPOINTS.md](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md).
-Consolidated integration, combined regression/security review and release approval
-remain pending. No automatic merge, version change or distribution update is part
-of this branch.
+The candidate combines three reviewed scopes for joint testing on Ubuntu
+x86-64 and macOS ARM64.
 
-## Alpha.6 branch work — A6-03
+- A6-01, [connector lifecycle](docs/development/CONNECTOR_LIFECYCLE.md) from
+  `feat/connector-lifecycle` (#38), preserves connector history and limits
+  reconfiguration to compatible scopes.
+- A6-02, [incremental discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md)
+  from `feat/incremental-discovery` (#36), supports explicit private persistence
+  and bounded reuse of unchanged committed content.
+- A6-03, [offline quality gates](docs/development/QUALITY_GATES.md) from
+  `feat/ai-quality-gates` (#37), compares equivalent evaluation workloads using
+  owner-reviewed evidence and thresholds.
 
-Offline cross-run quality gates are implemented for review on the dedicated
-`feat/ai-quality-gates` branch; acceptance and executed evidence are recorded in
-[QUALITY_GATES.md](docs/development/QUALITY_GATES.md). Consolidated integration,
-combined regression/security review and release approval remain pending. No
-automatic merge, version change or distribution update is part of this branch.
+Acceptance requires combined regression tests and independent security review.
+Release approval remains separate. The workspace version, source formula and
+binary Cask are unchanged.

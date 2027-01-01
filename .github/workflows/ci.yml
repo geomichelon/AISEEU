@@ -49,6 +49,8 @@ jobs:
         run: node tests/dashboard_interaction.cjs
       - name: Live dashboard role and discovery UI contract
         run: node tests/dashboard_live_interaction.cjs
+      - name: Lifecycle dashboard UI contract
+        run: node tests/dashboard_live_lifecycle.cjs
       - name: Compile
         run: cargo check --workspace --all-targets --locked
       - name: Test
@@ -98,3 +100,5 @@ jobs:
       - name: Formatting
         if: always()
         run: cargo fmt --all -- --check
+      - name: Connector lifecycle loopback and team acceptance
+        run: python3 tests/smoke_connector_lifecycle.py

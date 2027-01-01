@@ -99,9 +99,17 @@ impl Role {
 
     fn allows(self, op: &str) -> bool {
         match op {
-            "status" | "models" | "discover" => true,
+            "status" | "models" | "discover" | "lifecycle_status" | "lifecycle_history" => true,
             "template" | "validate" | "preview" | "intelligence" => !matches!(self, Self::Viewer),
-            "configure" | "install" | "preflight" | "sync" | "team_list" | "team_audit" => {
+            "configure"
+            | "install"
+            | "preflight"
+            | "sync"
+            | "team_list"
+            | "team_audit"
+            | "lifecycle_enable"
+            | "lifecycle_disable"
+            | "lifecycle_reconfigure" => {
                 matches!(self, Self::Owner | Self::Admin)
             }
             "team_create" | "team_rotate" | "team_set_role" | "team_revoke" => {
@@ -237,6 +245,20 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
                             .and_then(|c| c["maximum_bytes_billed"].as_u64());
                         let manifest = super::connector_builder::installed(&root, &scope, id).ok();
                         let configured = config.is_some() || manifest.is_some();
+                        let lifecycle = configured.then(|| {
+                            super::connector::lifecycle(
+                                &root,
+                                &scope,
+                                id,
+                                "status",
+                                &principal.id,
+                                principal.role.name(),
+                                false,
+                                None,
+                            )
+                            .unwrap_or_else(|_| json!({"enabled":false,"unavailable":true}))
+                        });
+
                         if let Some(name) =
                             manifest.as_ref().and_then(|m| m["credential_env"].as_str())
                         {
@@ -244,6 +266,10 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
                         }
                         item["settings_schema"] = fields.unwrap_or(Value::Null);
                         item["configured"] = json!(configured);
+                        if let Some(lifecycle) = lifecycle {
+                            item["lifecycle"] = lifecycle;
+                        }
+
                         item["maximum_bytes_billed"] = json!(limit);
                     }
                 }
@@ -357,6 +383,54 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
                 .ok_or("invalid offset")? as usize;
             Ok(super::overview::collect(&root, &scope).model_registry_page(offset, 50))
         }
+        "lifecycle_status" | "lifecycle_history" if exact(v, &["op", "id"]) => {
+            let action = if op == "lifecycle_status" {
+                "status"
+            } else {
+                "history"
+            };
+            super::connector::lifecycle(
+                &root,
+                &scope,
+                id()?,
+                action,
+                &principal.id,
+                principal.role.name(),
+                false,
+                None,
+            )
+        }
+        "lifecycle_enable" | "lifecycle_disable" if exact(v, &["op", "id", "approved"]) => {
+            approved()?;
+            let action = if op == "lifecycle_enable" {
+                "enable"
+            } else {
+                "disable"
+            };
+            super::connector::lifecycle(
+                &root,
+                &scope,
+                id()?,
+                action,
+                &principal.id,
+                principal.role.name(),
+                true,
+                None,
+            )
+        }
+        "lifecycle_reconfigure" if exact(v, &["op", "id", "replacement", "approved"]) => {
+            approved()?;
+            super::connector::lifecycle(
+                &root,
+                &scope,
+                id()?,
+                "reconfigure",
+                &principal.id,
+                principal.role.name(),
+                true,
+                Some(&v["replacement"]),
+            )
+        }
         "configure" if exact(v, &["op", "id", "settings", "approved"]) => {
             approved()?;
             super::connector::dashboard_configure(&root, &scope, id()?, &v["settings"])?;
@@ -432,6 +506,11 @@ fn audit_action(op: &str) -> &'static str {
         "install" => "install",
         "preflight" => "preflight",
         "sync" => "sync",
+        "lifecycle_status" => "lifecycle_status",
+        "lifecycle_history" => "lifecycle_history",
+        "lifecycle_enable" => "lifecycle_enable",
+        "lifecycle_disable" => "lifecycle_disable",
+        "lifecycle_reconfigure" => "lifecycle_reconfigure",
         "team_list" => "team_list",
         "team_audit" => "team_audit",
         "team_create" => "team_create",
@@ -470,6 +549,21 @@ fn dispatch(session: &Session, digest: &str, value: &Value) -> (StatusCode, Valu
             .map(str::to_owned)
     } else {
         None
+    };
+    let target = if matches!(
+        op,
+        "lifecycle_status"
+            | "lifecycle_history"
+            | "lifecycle_enable"
+            | "lifecycle_disable"
+            | "lifecycle_reconfigure"
+    ) {
+        value["id"]
+            .as_str()
+            .filter(|id| super::connector::dashboard_schema(id).is_some() || contract::valid_id(id))
+            .map(str::to_owned)
+    } else {
+        target
     };
     let mut audit = AuditEntry {
         seq: 0,

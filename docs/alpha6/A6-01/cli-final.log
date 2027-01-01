@@ -1,0 +1,13 @@
+   Compiling aiseeu-cli v0.1.0-alpha.5 (/Users/georgemichelon/projetosIntelectouch/worktrees/AISEEU/feat/connector-lifecycle/crates/aiseeu-cli)
+    Finished `test` profile [unoptimized] target(s) in 4.14s
+     Running tests/connector_lifecycle.rs (/private/tmp/aiseeu-alpha6-target-a601/debug/deps/connector_lifecycle-fe5d7e42a5a56b29)
+
+running 6 tests
+test lifecycle_commands_are_exposed_without_network ... ok
+test disable_requires_explicit_application_and_configured_target ... ok
+test native_scope_change_and_invalid_secret_config_are_rejected_atomically ... ok
+test disable_serializes_with_another_process_sync_lock_and_audits_after_release ... ok
+test custom_scope_reconfiguration_keeps_public_history_and_report_readable ... ok
+test disabled_all_cli_sync_paths_refuse_before_missing_credentials ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
