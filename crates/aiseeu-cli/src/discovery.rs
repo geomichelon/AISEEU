@@ -9,6 +9,7 @@ use aiseeu_application::{
 use aiseeu_domain::{CodeScan, Scope, SourceLanguage, valid_relative_path};
 use aiseeu_go::GitGoSource;
 use serde_json::{Value, json};
+mod checkpoint;
 use std::path::{Path, PathBuf};
 
 const MAX_TREE: usize = 2 * 1024 * 1024;
@@ -69,6 +70,14 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
 }
 
 pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discovery, String> {
+    inspect_cached(path, since, None)
+}
+
+fn inspect_cached(
+    path: &Path,
+    since: Option<&str>,
+    mut cache: Option<&mut checkpoint::Checkpoint>,
+) -> Result<Discovery, String> {
     let root = repo_root(path)?;
     let revision = head(&root)?;
     let changed = if let Some(base) = since {
@@ -179,42 +188,46 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     for &(path, language) in model_files.iter().take(models::MAX_FILES) {
         model_attempts += 1;
         let object = format!("{revision}:{path}");
-        match git(
-            &root,
-            &["cat-file", "blob", &object],
-            models::MAX_FILE_BYTES,
-        ) {
-            Ok(text) => {
-                let scan = models::scan_with_bindings(&text, language);
-                model_truncated |= scan.truncated;
-                dynamic_truncated |= scan.dynamic_truncated;
-                for reference in scan.dynamic {
-                    if dynamic_references.len() == models::MAX_REFERENCES {
-                        dynamic_truncated = true;
-                        break;
-                    }
-                    dynamic_references.push(json!({
-                        "variable": reference.variable,
-                        "provider_hint": reference.provider_hint,
-                        "file": path,
-                        "line": reference.line,
-                        "language": language,
-                        "status": "unresolved_environment_reference"
-                    }));
-                }
-                for reference in scan.references {
+        let scan = || {
+            let text = git(
+                &root,
+                &["cat-file", "blob", &object],
+                models::MAX_FILE_BYTES,
+            )?;
+            let scan = models::scan_with_bindings(&text, language);
+            Ok(
+                json!({"truncated":scan.truncated,"dynamic_truncated":scan.dynamic_truncated,
+                "references":scan.references.iter().map(|r| json!({"provider_hint":r.provider,"model":r.model,"file":path,"line":r.line,"language":language,"status":"literal_reference"})).collect::<Vec<_>>(),
+                "dynamic":scan.dynamic.iter().map(|r|json!({"variable":r.variable,"provider_hint":r.provider_hint,"file":path,"line":r.line,"language":language,"status":"unresolved_environment_reference"})).collect::<Vec<_>>() }),
+            )
+        };
+        let result = match cache.as_deref_mut() {
+            Some(c) => c.value("model", path, scan),
+            None => scan(),
+        };
+        match result {
+            Ok(value) => {
+                model_truncated |= value["truncated"].as_bool().unwrap_or(true);
+                dynamic_truncated |= value["dynamic_truncated"].as_bool().unwrap_or(true);
+                for r in value["references"]
+                    .as_array()
+                    .ok_or("invalid cached model evidence")?
+                {
                     if model_references.len() == models::MAX_REFERENCES {
                         model_truncated = true;
                         break;
                     }
-                    model_references.push(json!({
-                        "provider_hint": reference.provider,
-                        "model": reference.model,
-                        "file": path,
-                        "line": reference.line,
-                        "language": language,
-                        "status": "literal_reference"
-                    }));
+                    model_references.push(r.clone());
+                }
+                for r in value["dynamic"]
+                    .as_array()
+                    .ok_or("invalid cached dynamic evidence")?
+                {
+                    if dynamic_references.len() == models::MAX_REFERENCES {
+                        dynamic_truncated = true;
+                        break;
+                    }
+                    dynamic_references.push(r.clone());
                 }
             }
             Err(_) => model_failures += 1,
@@ -251,17 +264,23 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     }
     for &(path, kind) in manifests.iter().take(MAX_MANIFESTS) {
         let object = format!("{revision}:{path}");
-        match git(&root, &["cat-file", "blob", &object], MAX_MANIFEST_BYTES)
-            .and_then(|text| manifest_identifiers(kind, &text))
-        {
-            Ok(ids) => {
-                for (category, integration) in dependency_hints(ids.iter().map(String::as_str)) {
-                    hints.push(json!({
-                        "category": category, "integration": integration,
-                        "manifest": path, "status": "dependency_hint",
-                    }));
-                }
-            }
+        let scan = || {
+            let text = git(&root, &["cat-file", "blob", &object], MAX_MANIFEST_BYTES)?;
+            let ids = manifest_identifiers(kind, &text)?;
+            Ok(json!(dependency_hints(ids.iter().map(String::as_str)).iter().map(|(category,integration)|json!({"category":category,"integration":integration,"manifest":path,"status":"dependency_hint"})).collect::<Vec<_>>()))
+        };
+        let result = match cache.as_deref_mut() {
+            Some(c) => c.value("manifest", path, scan),
+            None => scan(),
+        };
+        match result {
+            Ok(value) => hints.extend(
+                value
+                    .as_array()
+                    .ok_or("invalid cached manifest")?
+                    .iter()
+                    .cloned(),
+            ),
             Err(_) => manifest_failures += 1,
         }
     }
@@ -278,15 +297,42 @@ pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discover
     let mut go_failures = 0;
     let mut marker_overflow = false;
     for path in go_files.iter().take(MAX_GO_FILES) {
-        match GitGoSource::new(&root).scan(&scope, &[(*path).to_owned()]) {
-            Ok(mut result) => {
-                if scan.candidates.len() + result.candidates.len() > 1024 {
+        let execute = || {
+            let result = GitGoSource::new(&root)
+                .scan(&scope, &[(*path).to_owned()])
+                .map_err(|_| "Go scan failed".to_owned())?;
+            Ok(
+                json!({"unmarked":result.unmarked_invocations,"candidates":result.candidates.iter().map(|c|json!({"callsite":c.callsite,"relative_path":c.relative_path,"blob":c.blob,"marker_line":c.marker_line,"method":c.method,"invocation_line":c.invocation_line,"loop_line":c.loop_line,"timeout_line":c.timeout_line})).collect::<Vec<_>>()}),
+            )
+        };
+        let result = match cache.as_deref_mut() {
+            Some(c) => c.value("go", path, execute),
+            None => execute(),
+        };
+        match result {
+            Ok(value) => {
+                let candidates = value["candidates"]
+                    .as_array()
+                    .ok_or("invalid cached Go evidence")?;
+                if scan.candidates.len() + candidates.len() > 1024 {
                     marker_overflow = true;
                     break;
                 }
-                scan.files.append(&mut result.files);
-                scan.candidates.append(&mut result.candidates);
-                scan.unmarked_invocations += result.unmarked_invocations;
+                scan.files.push((*path).to_owned());
+                scan.unmarked_invocations +=
+                    value["unmarked"].as_u64().ok_or("invalid Go count")? as usize;
+                for c in candidates {
+                    scan.candidates.push(aiseeu_domain::GoCandidate {
+                        callsite: c["callsite"].as_str().ok_or("invalid callsite")?.into(),
+                        relative_path: (*path).into(),
+                        blob: c["blob"].as_str().ok_or("invalid blob")?.into(),
+                        marker_line: c["marker_line"].as_u64().ok_or("invalid line")? as u32,
+                        method: c["method"].as_str().map(str::to_owned),
+                        invocation_line: c["invocation_line"].as_u64().map(|n| n as u32),
+                        loop_line: c["loop_line"].as_u64().map(|n| n as u32),
+                        timeout_line: c["timeout_line"].as_u64().map(|n| n as u32),
+                    });
+                }
             }
             Err(_) => go_failures += 1,
         }
@@ -404,6 +450,9 @@ impl Discovery {
         }
         println!("AISeeU — committed project discovery (read-only)");
         println!("Revision: {}", self.revision);
+        if !self.report["checkpoint"].is_null() {
+            println!("Checkpoint: {}", self.report["checkpoint"]);
+        }
         if !self.report["incremental"].is_null() {
             println!("Incremental discovery: {}", self.report["incremental"]);
         }
@@ -457,4 +506,8 @@ impl Discovery {
         }
         println!("{}", self.report["limitations"].as_str().unwrap_or(""));
     }
+}
+
+pub(super) fn dispatch_checkpoint(path: &Path, args: &[String]) -> Result<(), String> {
+    checkpoint::run(path, args)
 }

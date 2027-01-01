@@ -35,12 +35,13 @@ pub(super) fn read(name: &str) -> Result<String, String> {
             ])
             .output()
             .map_err(|_| "Keychain lookup unavailable")?;
-        if output.status.success() && output.stdout.len() <= 8193 {
-            if let Ok(value) = String::from_utf8(output.stdout) {
-                let value = value.strip_suffix('\n').unwrap_or(&value);
-                if valid_token(value) {
-                    return Ok(value.to_owned());
-                }
+        if output.status.success()
+            && output.stdout.len() <= 8193
+            && let Ok(value) = String::from_utf8(output.stdout)
+        {
+            let value = value.strip_suffix('\n').unwrap_or(&value);
+            if valid_token(value) {
+                return Ok(value.to_owned());
             }
         }
         return Err(format!("Keychain credential {name} unavailable or invalid"));

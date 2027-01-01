@@ -628,6 +628,14 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         [a, options @ ..] if a == "instrument" => {
             Some(cwd().and_then(|p| super::instrumentation::dispatch(&p, options)))
         }
+        [a, options @ ..]
+            if a == "discover"
+                && options
+                    .iter()
+                    .any(|v| matches!(v.as_str(), "--checkpoint" | "--write-checkpoint")) =>
+        {
+            Some(cwd().and_then(|p| super::discovery::dispatch_checkpoint(&p, options)))
+        }
         [a, flag, base] if a == "discover" && flag == "--since" => Some(cwd().and_then(|p| {
             super::discovery::inspect_since(&p, Some(base)).map(|d| d.render("text"))
         })),

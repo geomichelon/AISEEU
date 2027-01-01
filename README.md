@@ -63,6 +63,14 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Alpha.6 development — Discovery checkpoints
+
+This feature branch adds opt-in `discover --checkpoint` reuse and explicit
+`discover --write-checkpoint` persistence over the existing bounded committed-tree
+scanner. See [discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHECKPOINTS.md)
+for scope, invalidation, coverage and private-storage limits. This branch does not
+publish alpha.6 or change published alpha.5 binaries, Homebrew formula or Cask.
+
 ### Alpha.5 development — Model intelligence
 
 In a revision-pinned initialized project, the development command
