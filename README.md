@@ -71,6 +71,15 @@ scanner. See [discovery checkpoints](docs/development/INCREMENTAL_DISCOVERY_CHEC
 for scope, invalidation, coverage and private-storage limits. This branch does not
 publish alpha.6 or change published alpha.5 binaries, Homebrew formula or Cask.
 
+### Alpha.6 development — Offline quality gates
+
+This feature branch adds `aiseeu eval gate` for owner-reviewed equivalent local
+evaluation workloads, with explicit policies and distinct pass, fail,
+insufficient-evidence and invalid-input results. See the
+[quality gate contract](docs/development/QUALITY_GATES.md) for schemas, coverage,
+numeric semantics and limits. This branch does not publish alpha.6 or change the
+published alpha.5 binaries, Homebrew formula or Cask.
+
 ### Alpha.5 development — Model intelligence
 
 In a revision-pinned initialized project, the development command

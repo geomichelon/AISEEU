@@ -342,3 +342,11 @@ Opt-in incremental discovery checkpoints are implemented for review on
 Consolidated integration, combined regression/security review and release approval
 remain pending. No automatic merge, version change or distribution update is part
 of this branch.
+
+## Alpha.6 branch work — A6-03
+
+Offline cross-run quality gates are implemented for review on the dedicated
+`feat/ai-quality-gates` branch; acceptance and executed evidence are recorded in
+[QUALITY_GATES.md](docs/development/QUALITY_GATES.md). Consolidated integration,
+combined regression/security review and release approval remain pending. No
+automatic merge, version change or distribution update is part of this branch.
