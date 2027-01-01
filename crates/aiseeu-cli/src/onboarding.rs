@@ -630,9 +630,12 @@ pub fn dispatch(args: &[String]) -> Option<Result<(), String>> {
         }
         [a, options @ ..]
             if a == "discover"
-                && options
-                    .iter()
-                    .any(|v| matches!(v.as_str(), "--checkpoint" | "--write-checkpoint")) =>
+                && options.iter().any(|v| {
+                    matches!(
+                        v.as_str(),
+                        "--checkpoint" | "--write-checkpoint" | "--model-map"
+                    )
+                }) =>
         {
             Some(cwd().and_then(|p| super::discovery::dispatch_checkpoint(&p, options)))
         }

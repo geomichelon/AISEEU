@@ -124,13 +124,35 @@ fn project(
             row["projection_sha256"]
         ]));
     }
+    let config = &models["configuration"];
+    let configuration = rows(config, "references")?
+        .iter()
+        .map(|r| {
+            json!([
+                r["kind"],
+                r["status"],
+                r["provider_hint"],
+                r["model"],
+                r["alias"],
+                r["modality"],
+                r["modality_source"],
+                r["file"],
+                r["entry"],
+                r["blob"],
+                r["assertion_index"]
+            ])
+        })
+        .collect::<Vec<_>>();
+    let c = &config["coverage"];
     Ok(json!({
-        "schema":"aiseeu.intelligence-snapshot.v1",
+        "schema":"aiseeu.intelligence-snapshot.v2",
+        "configuration_coverage":[c["eligible_files"],c["attempted_files"],c["unsupported_files"],
+            c["skipped_entries"],c["truncated"],c["unresolved"],c["ambiguous"],c["partial"]],
         "scope":{"project":scope.project,"revision":scope.revision},
         "coverage":[inventory["runtime_source"],rows(inventory,"selected_files")?.len(),
             inventory["observed_attempts"],inventory["matched_attempts"],inventory["ambiguous_attempts"],
             inventory["runtime_only_attempts"]],
-        "tables":{"callsites":callsites,"models":model_rows,"recommendations":recommendations,"validation":validations}
+        "tables":{"configuration":configuration,"callsites":callsites,"models":model_rows,"recommendations":recommendations,"validation":validations}
     }))
 }
 
@@ -156,6 +178,7 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
             }
             "--model-catalog"
             | "--bindings"
+            | "--model-map"
             | "--review"
             | "--benchmark"
             | "--candidate-revision"
@@ -203,6 +226,7 @@ pub(super) fn prepare(args: &[String]) -> Result<(), String> {
         &scope,
         options.get("--model-catalog").map(Path::new),
         options.get("--bindings").map(Path::new),
+        options.get("--model-map").map(Path::new),
     )?;
     let benchmark_keys = [
         "--review",

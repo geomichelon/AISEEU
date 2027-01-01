@@ -5,6 +5,7 @@ use crate::code::{Link, resolve};
 use aiseeu_domain::CodeScan;
 use std::collections::BTreeSet;
 
+pub mod configuration;
 pub mod models;
 
 pub const MAX_MANIFESTS: usize = 32;

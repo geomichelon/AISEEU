@@ -184,7 +184,12 @@ fn correlate(
         .as_array()
         .ok_or("model discovery references missing")?;
     let mut identities: BTreeMap<(&str, &str), Evidence<'_>> = BTreeMap::new();
-    for reference in references {
+    let configured = discovery["configuration"]["references"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["status"] == "configured");
+    for reference in references.iter().chain(configured) {
         let provider = reference["provider_hint"]
             .as_str()
             .ok_or("model discovery provider missing")?;
@@ -246,7 +251,8 @@ fn correlate(
         sources.push(json!({
             "source": source.id, "state": source.state,
             "identity_basis": if fixed_provider.is_some() {"native_provider_usage"} else {"explicit_provider_column"},
-            "eligible_rows": eligible_rows, "matched_rows": matched_rows
+            "eligible_rows": eligible_rows, "matched_rows": matched_rows,
+            "saved_scope_and_window": (source.state=="saved_snapshot").then_some(&source.section.detail)
         }));
     }
     let models: Vec<_> = identities
@@ -276,6 +282,7 @@ fn correlate(
         "schema": "aiseeu.model-intelligence.v1",
         "scope": {"project": overview.scope.project, "revision": overview.scope.revision},
         "coverage": discovery["coverage"],
+        "configuration":discovery["configuration"],
         "catalog": catalog.map(|c| json!({
             "kind": "user_supplied_unverified_snapshot", "captured_at": c.captured_at,
             "entries": c.models.len()
@@ -290,9 +297,10 @@ pub(super) fn offline(
     scope: &Scope,
     catalog_path: Option<&Path>,
     bindings_path: Option<&Path>,
+    map_path: Option<&Path>,
 ) -> Result<Value, String> {
     let root = workspace.parent().ok_or("workspace root unavailable")?;
-    let discovery = super::discovery::inspect(root)?;
+    let discovery = super::discovery::inspect_mapped(root, map_path)?;
     if discovery.root != root || discovery.revision != scope.revision {
         return Err("workspace changed during model discovery".into());
     }
@@ -309,6 +317,16 @@ pub(super) fn offline(
 
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     use super::provider_catalog::{Provider, fetch};
+    let (args, map_path) = match args {
+        [first, rest @ .., flag, file]
+            if first == "correlate"
+                && flag == "--model-map"
+                && !rest.iter().any(|arg| arg == "--provider") =>
+        {
+            (&args[..rest.len() + 1], Some(Path::new(file)))
+        }
+        _ => (args, None),
+    };
     let (args, bindings_path) = match args {
         [first, rest @ .., flag, file] if first == "correlate" && flag == "--bindings" => {
             (&args[..rest.len() + 1], Some(Path::new(file)))
@@ -334,13 +352,13 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE]; models catalog PROVIDER --yes"
+                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE] [--model-map .aiseeu/model-map.json (offline only)]; models catalog PROVIDER --yes"
                     .into(),
             );
         }
     };
     let (workspace, scope) = super::onboarding::connector_workspace()?;
-    let mut result = offline(&workspace, &scope, catalog_path, bindings_path)?;
+    let mut result = offline(&workspace, &scope, catalog_path, bindings_path, map_path)?;
     if let Some(provider) = live_provider {
         let live = fetch(&workspace, provider)?;
         result["live_catalog"] = live.metadata();
