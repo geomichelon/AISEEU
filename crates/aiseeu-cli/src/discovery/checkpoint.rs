@@ -13,6 +13,9 @@ fn rules() -> String {
     for source in [
         include_str!("../discovery.rs"),
         include_str!("checkpoint.rs"),
+        include_str!("configuration.rs"),
+        include_str!("configuration/data.rs"),
+        include_str!("../../../aiseeu-application/src/discovery/configuration.rs"),
         include_str!("../../../aiseeu-application/src/discovery.rs"),
         include_str!("../../../aiseeu-application/src/discovery/models.rs"),
         include_str!("../../../aiseeu-go/src/lib.rs"),
@@ -364,9 +367,14 @@ fn valid_evidence(kind: &str, path: &str, blob: &str, v: &Value) -> bool {
 pub(super) fn run(path: &Path, args: &[String]) -> Result<(), String> {
     let (mut write, mut mode, mut since, mut format) = (false, false, None, "text");
     let mut format_seen = false;
+    let mut map = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
+            "--model-map" if map.is_none() && i + 1 < args.len() => {
+                i += 1;
+                map = Some(Path::new(&args[i]));
+            }
             "--checkpoint" if !mode => mode = true,
             "--write-checkpoint" if !mode => {
                 mode = true;
@@ -389,12 +397,12 @@ pub(super) fn run(path: &Path, args: &[String]) -> Result<(), String> {
         i += 1;
     }
     if !mode {
-        return Err("checkpoint mode required".into());
+        return super::inspect_cached(path, since, None, map).map(|d| d.render(format));
     }
     let root = repo_root(path)?;
     let revision = head(&root)?;
     let mut cache = Checkpoint::load(&root, &revision, since)?;
-    let mut discovery = super::inspect_cached(path, None, Some(&mut cache))?;
+    let mut discovery = super::inspect_cached(path, None, Some(&mut cache), map)?;
     cache.coverage = json!({"discovery":discovery.report["coverage"],"models":discovery.report["model_discovery"]["coverage"]});
     if write {
         cache.write(&root)?;
@@ -470,13 +478,13 @@ mod tests {
         commit_model("gpt-4o");
         let revision = head(root).unwrap();
         let mut first = Checkpoint::load(root, &revision, None).unwrap();
-        inspect_cached(root, None, Some(&mut first)).unwrap();
+        inspect_cached(root, None, Some(&mut first), None).unwrap();
         first.write(root).unwrap();
         let mut cache = Checkpoint::load(root, &revision, None).unwrap();
         assert_eq!(cache.status, "reused");
         assert!(cache.previous.contains_key("model:model.py"));
         commit_model("gpt-4o-mini");
-        let result = inspect_cached(root, None, Some(&mut cache));
+        let result = inspect_cached(root, None, Some(&mut cache), None);
         assert!(matches!(result, Err(message) if message.contains("HEAD")));
         assert_eq!((cache.reused, cache.scanned), (0, 0));
         assert!(cache.next.is_empty());

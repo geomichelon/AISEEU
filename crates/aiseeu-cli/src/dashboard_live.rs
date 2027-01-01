@@ -364,7 +364,13 @@ fn operation(session: &Session, principal: &Principal, v: &Value) -> Result<Valu
             if discovery.root.as_path() != repo || discovery.revision != scope.revision {
                 return Err("workspace changed during discovery; restart dashboard".into());
             }
-            Ok(discovery.connector_hints())
+            let mut hints = discovery.connector_hints();
+            if !principal.role.allows("intelligence")
+                && let Some(models) = hints["model_discovery"].as_object_mut()
+            {
+                models.remove("configuration");
+            }
+            Ok(hints)
         }
         "intelligence" if exact(v, &["op", "view", "offset"]) => {
             let view = v["view"].as_str().ok_or("invalid intelligence view")?;

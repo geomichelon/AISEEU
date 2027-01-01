@@ -10,6 +10,7 @@ use aiseeu_domain::{CodeScan, Scope, SourceLanguage, valid_relative_path};
 use aiseeu_go::GitGoSource;
 use serde_json::{Value, json};
 mod checkpoint;
+mod configuration;
 use std::path::{Path, PathBuf};
 
 const MAX_TREE: usize = 2 * 1024 * 1024;
@@ -70,13 +71,18 @@ pub(super) fn inspect(path: &Path) -> Result<Discovery, String> {
 }
 
 pub(super) fn inspect_since(path: &Path, since: Option<&str>) -> Result<Discovery, String> {
-    inspect_cached(path, since, None)
+    inspect_cached(path, since, None, None)
+}
+
+pub(super) fn inspect_mapped(path: &Path, map: Option<&Path>) -> Result<Discovery, String> {
+    inspect_cached(path, None, None, map)
 }
 
 fn inspect_cached(
     path: &Path,
     since: Option<&str>,
     mut cache: Option<&mut checkpoint::Checkpoint>,
+    map: Option<&Path>,
 ) -> Result<Discovery, String> {
     let root = repo_root(path)?;
     let revision = head(&root)?;
@@ -125,6 +131,9 @@ fn inspect_cached(
     let mut instrumentation_languages = std::collections::BTreeSet::new();
     let mut go_files = Vec::new();
     let mut model_files = Vec::new();
+    let mut configs = Vec::new();
+    let mut config_skipped = 0;
+    let mut incomplete_gateway = since.is_some();
     let mut model_skipped = 0;
     let mut model_excluded = 0;
     let mut skipped = 0;
@@ -139,6 +148,18 @@ fn inspect_cached(
             && (header.starts_with("100644 blob ") || header.starts_with("100755 blob "))
         {
             instrumentation_languages.insert(language.label());
+        }
+        if let Some(kind) = aiseeu_application::discovery::configuration::file_kind(path) {
+            if let Some(blob) = header
+                .strip_prefix("100644 blob ")
+                .or_else(|| header.strip_prefix("100755 blob "))
+                && aiseeu_application::code::full_oid(blob)
+            {
+                configs.push((path, blob));
+            } else {
+                config_skipped += 1;
+                incomplete_gateway |= kind == "gateway_candidate";
+            }
         }
         if let Some(language) = models::language(path) {
             if models::excluded(path) {
@@ -236,10 +257,20 @@ fn inspect_cached(
             Err(_) => model_failures += 1,
         }
     }
+    let configuration = configuration::inspect(
+        &root,
+        &revision,
+        &configs,
+        config_skipped,
+        incomplete_gateway,
+        since.is_some(),
+        map,
+    )?;
     let model_discovery = json!({
         "schema": "aiseeu.model-discovery.v1",
         "revision": revision,
         "references": model_references,
+        "configuration":configuration,
         "dynamic_references": dynamic_references,
         "coverage": {
             "eligible_files": model_files.len(),
@@ -252,7 +283,7 @@ fn inspect_cached(
             "partial": since.is_some() || model_skipped > 0 || model_failures > 0
                 || model_attempts < model_files.len() || model_truncated || dynamic_truncated
         },
-        "limitations": "Recognized literals, explicit Go model alias maps and allowlisted environment-reference syntax hints only, not runtime usage or provider availability. No environment values or configuration files are read; unsupported syntax and excluded files are not inferred."
+        "limitations": "Recognized literals, explicit Go model alias maps and allowlisted environment-reference syntax hints only, not runtime usage or provider availability. Reviewed committed configuration is separate. No environment values are read. Unsupported syntax and excluded files are not inferred."
     });
     let manifest_count = manifests.len();
     let go_count = go_files.len();
@@ -493,6 +524,11 @@ impl Discovery {
                 reference["variable"], reference["file"], reference["line"]
             );
         }
+        let configuration = &self.report["model_discovery"]["configuration"];
+        for declaration in configuration["references"].as_array().into_iter().flatten() {
+            println!("Model declaration: {declaration}");
+        }
+        println!("Configuration coverage: {}", configuration["coverage"]);
         println!(
             "Model discovery coverage: {}",
             self.report["model_discovery"]["coverage"]

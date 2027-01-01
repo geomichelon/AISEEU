@@ -8,6 +8,12 @@ This first read-only slice separates three kinds of evidence:
 | Saved activity groups | Validated positive activity with model and explicit provider identity | Which reference executed, causation, complete coverage |
 | Optional catalog | User-supplied list captured at a stated time | Live provider availability, entitlement, authenticity, freshness |
 
+The [alpha.7 extension](EXTENDED_MODEL_DISCOVERY.md) adds configuration evidence
+and private assertions. The v1 report retains line-based literal and binding
+references and adds `models[].configuration_references` for exact configured
+identities. See `configuration` for ambiguous and unresolved declarations.
+Source windows are included only when validated.
+
 ## Run from the initialized project
 
 ```sh
@@ -123,8 +129,8 @@ language parsing. Comments and string/template contents are skipped.
 Only a fixed reviewed list of model-related variable names is returned;
 unknown names and values are not exposed. Neither the current environment nor
 `.env`, deployment configuration, secrets or working-tree contents are read.
-Fallbacks, indirect aliases, gateway routing and custom identifiers remain
-unsupported. Each file and project has separate bounded dynamic-reference
+This lexical scanner does not resolve fallbacks, indirect aliases, gateway
+routing or custom identifiers. Each file and project has separate bounded dynamic-reference
 coverage.
 
 By default `models correlate` shows unresolved environment references separately.
@@ -164,5 +170,5 @@ written and no provider calls occur unless the separate live option is approved.
 - Live provider authorization/response compatibility, explicit account/workspace
   binding where supported, Retry-After handling, and independent security review.
 - Real project acceptance of reviewed bindings; custom identifiers, structured configuration/gateway routing, and verified runtime callsite identity.
-- Dashboard and MCP integration, staging acceptance with a real project, and
+- Dashboard and MCP staging acceptance with a real project and
   independent security review before a release or Homebrew update.

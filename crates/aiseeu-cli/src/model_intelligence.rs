@@ -169,7 +169,39 @@ fn apply_bindings(discovery: &mut Value, bindings: Option<&Bindings>) -> Result<
 #[derive(Default)]
 struct Evidence<'a> {
     references: Vec<&'a Value>,
+    configuration_references: Vec<&'a Value>,
     sources: BTreeMap<&'a str, usize>,
+}
+
+// The legacy overview stores source-specific time bounds in its display
+// detail. Project only two validated timestamps, never copy the detail itself.
+fn source_window(id: &str, detail: &str) -> Option<Value> {
+    use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+    let (kind, range) = match id {
+        "local" | "datadog" => (
+            "observed_envelope",
+            detail
+                .split_once(" observed time envelope ")?
+                .1
+                .split_once(". Known estimate")?
+                .0,
+        ),
+        "openai-usage" | "anthropic-usage" => (
+            "closed_utc_end_exclusive",
+            detail
+                .strip_prefix("Closed UTC window ")?
+                .split_once(" (exclusive)")?
+                .0,
+        ),
+        _ => return None,
+    };
+    let (start, end) = range.split_once(" to ")?;
+    let start = OffsetDateTime::parse(start, &Rfc3339).ok()?;
+    let end = OffsetDateTime::parse(end, &Rfc3339).ok()?;
+    if start > end {
+        return None;
+    }
+    Some(json!({"kind":kind,"start":start.format(&Rfc3339).ok()?,"end":end.format(&Rfc3339).ok()?}))
 }
 
 fn correlate(
@@ -184,18 +216,24 @@ fn correlate(
         .as_array()
         .ok_or("model discovery references missing")?;
     let mut identities: BTreeMap<(&str, &str), Evidence<'_>> = BTreeMap::new();
-    for reference in references {
+    let configured = discovery["configuration"]["references"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|row| row["status"] == "configured");
+    for reference in references.iter().chain(configured) {
         let provider = reference["provider_hint"]
             .as_str()
             .ok_or("model discovery provider missing")?;
         let model = reference["model"]
             .as_str()
             .ok_or("model discovery identity missing")?;
-        identities
-            .entry((provider, model))
-            .or_default()
-            .references
-            .push(reference);
+        let evidence = identities.entry((provider, model)).or_default();
+        if reference["status"] == "configured" {
+            evidence.configuration_references.push(reference);
+        } else {
+            evidence.references.push(reference);
+        }
     }
     let mut sources = Vec::new();
     for source in &overview.sources {
@@ -246,7 +284,8 @@ fn correlate(
         sources.push(json!({
             "source": source.id, "state": source.state,
             "identity_basis": if fixed_provider.is_some() {"native_provider_usage"} else {"explicit_provider_column"},
-            "eligible_rows": eligible_rows, "matched_rows": matched_rows
+            "eligible_rows": eligible_rows, "matched_rows": matched_rows,
+            "saved_window":if source.state=="saved_snapshot"{source_window(&source.id,&source.section.detail)}else{None}
         }));
     }
     let models: Vec<_> = identities
@@ -266,6 +305,7 @@ fn correlate(
                 .collect();
             json!({
                 "provider_hint": provider, "model": model, "references": evidence.references,
+                "configuration_references":evidence.configuration_references,
                 "catalog_status": catalog_status,
                 "correlation": if observed.is_empty() {"no_identity_match"} else {"exact_identity_match"},
                 "observed_sources": observed
@@ -276,6 +316,7 @@ fn correlate(
         "schema": "aiseeu.model-intelligence.v1",
         "scope": {"project": overview.scope.project, "revision": overview.scope.revision},
         "coverage": discovery["coverage"],
+        "configuration":discovery["configuration"],
         "catalog": catalog.map(|c| json!({
             "kind": "user_supplied_unverified_snapshot", "captured_at": c.captured_at,
             "entries": c.models.len()
@@ -290,9 +331,10 @@ pub(super) fn offline(
     scope: &Scope,
     catalog_path: Option<&Path>,
     bindings_path: Option<&Path>,
+    map_path: Option<&Path>,
 ) -> Result<Value, String> {
     let root = workspace.parent().ok_or("workspace root unavailable")?;
-    let discovery = super::discovery::inspect(root)?;
+    let discovery = super::discovery::inspect_mapped(root, map_path)?;
     if discovery.root != root || discovery.revision != scope.revision {
         return Err("workspace changed during model discovery".into());
     }
@@ -309,6 +351,16 @@ pub(super) fn offline(
 
 pub(super) fn run(args: &[String]) -> Result<(), String> {
     use super::provider_catalog::{Provider, fetch};
+    let (args, map_path) = match args {
+        [first, rest @ .., flag, file]
+            if first == "correlate"
+                && flag == "--model-map"
+                && !rest.iter().any(|arg| arg == "--provider") =>
+        {
+            (&args[..rest.len() + 1], Some(Path::new(file)))
+        }
+        _ => (args, None),
+    };
     let (args, bindings_path) = match args {
         [first, rest @ .., flag, file] if first == "correlate" && flag == "--bindings" => {
             (&args[..rest.len() + 1], Some(Path::new(file)))
@@ -334,13 +386,13 @@ pub(super) fn run(args: &[String]) -> Result<(), String> {
         }
         _ => {
             return Err(
-                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE]; models catalog PROVIDER --yes"
+                "usage: models correlate [--catalog FILE|--provider PROVIDER --yes] [--bindings FILE] [--model-map .aiseeu/model-map.json (offline only)]; models catalog PROVIDER --yes"
                     .into(),
             );
         }
     };
     let (workspace, scope) = super::onboarding::connector_workspace()?;
-    let mut result = offline(&workspace, &scope, catalog_path, bindings_path)?;
+    let mut result = offline(&workspace, &scope, catalog_path, bindings_path, map_path)?;
     if let Some(provider) = live_provider {
         let live = fetch(&workspace, provider)?;
         result["live_catalog"] = live.metadata();
@@ -410,6 +462,23 @@ mod tests {
             "captured_at": "2026-12-23T00:00:00Z",
             "models": [{"provider": "openai", "model": "gpt-4o"}]
         })
+    }
+
+    #[test]
+    fn source_windows_exclude_unrelated_costs_and_arbitrary_text() {
+        let range = "2026-12-01T01:00:00Z to 2026-12-01T02:00:00Z";
+        let local=source_window("local",&format!("4 observed attempts; observed time envelope {range}. Known estimate subtotal: PRIVATE_SENTINEL")).unwrap();
+        assert_eq!(local["kind"], "observed_envelope");
+        assert!(!local.to_string().contains("PRIVATE_SENTINEL"));
+        let native = source_window(
+            "openai-usage",
+            &format!("Closed UTC window {range} (exclusive); extracted later"),
+        )
+        .unwrap();
+        assert_eq!(native["kind"], "closed_utc_end_exclusive");
+        assert_eq!(native["start"], local["start"]);
+        assert!(source_window("datadog", "unexpected").is_none());
+        assert!(source_window("replicate", range).is_none());
     }
 
     #[test]

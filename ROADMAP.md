@@ -98,8 +98,8 @@ The alpha.5 increment is a candidate for the experimental source-build formula a
   policy/rate-limit handling and independent security review (not proven by mocks).
 - [ ] Dynamic environment-reference candidate: Go/Python/JS/TS lexical hints and
   opt-in reviewed model-only mappings scoped to committed revision; offline acceptance.
-- [ ] Structured configuration, gateway routing and reviewed custom or indirect
-  identifiers; no arbitrary committed-string export or alias guessing.
+- [ ] Review the [alpha.7 discovery candidate](docs/alpha7/README.md) for structured
+  configuration, gateway candidates and owner-reviewed custom identities.
 - [ ] Multi-callsite inventory candidate: explicit committed markers, one validated
   runtime source, attempt/cost/latency metrics, ambiguous and runtime-only partition,
   bounded evidence previews; synthetic and selected-file acceptance required.
@@ -352,3 +352,13 @@ x86-64 and macOS ARM64.
 Acceptance requires combined regression tests and independent security review.
 Release approval remains separate. The workspace version, source formula and
 binary Cask are unchanged.
+
+## Alpha.7 extended model discovery candidate
+
+[A7-01](docs/alpha7/README.md) builds on the accepted alpha.6 integration
+branch. The [contract](docs/development/EXTENDED_MODEL_DISCOVERY.md) defines
+bounded configuration discovery, ambiguous aliases, private assertions,
+checkpoint behavior and prepared views for dashboard and MCP readers.
+Review the [offline evidence](docs/alpha7/validation.md) and exact-SHA CI
+before acceptance. Runtime attribution, a separately authorized project pilot
+and any publication decision remain separate gates.

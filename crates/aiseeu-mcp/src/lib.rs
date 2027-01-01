@@ -123,9 +123,11 @@ fn project_tools() -> Value {
             &[],
         )
     };
+    let mut model_page = intelligence_page();
+    model_page["properties"]["view"] = json!({"type":"string","enum":["models","configuration"]});
     list.extend([
         tool("get_callsite_inventory","Read prepared selected-file callsite evidence.",intelligence_page()),
-        tool("get_model_intelligence","Read prepared model identity matches; not execution or availability.",intelligence_page()),
+        tool("get_model_intelligence","Read prepared identity matches or configuration candidates. Neither proves execution or availability.",model_page),
         tool("get_recommendation_review","Read prepared review candidates, not verified savings.",intelligence_page()),
         tool("get_recommendation_validation","Read prepared owner-reviewed benchmark result, not production savings.",intelligence_page()),
         tool("get_project_overview", "Discover source IDs, snapshot state, evidence coverage and limitations.", empty()),
@@ -168,10 +170,10 @@ fn call_project(
         | "get_model_intelligence"
         | "get_recommendation_review"
         | "get_recommendation_validation" => {
-            if obj
-                .keys()
-                .any(|k| !["offset", "limit"].contains(&k.as_str()))
-            {
+            if obj.keys().any(|k| {
+                !(["offset", "limit"].contains(&k.as_str())
+                    || name == "get_model_intelligence" && k == "view")
+            }) {
                 return Err("unexpected arguments");
             }
             let number = |key: &str, default: u64, min: u64, max: u64| match obj.get(key) {
@@ -184,7 +186,12 @@ fn call_project(
             };
             let view = match name {
                 "get_callsite_inventory" => "callsites",
-                "get_model_intelligence" => "models",
+                "get_model_intelligence" => match obj.get("view") {
+                    None => "models",
+                    Some(v) if v == "models" => "models",
+                    Some(v) if v == "configuration" => "configuration",
+                    _ => return Err("invalid model intelligence view"),
+                },
                 "get_recommendation_review" => "recommendations",
                 _ => "validation",
             };

@@ -63,6 +63,16 @@ set of predictions. It is not available in the alpha.2 release. See
 
 Alpha.3 development also introduces the [Universal Connector Engine](docs/development/UNIVERSAL_CONNECTOR.md), declarative API mapping, offline previews, multimodal evidence, a read-only Connector Hub and incremental discovery. These are not available in the published alpha.2 package.
 
+### Alpha.7 development candidate
+
+[Extended model discovery](docs/development/EXTENDED_MODEL_DISCOVERY.md)
+reads a bounded set of committed JSON and YAML declarations. It reports static
+gateway candidates, uncertainty and explicit modality separately from code,
+saved activity and catalog evidence. A private, revision-pinned map can assert
+custom identities without exporting their names. The dashboard and configured
+MCP can read a prepared configuration table. Try the
+[offline tutorial](docs/alpha7/tutorial.md) using the development build.
+
 ### Alpha.6 development candidate
 
 The combined development build supports three offline workflows.
@@ -322,8 +332,8 @@ See the [Connector Builder tutorial](https://github.com/geomichelon/AISEEU/blob/
 
 **Version guide:** tutorials 1–12 target the experimental alpha.5 source-build
 formula on macOS 15+ ARM64 (or the same source revision built on a development
-host). Tutorial 13 describes alpha.6 development PRs, not commands available in
-the published alpha.5 binary. The binary-only alpha.2 Cask is a separate channel.
+host). Tutorials 13 and 14 require the alpha.6 and alpha.7 development builds
+respectively. The binary-only alpha.2 Cask is a separate channel.
 Always start with `aiseeu --version`. Use the offline exercises first; real
 provider authorization, browser/agent acceptance and production readiness are
 separate gates.
@@ -343,6 +353,7 @@ separate gates.
 | [11. Local governance](#tutorial-11-local-governance) | Restrict access and review members/audit |
 | [12. Evaluation evidence](#tutorial-12-evaluation-evidence) | Analyze an offline Promptfoo projection |
 | [13. Alpha.6 previews](#tutorial-13-alpha6-development-previews) | Lifecycle, incremental checkpoints and cross-run quality gates |
+| [14. Alpha.7 extended discovery](docs/alpha7/tutorial.md) | Inspect committed declarations, gateway ambiguity and private identities offline |
 
 ### Tutorial 1: first finding (offline)
 
